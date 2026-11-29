@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import {
   useCameraDevice,
@@ -18,6 +18,7 @@ import { isSelfieBlurry, measureSelfieSharpness } from '../lib/selfie-sharpness'
 import { VerificationError } from '../types/verification';
 import { useStore } from 'zustand';
 import { useFlowState, useVerificationConfig, useVerificationStore, useTheme } from '../components/runtime';
+import { LeaveQuestionOpenContext } from '../components/leaveGuard';
 import { OwnTheme } from '../components/theme-provider';
 import { useText } from '../i18n/useText';
 import { UiText } from '../components/Typography';
@@ -248,6 +249,7 @@ export function LivenessStep(): React.ReactElement {
   // ref for the same reason: the machine is built before them.
   const runStillRef = useRef<(face: LivenessFaceData, shot: SelfieShot) => void>(() => {});
   const requestDirectionPlan = useCallback((plan: PlanRequest) => api.livenessDirections(plan), [api]);
+  const leaveQuestionOpen = useContext(LeaveQuestionOpenContext);
   const liveness = useLiveness({
     voiceGuidance: config.voiceGuidance,
     // Where the workflow's Toden voice clips come from (liveness/voiceClips).
@@ -258,6 +260,8 @@ export function LivenessStep(): React.ReactElement {
     // Silent until the primer is dismissed and the camera is actually up: the
     // machine is built behind the primer and would talk to nobody.
     announce: ready && !showPrimer && !waitingForMicrophone,
+    // "Leave verification?" is up: nothing timed runs (liveness/questionPause.ts).
+    paused: leaveQuestionOpen,
     t,
     onReadyToCapture: (choice) => captureRef.current(choice),
     onSelfieShot: (face, shot) => runStillRef.current(face, shot),
@@ -555,7 +559,9 @@ export function LivenessStep(): React.ReactElement {
     // Stop painting the moment a second face appears or the face is swapped:
     // finishing the sequence would produce a reflection measurement for a face
     // that is no longer the subject.
-    shouldContinue: () => !livenessRef.current.isCompromised(),
+    // And the moment "Leave verification?" opens: the sequence runs again
+    // from the start on Keep going (liveness/questionPause.ts).
+    shouldContinue: () => !livenessRef.current.isCompromised() && !livenessRef.current.pausedForQuestion(),
     sequenceLength: config.flashSequenceLength,
     readFaceRgb: () => faceRgbRef.current,
     // Core picks the colours with the attempt's plan (liveness/directionPlan.ts).

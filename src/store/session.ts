@@ -11,7 +11,11 @@ import type { SessionStartResponse } from '../services/api-types';
 import { persistentDeviceId } from '../services/fingerprint-sources';
 import { openingStep } from './derive';
 import { cancelledRefusalOf, shouldStopOnSessionStartFailure } from '../lib/session-cancelled';
+import { repeatRefusalOf } from '../lib/repeat-refusal';
 import { startWithMountToken } from '../services/mount-user-token';
+import { VerificationApiError } from '../services/api';
+import { isBusinessFlow } from '../config/business';
+import { hasApplicantVerification } from '../config/businessSteps';
 
 // ---------------------------------------------------------------------------
 // The attempt SESSION: minting at launch, and progress writes as the user moves.
@@ -45,10 +49,8 @@ const SAVE_DEBOUNCE_MS = 800;
 // failure clears immediately so a retry is a real retry.
 const inflightStarts = new Map<string, Promise<SessionStartResponse>>();
 
-/** Mint (or resume) the attempt session and remember its id. Fire-and-forget. */
-export function startAttemptSession(store: VerificationStore): void {
-  const s = store.getState();
-  if (s.sessionId) return;
+/** One /session/start per launch: a call while one is out shares it. */
+function startOnce(s: ReturnType<VerificationStore['getState']>): Promise<SessionStartResponse> {
   const externalUserId = s.config.userId ?? s.config.metadata?.['userId'];
   const key = `${s.config.apiKey}|${s.config.workflowId ?? ''}|${externalUserId ?? ''}`;
   let start = inflightStarts.get(key);
@@ -63,7 +65,14 @@ export function startAttemptSession(store: VerificationStore): void {
       () => inflightStarts.delete(key),
     );
   }
-  void start
+  return start;
+}
+
+/** Mint (or resume) the attempt session and remember its id. Fire-and-forget. */
+export function startAttemptSession(store: VerificationStore): void {
+  const s = store.getState();
+  if (s.sessionId) return;
+  void startOnce(s)
     .then((res) => {
       store.getState().setSessionId(res.sessionId, res.url ?? null);
       // Resuming: put the user back where they were, exactly as web does.
@@ -72,14 +81,52 @@ export function startAttemptSession(store: VerificationStore): void {
       if (res.progress) restoreAttemptProgress(store, res.progress);
     })
     .catch((err: unknown) => {
-      // Best-effort, except a cancellation: the organisation cancelled this
-      // attempt, so the flow stops on the cancelled screen rather than walking
-      // the applicant through capture steps the server will refuse. A declined
-      // session stops it the same way, through the API client's onRefusal.
+      // Best-effort, except a cancellation or a refused repeat: the server
+      // said this attempt may not continue, so the flow stops on its terminal
+      // screen rather than walking the applicant through capture steps the
+      // server will refuse. A declined session stops it the same way, through
+      // the API client's onRefusal.
       if (shouldStopOnSessionStartFailure(err)) {
-        store.getState().markCancelled(cancelledRefusalOf(err)!.message);
+        const cancelled = cancelledRefusalOf(err);
+        if (cancelled) store.getState().markCancelled(cancelled.message);
+        const repeat = repeatRefusalOf(err);
+        if (repeat) store.getState().markRepeatRefused(repeat);
       }
     });
+}
+
+/** What the person reads when a submission cannot go ahead without a session. */
+export const SESSION_UNAVAILABLE_MESSAGE =
+  'We could not start your verification. Check your connection and try again.';
+
+/**
+ * One more try at the attempt session before a submission names it.
+ *
+ * The session starts when the flow mounts and the flow carries on if that
+ * fails (offline at mount, a server error), so a submission could go out with
+ * no session: a business application that verifies its applicant is then
+ * refused, at the very last step, with words about a session the person never
+ * saw (409 `applicant_session_required`). This sets only the id: the person's
+ * entries since mount are newer than any stored progress, so nothing is
+ * restored. A cancelled or refused-repeat answer is passed on, so the flow
+ * ends on its terminal screen. Otherwise, where the flow cannot go on without
+ * a session, one that still will not start is said plainly before anything
+ * is sent (`session_unavailable`); every other flow submits without one, as
+ * before.
+ */
+export async function ensureSessionForSubmit(store: VerificationStore): Promise<void> {
+  const s = store.getState();
+  if (s.sessionId) return;
+  try {
+    const res = await startOnce(s);
+    store.getState().setSessionId(res.sessionId, res.url ?? null);
+    return;
+  } catch (err) {
+    if (shouldStopOnSessionStartFailure(err)) throw err;
+  }
+  if (isBusinessFlow(s.config) && hasApplicantVerification(s.config.business)) {
+    throw new VerificationApiError(SESSION_UNAVAILABLE_MESSAGE, 0, 'session_unavailable');
+  }
 }
 
 /**
@@ -304,7 +351,7 @@ export function watchSessionProgress(store: VerificationStore): () => void {
 
   const save = () => {
     const s = store.getState();
-    if (!s.sessionId || s.cancelled || s.declined) return;
+    if (!s.sessionId || s.cancelled || s.declined || s.repeatRefused) return;
     const payload = progressFromState(s);
     if (isUntouchedProgress(payload, openingStep(s))) return;
     // The fingerprint leaves out the log's sentAt, which changes on every

@@ -338,7 +338,7 @@ export default function VerifyScreen() {
 | `onStepChange`          | `(step: VerificationStep) => void`                 | —                   | Called on each step transition.                                                                                      |
 | `onSubmit`              | `(submission: VerificationSubmission) => void`     | —                   | Called when the server accepts the verification. `status` is always `'pending'`.                                     |
 | `onError`               | `(error: VerificationError) => void`               | —                   | Called for **technical** errors only. Receives a typed [`VerificationError`](#robustness--error-handling). Verification outcomes never come through here. |
-| `onClose`               | `() => void`                              | —                   | Called when the user closes the flow.                                                                                |
+| `onClose`               | `() => void`                              | none                | Called once when the flow closes. Mid-flow the person is asked "Leave verification?" first, so it fires on Leave.   |
 | `children`              | `string`                                  | `Verify Identity`   | Trigger label. Defaults to `Verify with {companyName}` when `companyName` is set, else `Verify Identity`.            |
 | `disabled`              | `boolean`                                 | `false`             | Disable the trigger.                                                                                                 |
 
@@ -385,7 +385,7 @@ The flow runs them in this order:
 ```
 consent → email-verification → phone-verification → country-select → id-type
        → id-input / document-capture → nfc → liveness → proof-of-address
-       → questionnaire → submitted
+       → bank-account → questionnaire → submitted
 ```
 
 | Prop | Shape | What it adds |
@@ -393,6 +393,7 @@ consent → email-verification → phone-verification → country-select → id-
 | `emailVerification` | `{ enabled?, required?, codeLength?, maxAttempts?, inputStyle?, declineOnLastAttempt? }` | Email OTP right after consent. `required: false` adds a "skip for now". `codeLength` 4–8 (default 6), `maxAttempts` 1–5 (default 3). A used-up code disables the field until a new one is sent; with `declineOnLastAttempt` the session is declined instead. |
 | `phoneVerification` | same, plus `{ channels?, defaultCountry? }` | Phone OTP. `channels` defaults to `['sms']`; add `'whatsapp'` to offer it. |
 | `proofOfAddress` | `{ enabled?, documentTypes?, otherLabel?, maxAgeDays? }` | Upload a utility bill, bank statement, tenancy agreement, or other document. `maxAgeDays` is the recency window (default 90). |
+| `bankAccount` | `{ enabled?, required?, countries? }` | The account the person (or business) is paid into, checked with the bank against the verified name. Nigeria, Kenya and South Africa (`countries`, all three by default). `required: false` adds "Skip for now". Normally set by the workflow, and served only while bank account verification is on for your organisation. |
 | `questionnaire` | `{ enabled?, title?, description?, fields }` | Compliance declarations before submission. Field `type` is one of `text`, `number`, `money`, `select`, `multiselect`, `boolean`, `date`. |
 | `nfc` | `{ enabled?, idTypes?, allowSkip? }` | Reads the passport/ID **chip** (eMRTD). |
 
@@ -625,6 +626,8 @@ import { Verification, type VerificationError } from '@toden/react-native';
 | `feature_disabled`         | Server returned `403` (ID type / feature not enabled for the org). |
 | `session_cancelled`        | The organisation cancelled the session. The flow ends on its own screen. |
 | `session_declined`         | The server declined the session (a code's attempts ran out with `declineOnLastAttempt`). The flow ends on its own screen. |
+| `already_verified`         | The workflow refuses a repeat and this person is already verified on it. The flow ends on a "You're already verified" screen. `details = { verificationId }`. |
+| `verification_pending`     | The workflow refuses a repeat and this person's earlier verification is still being checked. The flow ends on its own screen. `details = { verificationId }`. |
 | `unknown`                  | Anything else.                                                      |
 
 > Verification *outcomes* (identity not found, document mismatch, …) never come

@@ -71,6 +71,10 @@ export type VerificationStep =
   | 'address-entrance'
   | 'address-review'
   | 'questionnaire'
+  // The bank account the person names, checked against their verified name
+  // (config/bankAccount.ts). After the identity and address steps, before the
+  // questionnaire.
+  | 'bank-account'
   | 'submitted';
 
 // ---------------------------------------------------------------------------
@@ -386,6 +390,9 @@ export interface VerificationConfig<C extends SupportedCountry = SupportedCountr
 
   /** Compliance declarations asked just before submission. */
   questionnaire?: QuestionnaireConfig;
+
+  /** The bank account step (config/bankAccount.ts). Set by the workflow. */
+  bankAccount?: import('../config/bankAccount').WorkflowBankAccountConfig;
 
   /**
    * A reviewer sent this attempt back to redo specific steps.

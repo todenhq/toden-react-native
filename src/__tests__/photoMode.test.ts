@@ -125,7 +125,9 @@ describe('close closes the flow', () => {
   it('is the flow close StepView provides, and none when closing is turned off', () => {
     const camera = code('components/PhotoCamera.tsx');
     expect(camera).toContain('const flowClose = useFlowClose();');
-    expect(camera).toContain('const close = flowClose ? (): void => exits.leave(p.onDismiss, flowClose) : null;');
+    // Guarded by "Leave verification?", asked inside the camera's own modal.
+    expect(camera).toContain('const leave = useLeaveGuard(flowClose ? (): void => exits.leave(p.onDismiss, flowClose) : null);');
+    expect(camera).toContain('const close = leave.request;');
     expect(camera).toMatch(/onDismiss=\{\(\) => \{\s*setMounted\(false\);\s*exits\.dismissed\(\);/);
     const stepView = code('components/StepView.tsx');
     expect(stepView).toContain('<FlowCloseContext.Provider value={disableClose ? null : onClose}>');

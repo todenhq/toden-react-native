@@ -48,13 +48,16 @@ import { isBusinessFlow } from '../config/business';
 import { captureCheckProblems, captureRejectionDetail, runCaptureChecks, type CaptureProblem } from '../lib/documentCaptureCheck';
 import type { DocumentCaptureCheckRequest, DocumentCaptureSide } from '../services/api';
 import {
+  DOCUMENT_MEDIA_KEYS,
   dropCapture,
   emptySideRecordings,
   recordCapture,
   uploadDocumentSides,
   type DocumentRecordingSide,
 } from '../lib/documentRecordings';
+import { documentPreviewToRestore, keptDocumentPreview, restoredRecordings } from '../lib/documentCapturePreview';
 import { recordJourneyEvent, recordUploadFailure } from '../lib/step-log';
+import { countryPickerStep } from '../store/derive';
 
 // Document capture — the RN mirror of the Flutter/web DocumentCaptureStep.
 // Phases: front → front-preview → back → review (two-sided); front → review
@@ -65,11 +68,19 @@ import { recordJourneyEvent, recordUploadFailure } from '../lib/step-log';
 // (allowDocumentScan / allowDocumentUpload). With scanning off, each side is
 // UploadPhase instead of the camera, and the camera's hooks are never mounted.
 //
+// On a multi-ID flow the review is handed to the store as the step is left, so
+// Back into that ID reopens on its photos rather than on the camera
+// (lib/documentCapturePreview). Continue there moves on without uploading
+// again: the sides are already uploaded and their ids restored. A retake ends
+// it and works as ever.
+//
 // Before moving on, each uploaded side goes past the server's capture check
 // (lib/documentCaptureCheck): no face on the printed photo, or a barcode that
 // will not read, turns the review footer into a retake notice with "Continue
 // anyway" under it. A document cut off by its photo offers the retake alone:
-// the verification would fail it. A failed or slow check reads as no problem.
+// the verification would fail it. So does a document from another country,
+// with "Change country" ahead of the retake when the flow has a country
+// picker. A failed or slow check reads as no problem.
 //
 // The per-phase title/description live in the SHEET HEADER (VerificationFlow reads the
 // synced `documentCapturePhase` from the store and calls `documentCaptureMeta` in components/stepHeaderCopy),
@@ -127,7 +138,14 @@ function DocumentCapture({
   const setImmersiveCapture = useFlowState((s) => s.setImmersiveCapture);
   const store = useVerificationStore();
   const nextStep = useFlowState((s) => s.nextStep);
+  const keepDocumentPreview = useFlowState((s) => s.keepDocumentPreview);
+  // The review this ID already finished, when Back on a multi-ID flow reopened
+  // it: the step opens on it, exactly as it was left. Read once, at mount.
+  const [restoredReview] = useState(() => documentPreviewToRestore(store.getState()));
   const sessionId = useFlowState((s) => s.sessionId);
+  // Where "Change country" goes when the capture check finds the document is
+  // from another country; null when the flow has no picker (a locked country).
+  const countryStep = useFlowState(countryPickerStep);
 
   const documentLabel =
     (selectedIdType && Object.values(ID_TYPES).flat().find((d) => d.key === selectedIdType)?.label) || 'Document';
@@ -148,10 +166,13 @@ function DocumentCapture({
   );
   const guideAspect = documentGuideAspect(selectedIdType);
 
-  const [phase, setPhase] = useState<DocumentCapturePhase>('front');
+  const [phase, setPhase] = useState<DocumentCapturePhase>(restoredReview ? 'review' : 'front');
   const [turnOver, setTurnOver] = useState(false); // the back follows the front untapped
-  const [frontUri, setFrontUri] = useState<string | null>(null);
-  const [backUri, setBackUri] = useState<string | null>(null);
+  const [frontUri, setFrontUri] = useState<string | null>(restoredReview?.front ?? null);
+  const [backUri, setBackUri] = useState<string | null>(restoredReview?.back ?? null);
+  // Showing a restored review whose sides are already uploaded: Continue moves
+  // on without sending them again. Any retake ends it.
+  const [restored, setRestored] = useState(restoredReview != null);
   const [busy, setBusy] = useState(false); // compressing a fresh capture
   const [uploading, setUploading] = useState(false);
   const [retryInfo, setRetryInfo] = useState<{ attempt: number; total: number } | null>(null);
@@ -165,7 +186,9 @@ function DocumentCapture({
   // Best-effort document videos recorded alongside each side's still (uploaded as
   // document_front_video / document_back_video), with the number of the capture
   // each belongs to (lib/documentRecordings.ts). A ref: it doesn't drive the UI.
-  const recordingsRef = useRef(emptySideRecordings());
+  // A restored review starts with its own clips, so a retake of one side still
+  // sends the other side's beside its photo.
+  const recordingsRef = useRef(restoredReview ? restoredRecordings(restoredReview) : emptySideRecordings());
   // How each side's photo arrived, for the review switch (afterDocumentCapture).
   const sourcesRef = useRef<{ front: DocumentSideSource; back: DocumentSideSource }>({ front: null, back: null });
   // The review is off and a scan is moving straight on. A problem brings the
@@ -186,7 +209,8 @@ function DocumentCapture({
   // Gate the camera path on the user acknowledging the primer. Shown once for
   // the step, not per side — repeating it before the back of a card would be
   // noise, not a warning.
-  const [ready, setReady] = useState(false);
+  // A restored review has already met the camera: a retake opens it directly.
+  const [ready, setReady] = useState(restoredReview != null);
   // Sound on the clip: asked for once the person has met the camera step, and
   // settled before the viewfinder mounts, which fixes its audio when created.
   const wantsAudio = !!camera && recordsDocumentAudio(config);
@@ -360,12 +384,24 @@ function DocumentCapture({
   // in the store, so moving on never uploads or checks a second time.
   const advance = useCallback(() => {
     setCaptureProblems(null);
+    // Kept on a multi-ID flow only (the store ignores it otherwise), so Back
+    // into this ID reopens this review.
+    if (selectedIdType && frontUri) {
+      keepDocumentPreview(
+        keptDocumentPreview(selectedIdType, frontUri, isTwoSided ? backUri : null, recordingsRef.current),
+      );
+    }
     nextStep();
-  }, [nextStep]);
+  }, [nextStep, keepDocumentPreview, selectedIdType, frontUri, backUri, isTwoSided]);
 
   // ── Upload both sides, check they will read, then advance ──────────────────
   const handleContinue = useCallback(async () => {
     if (!frontUri) return;
+    // A restored review's sides are already uploaded and their ids restored.
+    if (restored) {
+      advance();
+      return;
+    }
     setUploading(true);
     setUploadError(null);
     setCaptureProblems(null);
@@ -447,6 +483,7 @@ function DocumentCapture({
     country,
     sessionId,
     advance,
+    restored,
   ]);
 
   // The scan that just landed uploads with no Continue to press. Once per
@@ -458,6 +495,7 @@ function DocumentCapture({
   }, [handingOver, phase, handleContinue]);
 
   const retake = (side: DocumentCaptureSide) => {
+    setRestored(false);
     setHandingOver(false);
     handoverStartedRef.current = false;
     sourcesRef.current[side] = null;
@@ -700,7 +738,18 @@ function DocumentCapture({
             <CaptureCheckNotice
               problems={captureProblems}
               uploadOnly={!camera}
+              countryName={country ? regionCountryName(country) : ''}
               onRetake={retake}
+              onChangeCountry={
+                countryStep
+                  ? () => {
+                      // These photos are of a document the picked country
+                      // cannot use: none of them goes with the next pick.
+                      clearMediaIds(DOCUMENT_MEDIA_KEYS);
+                      store.getState().goToStep(countryStep);
+                    }
+                  : null
+              }
               onContinueAnyway={advance}
             />
           ) : (

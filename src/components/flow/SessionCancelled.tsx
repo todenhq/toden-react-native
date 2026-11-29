@@ -47,24 +47,40 @@ export function SessionCancelled({
   return <SessionEnded title={CANCELLED_TITLE} body={message || DEFAULT_CANCELLED_MESSAGE} onClose={onClose} />;
 }
 
+/** The badge's mood: error for an ending, success or neutral for a refused repeat. */
+export type SessionEndedTone = 'error' | 'success' | 'neutral';
+
 /**
  * The terminal screen a session the server will no longer accept ends on
- * (cancelled, declined): the error badge, a title, the reason and Close.
+ * (cancelled, declined, a refused repeat): the badge, a title, the reason and
+ * one button that closes the flow. The badge pairs its colour with a glyph and
+ * the title says the outcome in words, so colour is never the only signal.
  */
 export function SessionEnded({
   title,
   body,
   onClose,
+  tone = 'error',
+  actionLabel = 'Close',
 }: {
   title: string;
   body: string;
   onClose: () => void;
+  tone?: SessionEndedTone;
+  actionLabel?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  // Neutral follows the organisation's own primary colour (appearance tokens).
+  const badge =
+    tone === 'success'
+      ? { fg: colors.success, icon: 'circle-check' as const }
+      : tone === 'neutral'
+        ? { fg: colors.primary, icon: 'timer' as const }
+        : { fg: colors.error, icon: 'circle-x' as const };
   return (
     <VerificationSheet title="" onClose={onClose}>
       {/* Flutter's blocking screen, exactly: one group centred in the sheet
-          (an 80px circle at the error colour's 10%, a 40px icon, 24px between
+          (an 80px circle at the tone colour's 10%, a 40px icon, 24px between
           blocks, 4px within the text) with Close right under the words, not
           pushed to the bottom. */}
       <View style={{ flex: 1, justifyContent: 'center', paddingVertical: spacing.xl }}>
@@ -76,10 +92,12 @@ export function SessionEnded({
               borderRadius: 40,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: `${colors.error}1A`,
+              backgroundColor: `${badge.fg}1A`,
             }}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
           >
-            <Icon name="circle-x" size={40} color={colors.error} />
+            <Icon name={badge.icon} size={40} color={badge.fg} />
           </View>
         </View>
         <View style={{ height: spacing.lg }} />
@@ -91,7 +109,7 @@ export function SessionEnded({
           {body}
         </UiText>
         <View style={{ height: spacing.lg }} />
-        <UiButton label="Close" onPress={onClose} />
+        <UiButton label={actionLabel} onPress={onClose} />
       </View>
     </VerificationSheet>
   );

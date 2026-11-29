@@ -74,7 +74,7 @@ describe('multiIdWireSlots', () => {
           idType: 'nin',
           idNumber: '123',
           documentFront: 'med_1',
-          documentFrontImage: 'file:///tmp/front.jpg',
+          preview: { idType: 'nin', front: 'file:///tmp/front.jpg' },
         } as never,
       ]),
     ).toEqual([{ idType: 'nin', idNumber: '123', documentFront: 'med_1' }]);

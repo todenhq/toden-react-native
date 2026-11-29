@@ -26,6 +26,8 @@ export type IconName =
   | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'
+  // a select's closed field, as the web SDK's (Hugeicons ArrowUpDown, its ChevronsUpDown)
+  | 'chevrons-up-down'
   // consent hero + process steps
   | 'shield'
   | 'badge-check'

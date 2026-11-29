@@ -2,17 +2,23 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import {
+  CAPTURE_CHECK_CHANGE_COUNTRY,
   CAPTURE_CHECK_CONTINUE_ANYWAY,
   CAPTURE_CHECK_TITLE,
   canContinueAnyway,
   captureCheckProblems,
   captureProblemMessage,
   captureRetakeLabel,
+  captureRejectionDetail,
   captureRetakeSides,
+  offersChangeCountry,
   runCaptureChecks,
   type DocumentCaptureCheckResult,
 } from '../lib/documentCaptureCheck';
 import type { DocumentCaptureCheckRequest } from '../services/api-types';
+import { countryPickerStep } from '../store/derive';
+import { INITIAL_SERVER_CONFIG } from '../store/serverConfig';
+import type { VerificationState } from '../store/state';
 
 // ─── The document capture check ──────────────────────────────────────────────
 //
@@ -25,7 +31,8 @@ const result = (
   face: boolean | null,
   barcode: boolean | null,
   complete: boolean | null = null,
-): DocumentCaptureCheckResult => ({ side, face, barcode, complete });
+  country: boolean | null = null,
+): DocumentCaptureCheckResult => ({ side, face, barcode, complete, country });
 
 describe('captureCheckProblems', () => {
   it('finds nothing when every check passed or did not apply', () => {
@@ -91,6 +98,97 @@ describe('a document cut off at the frame', () => {
   });
 });
 
+describe('a document from another country', () => {
+  const body: DocumentCaptureCheckRequest = { mediaId: 'med_f', side: 'front', country: 'ZA', idType: 'passport' };
+
+  it('reads the server answer, and an older server that leaves it out as null', async () => {
+    const wrong = await runCaptureChecks([body], async () => ({ side: 'front', face: null, barcode: null, country: false }));
+    expect(wrong).toEqual([result('front', null, null, null, false)]);
+    expect(captureCheckProblems(wrong)).toEqual([{ side: 'front', kind: 'wrong_country' }]);
+    const older = await runCaptureChecks([body], async () => ({ side: 'front', face: null, barcode: null }));
+    expect(older).toEqual([result('front', null, null, null, null)]);
+    const odd = await runCaptureChecks([body], async () => ({
+      side: 'front',
+      face: null,
+      barcode: null,
+      country: 'NG' as unknown as boolean,
+    }));
+    expect(odd).toEqual([result('front', null, null, null, null)]);
+  });
+
+  it('comes first, ahead of every problem on either side', () => {
+    const problems = captureCheckProblems([
+      result('front', false, null, false),
+      result('back', null, false, null, false),
+    ]);
+    expect(problems).toEqual([
+      { side: 'back', kind: 'wrong_country' },
+      { side: 'front', kind: 'not_complete' },
+      { side: 'front', kind: 'no_face' },
+      { side: 'back', kind: 'no_barcode' },
+    ]);
+    expect(captureRetakeSides(problems)).toEqual(['back', 'front']);
+  });
+
+  it('blocks: there is no continuing past it', () => {
+    expect(canContinueAnyway([{ side: 'front', kind: 'wrong_country' }])).toBe(false);
+    expect(canContinueAnyway([{ side: 'front', kind: 'wrong_country' }, { side: 'front', kind: 'no_face' }])).toBe(false);
+  });
+
+  it('never blocks on true or null', () => {
+    const fine = [result('front', null, null, null, true), result('back', null, null, null, null)];
+    expect(captureCheckProblems(fine)).toEqual([]);
+    expect(canContinueAnyway(captureCheckProblems(fine))).toBe(true);
+    expect(captureCheckProblems([result('front', false, null, null, true)])).toEqual([{ side: 'front', kind: 'no_face' }]);
+    expect(canContinueAnyway(captureCheckProblems([result('front', false, null, null, true)]))).toBe(true);
+  });
+
+  it('offers Change country only for this problem and only where the flow has a picker', () => {
+    expect(offersChangeCountry([{ side: 'front', kind: 'wrong_country' }], true)).toBe(true);
+    expect(offersChangeCountry([{ side: 'front', kind: 'wrong_country' }], false)).toBe(false);
+    expect(offersChangeCountry([{ side: 'front', kind: 'not_complete' }], true)).toBe(false);
+    const notice = readFileSync(join(__dirname, '..', 'screens', 'document', 'CaptureCheckNotice.tsx'), 'utf8');
+    expect(notice).toContain('offersChangeCountry(problems, onChangeCountry !== null)');
+    const step = readFileSync(join(__dirname, '..', 'screens', 'DocumentCaptureStep.tsx'), 'utf8');
+    expect(step).toContain('useFlowState(countryPickerStep)');
+  });
+
+  it('records the rejection with the closed detail the server knows', () => {
+    expect(captureRejectionDetail('wrong_country')).toBe('other');
+  });
+});
+
+describe('where Change country goes', () => {
+  const state = (config: Record<string, unknown>, extra: Partial<VerificationState> = {}): VerificationState =>
+    ({
+      config: { countries: [{ country: 'NG' }, { country: 'ZA' }], ...config },
+      serverConfig: INITIAL_SERVER_CONFIG,
+      selectedIdType: 'passport',
+      selectedCountry: 'ZA',
+      multiIdSlots: [],
+      multiIdSlotIndex: 0,
+      businessApplication: { applicantRole: null, applicantName: '', applicantKeyPersonIndex: null },
+      addressBookReuse: null,
+      ...extra,
+    }) as unknown as VerificationState;
+
+  it('goes to the ID-type step on the combined layout, which carries the country row', () => {
+    expect(countryPickerStep(state({}))).toBe('id-type');
+  });
+
+  it('goes to the country step when the workflow keeps one of its own', () => {
+    expect(countryPickerStep(state({ idSelectionLayout: 'separate' }))).toBe('country-select');
+  });
+
+  it('goes nowhere when the country is locked', () => {
+    // A single country (`lockCountry` narrows the list to one) has no picker.
+    expect(countryPickerStep(state({ countries: [{ country: 'ZA' }] }))).toBeNull();
+    expect(countryPickerStep(state({ countries: [{ country: 'ZA' }], idSelectionLayout: 'separate' }))).toBeNull();
+    // A multi-ID run past its first check has settled its country.
+    expect(countryPickerStep(state({}, { multiIdSlotIndex: 1 }))).toBeNull();
+  });
+});
+
 describe('the words', () => {
   it('matches the web and Flutter SDKs word for word', () => {
     expect(captureProblemMessage('no_face')).toBe(
@@ -102,6 +200,10 @@ describe('the words', () => {
     expect(captureProblemMessage('not_complete')).toBe(
       "We couldn't see the whole of your ID. Retake it with all four corners inside the frame and a little space around the edges.",
     );
+    expect(captureProblemMessage('wrong_country', 'South Africa')).toBe(
+      "This document isn't from South Africa. Use a document issued in South Africa, or change the country you picked.",
+    );
+    expect(CAPTURE_CHECK_CHANGE_COUNTRY).toBe('Change country');
     expect(CAPTURE_CHECK_TITLE).toBe('Check your photos');
     expect(CAPTURE_CHECK_CONTINUE_ANYWAY).toBe('Continue anyway');
   });
@@ -127,6 +229,8 @@ describe('the words', () => {
       captureProblemMessage('no_face'),
       captureProblemMessage('no_barcode'),
       captureProblemMessage('not_complete'),
+      captureProblemMessage('wrong_country', 'Nigeria'),
+      CAPTURE_CHECK_CHANGE_COUNTRY,
       CAPTURE_CHECK_TITLE,
       CAPTURE_CHECK_CONTINUE_ANYWAY,
       captureRetakeLabel('front', false),

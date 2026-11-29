@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { radius, spacing } from '../config/theme';
+import { radius, sizing, spacing } from '../config/theme';
 import { useTheme } from './runtime';
 import { useInputFontFamily } from './fonts';
 import { UiText } from './Typography';
@@ -26,6 +26,8 @@ export interface UiSelectOption<T> {
   label: string;
   /** Something before the label — a flag, an icon. */
   leading?: React.ReactNode;
+  /** What the closed field shows before the label instead of `leading`, when the sheet's is too big for the field (a bank's logo). */
+  selectedLeading?: React.ReactNode;
   /**
    * Secondary line under the label, shown in the SHEET only — the collapsed
    * field stays as short as its label. Currency codes need it: "GHS" and
@@ -80,6 +82,7 @@ export function UiSelect<T extends string | number>({
   const { height: windowHeight } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const keyboard = useKeyboardHeight(open && searchable);
 
   const selected = options.find((o) => o.value === value) ?? null;
   const normalized = query.trim().toLowerCase();
@@ -101,10 +104,13 @@ export function UiSelect<T extends string | number>({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: spacing.md,
-          // A fixed height wins over padding when the field has to line up
-          // with a neighbouring input.
-          ...(height == null ? { paddingVertical: spacing.md } : { height }),
+          // 17 + the 1px border puts the text where UiInput's sits (its padding
+          // allows for a 2px focus border), so a select and a field stacked
+          // in a form start their text at the same place.
+          paddingHorizontal: spacing.md + 1,
+          // One fixed height, the inputs' (the web select is h-12 too), so the
+          // field never grows when a value with a logo is picked (a bank).
+          height: height ?? sizing.inputHeight,
           borderRadius: radius.sm,
           borderWidth: 1,
           borderColor: colors.border,
@@ -113,9 +119,9 @@ export function UiSelect<T extends string | number>({
           ...(compact ? { alignSelf: 'flex-start' as const } : null),
         }}
       >
-        {selected?.leading ? (
+        {selected && (selected.selectedLeading ?? selected.leading) ? (
           <>
-            {selected.leading}
+            {selected.selectedLeading ?? selected.leading}
             <View style={{ width: spacing.sm }} />
           </>
         ) : null}
@@ -129,7 +135,10 @@ export function UiSelect<T extends string | number>({
           {selected?.label ?? hint}
         </UiText>
         <View style={{ width: spacing.sm }} />
-        <Icon name="chevron-down" size={18} color={colors.textSecondary} />
+        {/* The web SDK's up-and-down arrows at half strength, not a caret. */}
+        <View style={{ opacity: 0.5 }}>
+          <Icon name="chevrons-up-down" size={16} color={colors.textDark} />
+        </View>
       </Pressable>
 
       <FloatingSheet
@@ -140,6 +149,11 @@ export function UiSelect<T extends string | number>({
         }}
         // Long option lists stay inside the sheet and scroll.
         maxHeight={windowHeight * 0.6}
+        // A searchable sheet keeps its height as the results narrow and rides
+        // above the keyboard, so the results stay in sight while typing (user
+        // report 2026-11-28: one bank left sank the sheet behind the keys).
+        fill={searchable}
+        bottomOffset={searchable ? keyboard : 0}
         closeLabel={`Close ${sheetTitle ?? hint}`}
         title={sheetTitle ?? hint}
       >
@@ -184,6 +198,7 @@ export function UiSelect<T extends string | number>({
             ) : null}
 
             <ScrollView
+              style={searchable ? { flex: 1 } : undefined}
               bounces={false}
               keyboardShouldPersistTaps="handled"
               // The floating shell has no bottom padding of its own, so the
@@ -203,7 +218,7 @@ export function UiSelect<T extends string | number>({
                 const isSelected = option.value === value;
                 return (
                   <Pressable
-                    key={String(option.value)}
+                    key={`${String(option.value)}:${option.label}`}
                     onPress={() => {
                       setOpen(false);
                       setQuery('');
@@ -211,17 +226,21 @@ export function UiSelect<T extends string | number>({
                     }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isSelected }}
+                    // The web SDK's option row (min-h-11 py-2 gap-2.5): a
+                    // 44pt minimum, 8pt above and below, so a list of banks
+                    // reads as a list rather than a column of cards.
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
+                      minHeight: 44,
                       paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.md,
+                      paddingVertical: spacing.sm,
                     }}
                   >
                     {option.leading ? (
                       <>
                         {option.leading}
-                        <View style={{ width: spacing.sm }} />
+                        <View style={{ width: 10 }} />
                       </>
                     ) : null}
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -250,4 +269,22 @@ export function UiSelect<T extends string | number>({
       </FloatingSheet>
     </>
   );
+}
+
+/** The raised keyboard's height while [active], else 0. iOS reports 'will' events early enough to move before the keys land; Android only 'did'. */
+function useKeyboardHeight(active: boolean): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setHeight(0);
+      return undefined;
+    }
+    const shown = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hidden = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, [active]);
+  return height;
 }

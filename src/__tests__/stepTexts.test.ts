@@ -19,6 +19,8 @@ const WEB_GROUPS = [
   'sdk-react/src/i18n/groups/presence-capture.ts',
   'sdk-react/src/i18n/groups/welcome-process.ts',
   'sdk-react/src/i18n/groups/contact.ts',
+  'sdk-react/src/i18n/groups/bankAccount.ts',
+  'sdk-react/src/i18n/groups/general-leave.ts',
 ];
 
 /** key → default, read out of the web group sources. */

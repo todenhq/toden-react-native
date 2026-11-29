@@ -96,6 +96,8 @@ export const STEP_SECONDS: Record<string, number> = {
   'welcome.process.addressMap': 45,
   'welcome.process.proofOfAddress': 60,
   'welcome.process.supportingDocuments': 60,
+  'welcome.process.bankAccount': 45,
+  'welcome.process.bankAccount.business': 45,
   'welcome.process.questions': 60,
   'welcome.process.contactScope': 60,
   'welcome.process.contactEmail': 45,

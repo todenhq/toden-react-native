@@ -20,6 +20,7 @@ const AFTER_LIVENESS: ReadonlySet<string> = new Set<VerificationStep>([
   'address-entrance',
   'address-review',
   'questionnaire',
+  'bank-account',
   'submitted',
 ]);
 

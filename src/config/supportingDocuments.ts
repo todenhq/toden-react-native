@@ -97,15 +97,20 @@ export function resolveSupportingDocuments(
   return out;
 }
 
-/** The composites this attempt has committed — one per ID, multi-ID included. */
+/**
+ * The composites this attempt verifies: one per ID, multi-ID included. On a
+ * multi-ID run that is every committed slot AND the ID still being captured:
+ * the step after the last ID is decided before that ID is committed, so
+ * leaving it out would drop a document asked for only because of it. Once
+ * committed, the picked ID is cleared, so it is never counted twice.
+ */
 export function verifiedIdsFor(input: {
   country?: string | null;
   idType?: string | null;
   multiIdSlots?: Array<{ idType: string }>;
 }): string[] {
   if (!input.country) return [];
-  const slots = input.multiIdSlots ?? [];
-  const ids = slots.length > 0 ? slots.map((s) => s.idType) : input.idType ? [input.idType] : [];
+  const ids = [...(input.multiIdSlots ?? []).map((s) => s.idType), ...(input.idType ? [input.idType] : [])];
   return [...new Set(ids.map((id) => idComposite(input.country!, id)))];
 }
 

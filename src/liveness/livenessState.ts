@@ -112,6 +112,12 @@ export interface UseLivenessOptions {
    * Defaults true so a consumer that never sets it behaves as before.
    */
   announce?: boolean;
+  /**
+   * "Leave verification?" is up over the step (components/leaveGuard): nothing
+   * timed runs until it is answered, and Keep going restarts the current
+   * challenge in full (liveness/questionPause.ts). Defaults false.
+   */
+  paused?: boolean;
   /** The workflow's copy for the challenge and positioning prompts (shown AND spoken). */
   t?: TextFn;
   /**
@@ -176,6 +182,8 @@ export interface UseLivenessReturn extends LivenessUiState {
   integrityBroken: boolean;
   /** Live read of the integrity flag — see `isCompromised` in the hook. */
   isCompromised: () => boolean;
+  /** "Leave verification?" is up: a running flash sequence stops. */
+  pausedForQuestion: () => boolean;
   /** Surfaces a failure that was detected mid-capture and deliberately held. */
   reportIntegrityFailure: () => void;
   /** A still asked for by `onSelfieShot` landed (`uri`) or failed (null). */

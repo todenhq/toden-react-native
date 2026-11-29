@@ -81,7 +81,7 @@ describe('submit recovery', () => {
   const order: VerificationStep[] = ['consent', 'id-type', 'id-input', 'liveness', 'submitted'];
 
   it('reads the server code off a cancelled submission', () => {
-    expect(serverRefusalOf(cancelled())).toEqual({ code: 'session_cancelled', mediaKey: null });
+    expect(serverRefusalOf(cancelled())).toEqual({ code: 'session_cancelled', mediaKey: null, idCheck: null });
   });
 
   it('offers no Go back for a cancellation', () => {

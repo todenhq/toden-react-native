@@ -76,6 +76,14 @@ export interface FloatingSheetProps {
   bottomOffset?: number;
   /** Caps the panel; the body owns its own scrolling. */
   maxHeight?: number;
+  /**
+   * Hold the panel at its full height (the cap above, less any keyboard)
+   * instead of shrinking to its content. For a searchable list: without it the
+   * sheet shrinks as the results narrow and sinks behind the keyboard, and the
+   * one result left is out of sight. The body then fills the space below the
+   * header, so its list should `flex: 1`.
+   */
+  fill?: boolean;
   /** Accessible label for the close button. */
   closeLabel?: string;
   /**
@@ -101,6 +109,7 @@ export function FloatingSheet({
   children,
   bottomOffset = 0,
   maxHeight,
+  fill = false,
   closeLabel = 'Close',
   onDismiss,
   title,
@@ -239,7 +248,7 @@ export function FloatingSheet({
               // Floating card: all four corners round, not just the top
               // pair — at the SYSTEM sheet's radius, never the brand scale.
               borderRadius: SHEET_RADIUS,
-              maxHeight: cappedHeight,
+              ...(fill ? { height: cappedHeight } : { maxHeight: cappedHeight }),
               // No bottom padding, deliberately: a scrolling body runs all
               // the way to the lip and is CLIPPED by the curve — content
               // sliding under the rounded edge, the way the system does it.
@@ -315,7 +324,7 @@ export function FloatingSheet({
                 </View>
               </View>
             )}
-            {children}
+            {fill ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : children}
           </View>
         </Animated.View>
       </View>

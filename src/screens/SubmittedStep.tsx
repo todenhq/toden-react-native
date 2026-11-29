@@ -2,9 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { mapToVerificationError, safeReportError } from '../services/errors';
 import { contactStepFor, expiredContactChannels } from '../lib/contact-recovery';
-import { addressBookReuseRefusal, recoveryStepFor, serverRefusalOf } from '../lib/submit-recovery';
-import { cancelledRefusalOf } from '../lib/session-cancelled';
-import { declinedRefusalOf } from '../lib/session-declined';
+import {
+  addressBookReuseRefusal,
+  recoveryStepFor,
+  serverRefusalOf,
+  type RefusedIdCheck,
+} from '../lib/submit-recovery';
+import { endsOnTerminalScreen } from '../store/submit-refusal';
 import { buildStepOrder } from '../config/stepOrder';
 import { stepOrderOptions } from '../store/derive';
 import type { VerificationStep } from '../types/config';
@@ -46,6 +50,8 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
   // Where Go back lands after a refusal (lib/submit-recovery.ts); null when
   // going back cannot help.
   const [recoverTo, setRecoverTo] = useState<VerificationStep | null>(null);
+  // The ID a refused photo belongs to on a multi-ID run, when the server names it.
+  const [refusedIdCheck, setRefusedIdCheck] = useState<RefusedIdCheck | null>(null);
   const reportedRef = useRef(false);
   const kickedRef = useRef(false);
 
@@ -89,20 +95,11 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
       const ask = !store.getState().addressBookReuse && (await background.begin(false)) === 'ask';
       setPhase(ask ? 'background' : 'success');
     } catch (err) {
-      // The organisation cancelled this session: no retry or go-back can help.
-      // The flow swaps to the cancelled screen, which reports onError once.
-      const cancelled = cancelledRefusalOf(err);
-      if (cancelled) {
-        store.getState().markCancelled(cancelled.message);
-        return;
-      }
-      // Declined by the server: the flow swaps to the declined screen (marked
-      // by the API client), which reports onError once.
-      const declined = declinedRefusalOf(err);
-      if (declined) {
-        store.getState().markDeclined(declined);
-        return;
-      }
+      // Cancelled by the organisation, declined by the server, or a repeat
+      // the workflow refuses (already verified, or still being checked): no
+      // retry or go-back can help. The flow swaps to that terminal screen,
+      // which reports onError once (store/submit-refusal.ts).
+      if (endsOnTerminalScreen(store.getState(), err)) return;
       // The picked saved address could not be used: the offer comes back
       // over the address step, saying why.
       if (addressBookReuseRefusal(err)) {
@@ -130,6 +127,7 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
             })
           : null,
       );
+      setRefusedIdCheck(refusal?.idCheck ?? null);
       setError(verificationError);
       if (!reportedRef.current) {
         reportedRef.current = true;
@@ -172,7 +170,7 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
         // remounts this step, which submits again.
         onGoBack={
           recoverTo && error.code !== 'upload_failed' && error.code !== 'network_error'
-            ? () => store.getState().goToStep(recoverTo)
+            ? () => store.getState().goBackAfterRefusal(recoverTo, refusedIdCheck)
             : null
         }
       />

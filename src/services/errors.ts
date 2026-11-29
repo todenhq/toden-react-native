@@ -11,6 +11,7 @@ import { VerificationApiError } from './api';
 import { VerificationError, type VerificationErrorCode } from '../types/verification';
 import { cancelledRefusalOf } from '../lib/session-cancelled';
 import { declinedRefusalOf, declinedScreenCopy } from '../lib/session-declined';
+import { DEFAULT_REPEAT_REFUSAL_MESSAGES, repeatRefusalOf, type RepeatRefusal } from '../lib/repeat-refusal';
 import { BUSINESS_DOCUMENT_LABELS } from '../config/businessSteps';
 import { businessDocumentGroupTitle } from '../config/businessDocumentGroups';
 import type { BusinessDocumentKey } from '../types/business';
@@ -53,6 +54,17 @@ function toNum(v: unknown): number | undefined {
 }
 
 /**
+ * The `onError` report for a refused repeat (lib/repeat-refusal.ts): its own
+ * code, the words the screen shows, and the earlier verification's id when
+ * the server named it.
+ */
+export function repeatRefusalError(refusal: RepeatRefusal): VerificationError {
+  const details = refusal.verificationId ? { verificationId: refusal.verificationId } : undefined;
+  // The server's own sentence for the app; the screen keeps the SDK's words.
+  return new VerificationError(refusal.code, refusal.message ?? DEFAULT_REPEAT_REFUSAL_MESSAGES[refusal.code], details);
+}
+
+/**
  * Maps an unknown error thrown by the API client to a typed {@link VerificationError}
  * with a user-facing message. `context` selects the fallback code when the
  * failure isn't a specific HTTP status (a bare network failure during an upload
@@ -69,6 +81,9 @@ export function mapToVerificationError(err: unknown, context: ErrorContext): Ver
     if (declined) {
       return new VerificationError('session_declined', declinedScreenCopy({ ...declined, channel: null }).body);
     }
+    // A refused repeat is terminal too: starting again cannot succeed.
+    const repeat = repeatRefusalOf(err);
+    if (repeat) return repeatRefusalError(repeat);
     if (err.statusCode === 401) {
       return new VerificationError('invalid_api_key', 'Invalid API key. Please contact support.');
     }
@@ -100,6 +115,9 @@ export function mapToVerificationError(err: unknown, context: ErrorContext): Ver
     // request never arrived sends them looking through server logs for a
     // request that was never made.
     if (err.statusCode === 0) {
+      // No session would start, and this flow cannot submit without one
+      // (store/session.ts): its own words, under the network code.
+      if (err.code === 'session_unavailable') return new VerificationError('network_error', err.message);
       const code: VerificationErrorCode = context === 'upload' ? 'upload_failed' : 'network_error';
       return new VerificationError(code, "Couldn't reach the server. Check your connection and try again.");
     }

@@ -532,6 +532,14 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
       return request<BusinessSearchResponse>(`/business/search?${businessSearchQuery(params)}`);
     },
 
+    /** The banks the bank account step offers in a country, with the code to send, and the fields its banks check. */
+    async bankAccountBanks(
+      country: string,
+      holder: 'person' | 'business',
+    ): Promise<{ country: string; banks: Array<import('../config/bankAccount').Bank>; fields?: import('../config/bankAccount').BankAccountField[] }> {
+      return request(`/bank-account/banks?country=${encodeURIComponent(country)}&holder=${holder}`);
+    },
+
     /** Registry regions for a country. Empty when it has a single register. */
     async businessRegions(country: string): Promise<BusinessRegionsResponse> {
       return request<BusinessRegionsResponse>(

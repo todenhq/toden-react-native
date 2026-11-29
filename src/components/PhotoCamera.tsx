@@ -14,6 +14,7 @@ import { PhotoViewfinder } from './viewfinder/PhotoViewfinder';
 import { cameraBottomInset, cameraTopInset } from './viewfinder/cameraInsets';
 import { createExitQueue, type CapturedPhoto } from './viewfinder/photoMode';
 import { useFlowClose } from './flowClose';
+import { useLeaveGuard } from './leaveGuard';
 import { useDocumentCamera } from '../screens/document/useDocumentCamera';
 
 export type { CapturedPhoto } from './viewfinder/photoMode';
@@ -61,7 +62,11 @@ export function PhotoCamera(p: PhotoCameraProps): React.ReactElement {
   }, [p.open]);
 
   const back = (): void => exits.leave(p.onDismiss);
-  const close = flowClose ? (): void => exits.leave(p.onDismiss, flowClose) : null;
+  // "Leave verification?" opens inside this modal (iOS presents a sheet only
+  // from the top one), so Keep going returns to the camera, still running;
+  // Leave closes the camera, then the flow, as the X always did.
+  const leave = useLeaveGuard(flowClose ? (): void => exits.leave(p.onDismiss, flowClose) : null);
+  const close = leave.request;
   const upload = p.onUpload ? (): void => exits.leave(p.onDismiss, p.onUpload) : null;
   const photo = (taken: CapturedPhoto): void => {
     exits.leave(p.onDismiss);
@@ -94,6 +99,7 @@ export function PhotoCamera(p: PhotoCameraProps): React.ReactElement {
           />
         ) : null}
       </View>
+      {leave.sheet}
     </Modal>
   );
 }

@@ -199,6 +199,14 @@ export interface VerifyRequest {
    * there is no definition to trust them against.
    */
   questionnaire?: Record<string, string | number | boolean | string[]>;
+  /**
+   * The bank account step's account (config/bankAccount.ts): in the ID's own
+   * country, at a bank from GET /bank-account/banks. Sent only when the flow
+   * asked and the person entered one.
+   */
+  bankAccount?: {
+    country: string; bankCode: string; accountNumber: string; accountType?: string; idNumber?: string; registrationNumber?: string;
+  };
   metadata: {
     requestId: string;
     device?: Record<string, unknown>;

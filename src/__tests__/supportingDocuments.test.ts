@@ -87,6 +87,11 @@ describe('verifiedIdsFor', () => {
     ).toEqual([NIN, BVN]);
   });
 
+  it('counts the ID still being captured on a multi-ID run alongside the committed ones', () => {
+    // The step after the last ID is decided before that ID is committed.
+    expect(verifiedIdsFor({ country: 'NG', idType: 'bvn', multiIdSlots: [{ idType: 'nin' }] })).toEqual([NIN, BVN]);
+  });
+
   it('is empty before a country is known', () => {
     expect(verifiedIdsFor({ country: null, idType: 'nin' })).toEqual([]);
   });

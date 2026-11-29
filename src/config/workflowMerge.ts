@@ -69,6 +69,7 @@ export const WORKFLOW_KEYS = [
   'emailVerification',
   'phoneVerification',
   'questionnaire',
+  'bankAccount',
   'proofOfAddress',
   'supportingDocuments',
   'addressCollection',

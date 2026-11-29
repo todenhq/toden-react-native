@@ -21,7 +21,12 @@ export function MultiIdProgress({ plan }: { plan: MultiIdPlan }): React.ReactEle
   const { colors } = useTheme();
   const country = useEffectiveCountry();
   const serverConfig = useFlowState((s) => s.serverConfig);
-  const slots: MultiIdSlot[] = useFlowState((s) => s.multiIdSlots);
+  const committedSlots: MultiIdSlot[] = useFlowState((s) => s.multiIdSlots);
+  const heldSlots: MultiIdSlot[] = useFlowState((s) => s.multiIdHeldSlots);
+  // An ID reopened by Go back leaves a gap at its own place, with the IDs
+  // held behind it after.
+  const slots: ReadonlyArray<MultiIdSlot | undefined> =
+    heldSlots.length > 0 ? [...committedSlots, undefined, ...heldSlots] : committedSlots;
 
   const labelFor = (idType: string): string => {
     const row = serverConfig.idTypes.find(

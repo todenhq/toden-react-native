@@ -25,15 +25,16 @@ import {
   EMPTY_BUSINESS,
   EMPTY_BUSINESS_APPLICATION,
   EMPTY_BUSINESS_CHECK,
+  type MultiIdSlot,
+  type VerificationMediaIds,
   type VerificationSubmissionResult,
   type VerificationState,
   type VerificationStore,
 } from './state';
 import { nextStepAfter, nfcDecision, openingStep, previousStepBefore } from './derive';
-
-/** The steps that make up ONE ID's evidence. Leaving this set is what ends a
- *  multi-ID check — the leg has several exits depending on the ID. */
-const ID_EVIDENCE_STEPS = new Set<VerificationStep>(['id-input', 'document-capture', 'nfc']);
+// The steps that make up ONE ID's evidence. Leaving this set is what ends a
+// multi-ID check: the leg has several exits depending on the ID.
+import { ID_EVIDENCE_STEPS, multiIdJumpReopenStep, multiIdReopenStep } from './multi-id-back';
 
 /** The 1-based check the applicant is on, or undefined outside a multi-ID run.
  *  Only emitted once a slot has been COMMITTED — on an ordinary run the field
@@ -47,11 +48,48 @@ function selectedIdTypeOf(s: VerificationState): string | undefined {
   return s.selectedIdType ?? undefined;
 }
 
+/** These media ids with one side of the ID document (its photo and its
+ *  recording) cleared. The run-level uploads are kept. */
+function withoutSide(mediaIds: VerificationMediaIds, side: 'front' | 'back'): VerificationMediaIds {
+  return side === 'front'
+    ? { ...mediaIds, documentFront: undefined, documentFrontVideo: undefined }
+    : { ...mediaIds, documentBack: undefined, documentBackVideo: undefined };
+}
+
+/**
+ * A committed ID pulled back into the working capture with what it captured:
+ * changing or retaking an ID must not mean re-photographing a document that is
+ * still perfectly good. Exactly its documents and chip read, so nothing of
+ * another ID stays. Its review comes back with it, so Back reopens the capture
+ * on the photos it took rather than on the camera.
+ */
+function reopenedSlot(s: VerificationState, slot: MultiIdSlot) {
+  return {
+    selectedIdType: slot.idType,
+    idNumber: slot.idNumber ?? null,
+    documentPreview: slot.preview ?? null,
+    mediaIds: {
+      ...s.mediaIds,
+      documentFront: slot.documentFront,
+      documentBack: slot.documentBack,
+      documentFrontVideo: slot.documentFrontVideo,
+      documentBackVideo: slot.documentBackVideo,
+    },
+    chipData: slot.chipData ?? null,
+  };
+}
+
+/** The screen an ID's evidence opens on: its number, or its photo. */
+function evidenceStepFor(s: VerificationState, idType: string): VerificationStep {
+  const def = resolveIdTypeDefinition(s.selectedCountry ?? s.config.country ?? '', idType);
+  return def?.requiresDocumentCapture === false ? 'id-input' : 'document-capture';
+}
+
 /** The active multi-ID plan for the store's current state, or null. */
 function multiIdPlanFor(s: VerificationState): ReturnType<typeof multiIdPlan> {
   return multiIdPlan(
     { ...s.config, country: s.selectedCountry ?? s.config.country },
-    { multiIdSlotIndex: s.multiIdSlotIndex, multiIdSlots: s.multiIdSlots },
+    { multiIdSlotIndex: s.multiIdSlotIndex, multiIdSlots: s.multiIdSlots, multiIdHeldSlots: s.multiIdHeldSlots },
     s.serverConfig.status === 'ready' ? offeredIdTypeRows(s.serverConfig.idTypes, s.config) : [],
   );
 }
@@ -66,7 +104,12 @@ import { reserveSilentFrame, settleSilentFrame } from '../lib/silentCapture';
 import { resetBusinessCheck, runBusinessCheck } from './businessCheck';
 import { addressBookActions, EMPTY_ADDRESS_BOOK_FLOW } from './addressBook';
 import { reusedAddressStep } from '../lib/address-book';
-import { remountAttemptSession, startAttemptSession, watchSessionProgress } from './session';
+import {
+  ensureSessionForSubmit,
+  remountAttemptSession,
+  startAttemptSession,
+  watchSessionProgress,
+} from './session';
 import { remountFixes } from '../services/mount-user-token';
 import { applicantMediaCaptured, buildApplicantVerifyRequest } from './submitApplicant';
 import { keptIdType } from '../lib/resubmit';
@@ -127,6 +170,7 @@ export function createVerificationStore(
       sessionUrl: null,
       cancelled: null,
       declined: null,
+      repeatRefused: null,
       businessCheck: { ...EMPTY_BUSINESS_CHECK },
       selectedCountry: null,
       countryAutoPicked: false,
@@ -137,7 +181,8 @@ export function createVerificationStore(
       idNumber: null,
       multiIdSlotIndex: 0,
       multiIdSlots: [],
-      multiIdRestored: null,
+      multiIdHeldSlots: [],
+      documentPreview: null,
       selfiePreviewUri: null,
       selfieUpload: IDLE_SELFIE_UPLOAD,
       mediaIds: {},
@@ -151,6 +196,7 @@ export function createVerificationStore(
       livenessCameraOn: false,
       navDirection: 'forward' as const,
       questionnaireAnswers: {},
+      bankAccount: null,
       contact: {},
       contactChallenge: null,
       business: EMPTY_BUSINESS,
@@ -233,7 +279,8 @@ export function createVerificationStore(
             // register there can verify.
             multiIdSlotIndex: same ? s.multiIdSlotIndex : 0,
             multiIdSlots: same ? s.multiIdSlots : [],
-            multiIdRestored: same ? s.multiIdRestored : null,
+            multiIdHeldSlots: same ? s.multiIdHeldSlots : [],
+            documentPreview: same ? s.documentPreview : null,
           };
         });
       },
@@ -243,7 +290,7 @@ export function createVerificationStore(
         if (!get().countryAutoPicked) set({ countryAutoPicked: true });
       },
 
-      commitMultiIdSlot(nextStep, previews) {
+      commitMultiIdSlot(nextStep) {
         set((s) => {
           if (!s.selectedIdType) return {};
           const slot = {
@@ -258,17 +305,20 @@ export function createVerificationStore(
               ? { documentBackVideo: s.mediaIds.documentBackVideo }
               : {}),
             ...(s.chipData ? { chipData: s.chipData } : {}),
-            ...(previews?.front ? { documentFrontImage: previews.front } : {}),
-            ...(previews?.back ? { documentBackImage: previews.back } : {}),
+            // The review travels with its ID; the next ID opens on its own
+            // camera.
+            ...(s.documentPreview?.idType === s.selectedIdType ? { preview: s.documentPreview } : {}),
           };
           // The working evidence is cleared for the next check; the SELFIE and
-          // its video are run-level and deliberately untouched.
+          // its video are run-level and deliberately untouched. A reopened ID
+          // goes back in front of the IDs held behind it.
           return {
-            multiIdSlots: [...s.multiIdSlots, slot],
-            multiIdSlotIndex: s.multiIdSlotIndex + 1,
+            multiIdSlots: [...s.multiIdSlots, slot, ...s.multiIdHeldSlots],
+            multiIdHeldSlots: [],
+            multiIdSlotIndex: s.multiIdSlotIndex + 1 + s.multiIdHeldSlots.length,
             selectedIdType: null,
             idNumber: null,
-            multiIdRestored: null,
+            documentPreview: null,
             mediaIds: {
               ...s.mediaIds,
               documentFront: undefined,
@@ -289,32 +339,71 @@ export function createVerificationStore(
         set((s) => {
           const last = s.multiIdSlots[s.multiIdSlots.length - 1];
           if (!last) return {};
-          // Restore what that check captured — changing an earlier ID must not
-          // mean re-photographing a document that is still perfectly good.
+          // Stepping back past a reopened ID walks the IDs after it again, so
+          // the held ones are dropped.
           return {
+            ...reopenedSlot(s, last),
             multiIdSlots: s.multiIdSlots.slice(0, -1),
+            multiIdHeldSlots: [],
             multiIdSlotIndex: Math.max(s.multiIdSlots.length - 1, 0),
-            selectedIdType: last.idType,
-            idNumber: last.idNumber ?? null,
-            multiIdRestored: {
-              ...(last.documentFrontImage ? { front: last.documentFrontImage } : {}),
-              ...(last.documentBackImage ? { back: last.documentBackImage } : {}),
-            },
-            mediaIds: {
-              ...s.mediaIds,
-              documentFront: last.documentFront,
-              documentBack: last.documentBack,
-              documentFrontVideo: last.documentFrontVideo,
-              documentBackVideo: last.documentBackVideo,
-            },
-            chipData: last.chipData ?? null,
             currentStep: step,
           };
         });
       },
 
+      goBackAfterRefusal(step, refused) {
+        const s = get();
+        const slot = refused ? s.multiIdSlots[refused.index] : undefined;
+        if (!refused || !slot || s.selectedIdType != null || !ID_EVIDENCE_STEPS.has(step)) {
+          get().goToStep(step);
+          return;
+        }
+        // THAT ID is reopened, on its camera: Continue on its review would
+        // send the refused photo again. Its refused side is cleared; the IDs
+        // after it are held, committed, until it is committed again.
+        const reopened = reopenedSlot(s, slot);
+        const target = evidenceStepFor(s, slot.idType);
+        set({
+          ...reopened,
+          documentPreview: null,
+          mediaIds: withoutSide(reopened.mediaIds, refused.side),
+          multiIdSlots: s.multiIdSlots.slice(0, refused.index),
+          multiIdHeldSlots: s.multiIdSlots.slice(refused.index + 1),
+          multiIdSlotIndex: refused.index,
+          documentScanPhase: 'front',
+          immersiveCapture: false,
+          navDirection: 'back',
+          currentStep: target,
+        });
+        emitStepChange(target);
+      },
+
+      keepDocumentPreview(preview) {
+        if (!multiIdPlanFor(get())) return;
+        set({ documentPreview: preview });
+      },
+
       setIdType(idType) {
-        set({ selectedIdType: idType });
+        // Another ID's photos, recordings, chip read, review and number are
+        // not this one's. A new capture replaces a side before it uploads, but
+        // a number-only ID uploads nothing, so picked in place of a
+        // photographed one it was committed (and submitted) with that
+        // document; and a document ID picked after a number-only one carried
+        // its number. The same ID picked again keeps them. A different ID for
+        // a reopened slot can change what the IDs after it may be, so they are
+        // walked again.
+        set((s) =>
+          s.selectedIdType === idType
+            ? {}
+            : {
+                selectedIdType: idType,
+                idNumber: null,
+                mediaIds: withoutSide(withoutSide(s.mediaIds, 'front'), 'back'),
+                chipData: null,
+                documentPreview: null,
+                multiIdHeldSlots: [],
+              },
+        );
       },
 
       setIdNumber(idNumber) {
@@ -388,6 +477,10 @@ export function createVerificationStore(
         });
       },
 
+      setBankAccount(entry) {
+        set({ bankAccount: entry });
+      },
+
       setContactVerified(channel, destination, token) {
         set((s) => {
           // A fresh proof clears its channel's "server refused this" flag.
@@ -429,11 +522,13 @@ export function createVerificationStore(
       },
 
       markCancelled(message) {
-        if (get().cancelled) return;
+        // The first end wins: a refused repeat is never reworded.
+        if (get().cancelled || get().repeatRefused) return;
         set({ cancelled: { message } });
       },
 
       markDeclined(refusal, channel) {
+        if (get().repeatRefused) return;
         const known = channel ?? declinedChannelForStep(get().currentStep);
         const current = get().declined;
         if (current) {
@@ -441,6 +536,12 @@ export function createVerificationStore(
           return;
         }
         set({ declined: { message: refusal.message, reasonCode: refusal.reasonCode, channel: known } });
+      },
+
+      markRepeatRefused(refusal) {
+        const s = get();
+        if (s.cancelled || s.declined || s.repeatRefused) return;
+        set({ repeatRefused: { ...refusal } });
       },
 
       async checkBusiness() {
@@ -677,15 +778,14 @@ export function createVerificationStore(
         // chip read after it).
         const plan = multiIdPlanFor(get());
         if (plan && ID_EVIDENCE_STEPS.has(get().currentStep) && !ID_EVIDENCE_STEPS.has(next)) {
-          const previews = get().multiIdRestored ?? undefined;
           if (!plan.last) {
             // Another ID to go: commit this one and hand the picker back.
-            get().commitMultiIdSlot('id-type', previews);
+            get().commitMultiIdSlot('id-type');
             emitStepChange('id-type');
             return;
           }
           // The final check: commit it, then carry on to the shared selfie.
-          get().commitMultiIdSlot(next, previews);
+          get().commitMultiIdSlot(next);
           emitStepChange(next);
           return;
         }
@@ -735,6 +835,15 @@ export function createVerificationStore(
           set({ supportingDocumentIndex: supporting - 1 });
           return;
         }
+        // Multi-ID: Back onto the capture from a step after it reopens the
+        // last ID, whose captures were cleared when it was committed.
+        const reopen = multiIdReopenStep(get());
+        if (reopen) {
+          get().uncommitMultiIdSlot(reopen);
+          set({ immersiveCapture: false, navDirection: 'back' });
+          emitStepChange(reopen);
+          return;
+        }
         // A finished liveness step is landed on like any other: it opens on
         // its "already taken" screen, never on the camera again.
         const prev = previousStepBefore(get().currentStep, get());
@@ -748,6 +857,18 @@ export function createVerificationStore(
         // A picked saved address replaces the capture steps: anything landing
         // on one goes to the address book step instead (lib/address-book.ts).
         const step = reusedAddressStep(requested, get().addressBookReuse != null);
+        // Multi-ID: a jump onto the capture (Go back after a refused document
+        // photo) reopens the last ID, whose captures were cleared when it was
+        // committed, rather than an empty capture screen.
+        const reopen = multiIdJumpReopenStep(get(), step);
+        if (reopen) {
+          get().uncommitMultiIdSlot(reopen);
+          // A refused photo is retaken, so its review is not reopened: Continue
+          // there would send the same refused photo again.
+          set({ documentPreview: null, immersiveCapture: false, navDirection: 'back' });
+          emitStepChange(reopen);
+          return;
+        }
         if (step !== get().currentStep) {
           set({ currentStep: step });
           emitStepChange(step);
@@ -756,6 +877,14 @@ export function createVerificationStore(
 
       async submitAsync(onRetry) {
         set({ isLoading: true, error: null });
+        // A session that failed at mount is tried once more, so the
+        // submission can name it (store/session.ts).
+        try {
+          await ensureSessionForSubmit(store);
+        } catch (err) {
+          set({ isLoading: false, error: err instanceof Error ? err.message : 'Submission failed' });
+          throw err;
+        }
         const state = get();
         // Best-effort and gated on deviceIntelligence (see submissionFingerprint):
         // a fingerprint that fails to collect is a missing signal, never a
@@ -863,7 +992,8 @@ export function createVerificationStore(
           idNumber: null,
           multiIdSlotIndex: 0,
           multiIdSlots: [],
-          multiIdRestored: null,
+          multiIdHeldSlots: [],
+          documentPreview: null,
           selfiePreviewUri: null,
           selfieUpload: IDLE_SELFIE_UPLOAD,
           mediaIds: {},
@@ -878,8 +1008,10 @@ export function createVerificationStore(
           sessionUrl: null,
           cancelled: null,
           declined: null,
+          repeatRefused: null,
           businessCheck: { ...EMPTY_BUSINESS_CHECK },
           questionnaireAnswers: {},
+          bankAccount: null,
           contact: {},
           contactChallenge: null,
           business: EMPTY_BUSINESS,

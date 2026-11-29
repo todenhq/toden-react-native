@@ -10,13 +10,19 @@
 // front (only when the workflow will compare the selfie with that photo), and
 // a readable barcode (only for documents whose details are read from one, such
 // as a Nigerian voter's card or driver's licence). Asking here turns a decline
-// that arrives by webhook into a retake that costs a few seconds.
+// that arrives by webhook into a retake that costs a few seconds. It also says
+// whether the document's machine-readable zone, read with every check digit
+// valid, names the country the applicant picked; it never says which country
+// the document IS from.
 //
 // A NOTICE, NOT A GATE, WITH ONE EXCEPTION. A face or barcode detector can
 // miss, so the applicant can continue past those with the photos they have.
 // Not past a cut-off document (user decision 2026-11-21): the server only says
 // so when the document clearly runs off the photo, and the verification then
 // fails it (`document_cut_off`), so continuing would only spend the attempt.
+// Nor past a document from another country: the verification declines it
+// (`document_country_mismatch`), and no retake of it can help, so the way on
+// is a document from the picked country or a different country.
 // And the check itself must never block the flow: a timeout, a network error
 // or any answer we cannot read counts as "no problem", exactly like a check
 // that found nothing wrong.
@@ -33,7 +39,7 @@ import { defaultText } from '../i18n/translate';
 
 export type DocumentCaptureCheckResult = DocumentCaptureCheckResponse;
 
-export type CaptureProblemKind = 'not_complete' | 'no_face' | 'no_barcode';
+export type CaptureProblemKind = 'wrong_country' | 'not_complete' | 'no_face' | 'no_barcode';
 
 export interface CaptureProblem {
   side: DocumentCaptureSide;
@@ -49,16 +55,25 @@ export const CAPTURE_CHECK_TITLE = defaultText('uploadDocument.check.title');
 
 export const CAPTURE_CHECK_CONTINUE_ANYWAY = defaultText('common.continueAnyway');
 
+/** The button that takes the applicant back to pick another country. */
+export const CAPTURE_CHECK_CHANGE_COUNTRY = 'Change country';
+
 const SIDE_ORDER: readonly DocumentCaptureSide[] = ['front', 'back'];
 
 /**
- * The problems worth a retake, front before back and, within a side, a
- * cut-off document first (it is usually why the others failed, and one retake
- * fixes all three), then the face, then the barcode. Only an explicit `false` is a problem: `true` is fine and
- * `null` means the check did not apply or could not look.
+ * The problems worth acting on. A document from another country comes first,
+ * ahead of everything on either side: no retake of it can fix that, so it
+ * decides what the applicant does next. Then front before back and, within a
+ * side, a cut-off document first (it is usually why the others failed, and
+ * one retake fixes all three), then the face, then the barcode. Only an
+ * explicit `false` is a problem: `true` is fine and `null` means the check did
+ * not apply or could not look.
  */
 export function captureCheckProblems(results: readonly DocumentCaptureCheckResult[]): CaptureProblem[] {
   const problems: CaptureProblem[] = [];
+  for (const side of SIDE_ORDER) {
+    if (results.some((r) => r.side === side && r.country === false)) problems.push({ side, kind: 'wrong_country' });
+  }
   for (const side of SIDE_ORDER) {
     const forSide = results.filter((r) => r.side === side);
     if (forSide.some((r) => r.complete === false)) problems.push({ side, kind: 'not_complete' });
@@ -79,10 +94,20 @@ export function captureRejectionDetail(kind: CaptureProblemKind): 'cut_off' | 'o
 
 /**
  * Whether the applicant may go on with the photos as they are. Never with a
- * cut-off document: that one must be taken again.
+ * cut-off document (it must be taken again) or one from another country (it
+ * must be swapped, or the country changed): the verification refuses both.
  */
 export function canContinueAnyway(problems: readonly CaptureProblem[]): boolean {
-  return !problems.some((p) => p.kind === 'not_complete');
+  return !problems.some((p) => p.kind === 'not_complete' || p.kind === 'wrong_country');
+}
+
+/**
+ * Whether the notice offers "Change country": only for a document from
+ * another country, and only when the flow has somewhere to pick one (a
+ * workflow that locks the country has no picker, so the retake is all there is).
+ */
+export function offersChangeCountry(problems: readonly CaptureProblem[], canPickCountry: boolean): boolean {
+  return canPickCountry && problems.some((p) => p.kind === 'wrong_country');
 }
 
 /** The sides a retake button is offered for, once each and in problem order. */
@@ -92,8 +117,14 @@ export function captureRetakeSides(problems: readonly CaptureProblem[]): Documen
   return sides;
 }
 
-export function captureProblemMessage(kind: CaptureProblemKind): string {
+/**
+ * The words for one problem. `countryName` is the picked country's name (the
+ * SDK's country-name helper), used only by the wrong-country message.
+ */
+export function captureProblemMessage(kind: CaptureProblemKind, countryName = ''): string {
   switch (kind) {
+    case 'wrong_country':
+      return `This document isn't from ${countryName}. Use a document issued in ${countryName}, or change the country you picked.`;
     case 'not_complete':
       return "We couldn't see the whole of your ID. Retake it with all four corners inside the frame and a little space around the edges.";
     case 'no_face':
@@ -151,6 +182,7 @@ async function checkOneSide(
         face: readVerdict(res?.face),
         barcode: readVerdict(res?.barcode),
         complete: readVerdict(res?.complete),
+        country: readVerdict(res?.country),
       }),
     );
     return await Promise.race([answered, timedOut]);

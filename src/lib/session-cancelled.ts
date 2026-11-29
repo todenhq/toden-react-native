@@ -8,6 +8,8 @@
 // SDK stops on a dedicated screen instead of offering Try again. Pure so every
 // call site reads the refusal the same way.
 
+import { repeatRefusalOf } from './repeat-refusal';
+
 export const SESSION_CANCELLED_CODE = 'session_cancelled';
 
 /** Shown when the server sent no message of its own. UK English, no em dashes. */
@@ -35,12 +37,14 @@ export function cancelledRefusalOf(err: unknown): { message: string } | null {
 /**
  * Should a failed /session/start stop the flow? Starting a session is
  * best-effort by contract (verifying never depends on one existing), so every
- * failure is swallowed and the flow carries on, EXCEPT a cancellation: the
- * server has said this attempt may not continue, and walking the applicant
- * through capture steps only to refuse them at submit would waste their time.
+ * failure is swallowed and the flow carries on, EXCEPT a cancellation or a
+ * refused repeat (`already_verified`, `verification_pending`:
+ * lib/repeat-refusal.ts): the server has said this attempt may not continue,
+ * and walking the applicant through capture steps only to refuse them at
+ * submit would waste their time.
  */
 export function shouldStopOnSessionStartFailure(err: unknown): boolean {
-  return cancelledRefusalOf(err) !== null;
+  return cancelledRefusalOf(err) !== null || repeatRefusalOf(err) !== null;
 }
 
 /** The status poll's terminal word for a cancelled session (add-only). */

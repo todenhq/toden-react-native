@@ -62,12 +62,26 @@ export type VerificationErrorCode =
   // contact code's attempts ran out on a step with `declineOnLastAttempt`).
   // Terminal: every later request on the session is refused.
   | 'session_declined'
+  // The workflow refuses a repeat verification and this person is already
+  // verified on it. Not a failure for the applicant: the flow ends on a
+  // "You're already verified" screen. `details.verificationId` names the
+  // earlier verification, so the app can update its own records.
+  | 'already_verified'
+  // The workflow refuses a repeat verification and this person's earlier one
+  // is still being checked. The flow ends on a "We're still checking your
+  // details" screen. `details.verificationId` names the earlier verification.
+  | 'verification_pending'
   | 'unknown';
 
 export interface VerificationErrorDetails {
   required?: number;
   balance?: number;
   currency?: string;
+  /**
+   * The earlier verification a refused repeat names (`already_verified`,
+   * `verification_pending`), when the server sent one.
+   */
+  verificationId?: string;
 }
 
 /**

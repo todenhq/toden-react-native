@@ -3,6 +3,7 @@ import type { IconSvgElement } from '@hugeicons/react-native';
 import Add01Icon from '@hugeicons/core-free-icons/Add01Icon';
 import Alert01Icon from '@hugeicons/core-free-icons/Alert01Icon';
 import AlertCircleIcon from '@hugeicons/core-free-icons/AlertCircleIcon';
+import ArrowUpDownIcon from '@hugeicons/core-free-icons/ArrowUpDownIcon';
 import BadgeCheckIcon from '@hugeicons/core-free-icons/BadgeCheckIcon';
 import BellRingIcon from '@hugeicons/core-free-icons/BellRingIcon';
 import BookUserIcon from '@hugeicons/core-free-icons/BookUserIcon';
@@ -113,6 +114,7 @@ export const ICONS: Record<IconName, IconSvgElement> = {
   'chevron-left': ChevronLeftIcon,
   'chevron-right': ChevronRightIcon,
   'chevron-down': ChevronDownIcon,
+  'chevrons-up-down': ArrowUpDownIcon,
   shield: SecurityCheckIcon,
   'badge-check': BadgeCheckIcon,
   'circle-dashed': CircleDashedIcon,

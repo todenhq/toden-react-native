@@ -62,10 +62,12 @@ describe('serverRefusalOf', () => {
     expect(serverRefusalOf(new VerificationApiError('x', 422, 'missing_documents', { missing: ['memart'] }))).toEqual({
       code: 'missing_documents',
       mediaKey: null,
+      idCheck: null,
     });
     expect(serverRefusalOf(new VerificationApiError('x', 400, 'invalid_media', { mediaKey: 'selfie' }))).toEqual({
       code: 'invalid_media',
       mediaKey: 'selfie',
+      idCheck: null,
     });
   });
 

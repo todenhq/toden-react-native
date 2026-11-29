@@ -17,29 +17,14 @@ import { WorkflowGate } from './components/WorkflowGate';
 import { useWorkflowMount } from './components/useWorkflowMount';
 import { usePrimeModels } from './lib/prime-models';
 import { safeReportError } from './services/errors';
-import { VerificationFlow, type BackResult } from './components/VerificationFlow';
+import { VerificationFlow } from './components/VerificationFlow';
 import { UiButton } from './components/UiButton';
+import { closeReasonFor, makeRequestClose, type BackResult, type CloseReason } from './lib/leaveConfirm';
 
-/**
- * Builds the `<Modal onRequestClose>` handler (Android hardware back / TV menu).
- * It first asks the flow's back handler (via `backRef`) to navigate a step back;
- * only when the flow is at its first step ('close') and close isn't disabled
- * does it actually close. This is why back walks the flow backward instead of
- * dismissing the whole SDK. Falls back to `close()` if the flow hasn't wired a
- * handler yet (e.g. before first paint).
- */
-function makeRequestClose(
-  backRef: React.MutableRefObject<(() => BackResult) | null>,
-  close: () => void,
-  blockDismiss: boolean,
-): () => void {
-  return () => {
-    const result = backRef.current?.();
-    if (result === 'navigated' || result === 'blocked') return;
-    // result === 'close' (first step, close allowed) or no handler yet.
-    if (!blockDismiss) close();
-  };
-}
+// The Modal's onRequestClose: Android's back walks the flow back a step; on
+// iOS it is the swipe down on the sheet, which asks "Leave verification?"
+// mid-flow as the X does (lib/leaveConfirm.ts makeRequestClose).
+const CLOSE_REASON = closeReasonFor(Platform.OS);
 
 // ---------------------------------------------------------------------------
 // Public entry points — `<Verification />` (trigger + modal) and `useVerification()`
@@ -89,7 +74,7 @@ function VerificationTrigger({
   // Idempotent close — the X button, Android back, and iOS swipe-down dismiss can
   // each fire; `onClose` must run at most once per open.
   const closedRef = useRef(true);
-  const backRef = useRef<(() => BackResult) | null>(null);
+  const backRef = useRef<((reason: CloseReason) => BackResult) | null>(null);
 
   // Resolution happens HERE, outside the modal, and starts on mount rather than
   // on press. The modal is only presented once it has settled, so its very
@@ -135,11 +120,12 @@ function VerificationTrigger({
 
   // `disableClose` presents full-screen on iOS (kills the swipe-down drag). The
   // Android hardware back goes through `onRequestClose`, which walks the flow
-  // back a step (or closes from the first step, unless disableClose).
+  // back a step (or closes from the first step, unless disableClose, asking
+  // "Leave verification?" first where the flow says so).
   const blockDismiss = config.disableClose === true;
   const presentation = blockDismiss ? 'fullScreen' : MODAL_PRESENTATION;
   const onRequestClose = useCallback(
-    () => makeRequestClose(backRef, close, blockDismiss)(),
+    () => makeRequestClose(backRef, close, blockDismiss, CLOSE_REASON)(),
     [close, blockDismiss],
   );
 
@@ -220,7 +206,7 @@ export function useVerification<C extends SupportedCountry = SupportedCountry>(
   // a remounted presented <Modal> fires onDismiss → an unwanted close().
   const configRef = useRef(config);
   configRef.current = config;
-  const backRef = useRef<(() => BackResult) | null>(null);
+  const backRef = useRef<((reason: CloseReason) => BackResult) | null>(null);
 
   usePrimeModels(wantOpen);
 
@@ -285,12 +271,13 @@ export function useVerification<C extends SupportedCountry = SupportedCountry>(
   // disableClose blocks user-initiated dismissal — only the returned close()
   // can dismiss. Present full-screen (no iOS swipe-down). The Android hardware
   // back goes through onRequestClose, which walks the flow back a step (or
-  // closes from the first step, unless disableClose) — same as the trigger
+  // closes from the first step, unless disableClose, asking "Leave
+  // verification?" first where the flow says so) — same as the trigger
   // component. Read once from the ref so the modal element stays stable; the
   // flag isn't expected to flip mid-session.
   const blockDismiss = configRef.current.disableClose === true;
   const onRequestClose = useCallback(
-    () => makeRequestClose(backRef, close, blockDismiss)(),
+    () => makeRequestClose(backRef, close, blockDismiss, CLOSE_REASON)(),
     [close, blockDismiss],
   );
 

@@ -27,6 +27,8 @@ import type { SilentCaptureFrame, SilentCaptureMoment } from '../lib/silentCaptu
 import type { AddressBookReuse, AddressBookSaveChoice } from '../lib/address-book';
 import type { AddressBookFlowState } from './addressBook';
 import type { DeclinedChannel, DeclinedSession } from '../lib/session-declined';
+import type { RepeatRefusal } from '../lib/repeat-refusal';
+import type { DocumentCapturePreview } from '../lib/documentCapturePreview';
 
 export interface VerificationMediaIds {
   /** Proof-of-address document (image or PDF). */
@@ -307,7 +309,7 @@ export type DocumentCapturePhase = 'checking' | 'front' | 'front-preview' | 'bac
 export type MediaIdKey = keyof VerificationMediaIds;
 
 /** One committed multi-ID check. `documentFront/Back` are mediaIds; the
- *  `*Image` fields are LOCAL previews and never reach the wire. */
+ *  `preview` is LOCAL and never reaches the wire. */
 export interface MultiIdSlot {
   idType: IdType;
   idNumber?: string;
@@ -322,8 +324,9 @@ export interface MultiIdSlot {
    *  sending it top-level attributed it to the primary check — which is how a
    *  passport's chip read was dropped for being submitted alongside a BVN. */
   chipData?: EmrtdReadResult | null;
-  documentFrontImage?: string;
-  documentBackImage?: string;
+  /** The capture's review, kept in memory for the back journey (see
+   *  lib/documentCapturePreview.ts). Never on the wire, never saved. */
+  preview?: DocumentCapturePreview;
 }
 
 export interface VerificationState {
@@ -354,6 +357,15 @@ export interface VerificationState {
    */
   declined: DeclinedSession | null;
   /**
+   * Set when the workflow refused this run as a REPEAT for someone already
+   * verified on it, or whose earlier verification is still being checked
+   * (lib/repeat-refusal.ts), by /session/start or /verify. Terminal for this
+   * run, like `cancelled`: the flow swaps to the repeat screen. The first end
+   * wins: a run already cancelled or declined is never reworded, and a
+   * refused repeat is never reworded as either.
+   */
+  repeatRefused: RepeatRefusal | null;
+  /**
    * What the register said about the company the applicant identified — the
    * paid check run at SELECTION (`/business/select`), so the officer list is
    * already here by the time the key-people step asks for it. `officers` is
@@ -376,20 +388,28 @@ export interface VerificationState {
   idNumber: string | null;
   /**
    * Multi-ID: which check the applicant is on (0-based), and the ones already
-   * committed. A committed slot keeps its LOCAL preview images as well as its
-   * mediaIds, so stepping back into it restores what was captured rather than
+   * committed. A committed slot keeps its capture's review as well as its
+   * mediaIds, so stepping back into it reopens what was captured rather than
    * asking for a document that is still perfectly good.
    */
   multiIdSlotIndex: number;
   multiIdSlots: MultiIdSlot[];
   /**
-   * Capture previews handed back when stepping BACK into a committed slot.
-   *
-   * RN keeps document previews in the capture screen's own state, so a restored
-   * slot has to hand them somewhere the remounting screen can read them. Null
-   * on the forward journey.
+   * Multi-ID: the IDs committed AFTER the one reopened by Go back from a
+   * refused photo (`goBackAfterRefusal`), in order. They stay committed while
+   * the reopened ID is retaken, and its commit puts them back behind it, so the
+   * run returns to the step after the IDs with every ID in place. Dropped if
+   * the reopened ID is changed or the applicant steps back past it: a
+   * different pick can change what the later IDs may be. In memory only.
    */
-  multiIdRestored: { front?: string; back?: string } | null;
+  multiIdHeldSlots: MultiIdSlot[];
+  /**
+   * Multi-ID: the review of the ID being captured, handed over by the capture
+   * screen as it leaves, so Back into this ID reopens on it rather than the
+   * camera. Moved into the ID's slot on commit and back out on uncommit. In
+   * memory only, never saved with the progress; null on a single-ID run.
+   */
+  documentPreview: DocumentCapturePreview | null;
   /**
    * The captured selfie's local file path, kept CENTRALLY (the liveness
    * screen's own state dies with it on unmount) so leaving the step and
@@ -463,6 +483,12 @@ export interface VerificationState {
   navDirection: 'forward' | 'back';
   /** Answers to the workflow's compliance questionnaire, keyed by field key. */
   questionnaireAnswers: QuestionnaireAnswers;
+  /**
+   * The bank account the person named (config/bankAccount.ts); null until they
+   * do, or when they skipped an optional step. Never saved with session
+   * progress: an account number is not left on a resumable record.
+   */
+  bankAccount: import('../config/bankAccount').BankAccountEntry | null;
   /** Business (KYB) registry details. Unused on an individual flow. */
   business: BusinessState;
   /** The rest of the KYB application: people, documents, applicant role. */
@@ -572,11 +598,24 @@ export interface VerificationState {
   setCountryAuto: (country: string) => void;
   setIdType: (idType: IdType) => void;
   setIdNumber: (idNumber: string) => void;
-  /** Commit the current slot's evidence and move to the next check. The
-   *  previews come from the capture screen, which owns them. */
-  commitMultiIdSlot: (nextStep: VerificationStep, previews?: { front?: string; back?: string }) => void;
+  /** Commit the current slot's evidence (with its kept review) and move to
+   *  the next check. */
+  commitMultiIdSlot: (nextStep: VerificationStep) => void;
   /** Step BACK into the previous slot, restoring what it captured. */
   uncommitMultiIdSlot: (step: VerificationStep) => void;
+  /**
+   * Go back from a refused submission to `step`, the step that owns the
+   * refusal (lib/submit-recovery.ts). `refused` is the ID a refused photo
+   * belongs to on a multi-ID run, when the server names it: that ID is
+   * reopened on its camera with the refused side cleared, the IDs before it
+   * stay committed and the ones after it are held until it is committed again.
+   * Otherwise a jump, as `goToStep`.
+   */
+  goBackAfterRefusal: (step: VerificationStep, refused?: import('../lib/submit-recovery').RefusedIdCheck | null) => void;
+  /** Called by the capture screen as it leaves with a finished capture: on a
+   *  multi-ID flow its review is kept so Back into this ID reopens on it. A
+   *  single-ID run keeps nothing. */
+  keepDocumentPreview: (preview: DocumentCapturePreview) => void;
   setMediaId: (key: MediaIdKey, mediaId: string) => void;
   /** Drop uploaded media ids, e.g. a document capture's before it is uploaded again. */
   clearMediaIds: (keys: MediaIdKey[]) => void;
@@ -594,6 +633,8 @@ export interface VerificationState {
   settleSilentFrame: (index: number, capturedAt: string, mediaId: string | null) => void;
   setDocumentMediaId: (mediaId: string, side: 'front' | 'back') => void;
   setQuestionnaireAnswer: (key: string, value: QuestionnaireAnswerValue | undefined) => void;
+  /** The bank account step's entry; null to clear it (an optional step skipped). */
+  setBankAccount: (entry: import('../config/bankAccount').BankAccountEntry | null) => void;
   setContactVerified: (channel: 'email' | 'phone', destination: string, token: string) => void;
   setContactDestination: (channel: 'email' | 'phone', destination: string) => void;
   /** The server refused these channels' proofs at submit — drop the tokens and
@@ -618,6 +659,12 @@ export interface VerificationState {
     refusal: { message: string | null; reasonCode: string | null },
     channel?: DeclinedChannel | null,
   ) => void;
+  /**
+   * Stop the flow on the repeat screen (lib/repeat-refusal.ts). Idempotent,
+   * and the first end wins: a no-op once the run is cancelled, declined or
+   * already refused.
+   */
+  markRepeatRefused: (refusal: RepeatRefusal) => void;
   /** Run the paid registry check for the typed company. Never blocks the flow. */
   checkBusiness: () => Promise<BusinessCheckResult>;
   setKeyPeople: (rows: KeyPersonEntry[]) => void;

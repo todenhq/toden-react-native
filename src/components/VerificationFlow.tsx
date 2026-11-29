@@ -15,6 +15,8 @@ import { VerificationSheet } from './VerificationSheet';
 import { FatalConfigError } from './flow/FatalConfigError';
 import { SessionCancelled, useReportCancellation } from './flow/SessionCancelled';
 import { SessionDeclined, useReportDecline } from './flow/SessionDeclined';
+import { SessionRepeatRefused } from './flow/SessionRepeatRefused';
+import { useReportRepeatRefusal } from './flow/useReportRepeatRefusal';
 import { ToastProvider } from './toast';
 import { UiText } from './Typography';
 import { UiButton } from './UiButton';
@@ -26,18 +28,14 @@ import { countrySelectOptions, idCountryOnStep, poaCountryFor } from '../store/d
 import { contactBackHidden } from '../lib/contact-recovery';
 import { recordJourneyEvent } from '../lib/step-log';
 import { useJourneyAppState } from './flow/useJourneyAppState';
+import { asksBeforeLeaving, progressResumable, type BackResult, type CloseReason } from '../lib/leaveConfirm';
+import { LeaveAskContext, LeaveQuestionOpenContext, useLeaveGuardWith, type LeaveAsk } from './leaveGuard';
 
 // The step router — 1:1 with the Flutter SDK's _VerificationFlowWidget. Computes per-step
 // header title/description, the 4-step indicator info, back/country, fetches the
 // server config on mount, and gates the flow on fatal auth failures.
 
-/**
- * Result of a back request handled inside the flow:
- *   'navigated' — went back a step; the caller should NOT close.
- *   'blocked'   — nowhere to go back AND close is disabled; swallow it.
- *   'close'     — at the first step with close allowed; the caller should close.
- */
-export type BackResult = 'navigated' | 'blocked' | 'close';
+export type { BackResult } from '../lib/leaveConfirm';
 
 export function VerificationFlow({
   onClose,
@@ -45,8 +43,9 @@ export function VerificationFlow({
 }: {
   onClose: () => void;
   /** Populated with the flow's back-aware handler so the Modal's onRequestClose
-   *  (Android hardware back) can navigate a step instead of dismissing. */
-  backRef?: React.MutableRefObject<(() => BackResult) | null>;
+   *  (Android hardware back, the iOS swipe down) can navigate a step or ask
+   *  "Leave verification?" instead of dismissing. */
+  backRef?: React.MutableRefObject<((reason: CloseReason) => BackResult) | null>;
 }): React.ReactElement {
   const { colors } = useTheme();
   const config = useVerificationConfig();
@@ -65,6 +64,9 @@ export function VerificationFlow({
   // Declined by the server (lib/session-declined.ts): terminal the same way.
   const declined = useFlowState((s) => s.declined);
   useReportDecline(declined, config.onError);
+  // A repeat the workflow refuses (lib/repeat-refusal.ts): terminal the same way.
+  const repeatRefused = useFlowState((s) => s.repeatRefused);
+  useReportRepeatRefusal(repeatRefused, config.onError);
 
   const startedRef = useRef(false);
   const reportedRef = useRef(false);
@@ -179,11 +181,12 @@ export function VerificationFlow({
   // Android hardware back arrives via the <Modal>'s onRequestClose. Expose a
   // back-aware handler through `backRef` so that handler navigates a step back
   // when the flow can, instead of dismissing the whole SDK. It only reports
-  // 'close' from the opening step with close allowed; with
-  // `disableClose` set it reports 'blocked' so back can never force the flow
-  // closed. (iOS has no hardware back; its swipe-down keeps the standard
-  // dismiss behaviour, handled by the Modal.)
-  const canGoBack = !isFatal && !cancelled && !declined && onBack != null;
+  // 'close' from the opening step with close allowed, and with nothing to ask;
+  // with `disableClose` set it reports 'blocked' so back can never force the
+  // flow closed. On iOS onRequestClose is the swipe down on the flow's sheet
+  // (the modal refuses the swipe and reports it), a 'dismiss': it closes as
+  // the X does, so mid-flow it asks "Leave verification?" too.
+  const canGoBack = !isFatal && !cancelled && !declined && !repeatRefused && onBack != null;
   const disableClose = config.disableClose === true;
   // The person closing the flow before the end (drop-off insights). Not the
   // app's own close(), and not closing the submitted screen: that is finishing.
@@ -192,30 +195,55 @@ export function VerificationFlow({
     if (!submitted) recordJourneyEvent('flow_closed');
     onClose();
   }, [submitted, onClose]);
+  // "Leave verification?" before closing mid-flow (lib/leaveConfirm.ts). The
+  // header X, the swipe and the back from the first step ask through this;
+  // a full-screen camera asks through the context, inside its own modal.
+  const sessionId = useFlowState((s) => s.sessionId);
+  const leaveAsk = useMemo<LeaveAsk>(
+    () => ({
+      asks: asksBeforeLeaving({
+        step: currentStep,
+        ended: isFatal || cancelled != null || declined != null || repeatRefused != null,
+        disableClose: config.disableClose,
+      }),
+      resumable: progressResumable(sessionId),
+    }),
+    [currentStep, isFatal, cancelled, declined, repeatRefused, config.disableClose, sessionId],
+  );
+  const leaveGuard = useLeaveGuardWith(leaveAsk, closeByPerson);
+  const requestClose = leaveGuard.request ?? closeByPerson;
   useJourneyAppState();
   useEffect(() => {
     if (!backRef) return undefined;
-    backRef.current = (): BackResult => {
-      if (canGoBack) {
+    backRef.current = (reason: CloseReason): BackResult => {
+      const dismissing = reason === 'dismiss';
+      if (!dismissing && canGoBack) {
         store.getState().previousStep();
         return 'navigated';
       }
-      if (disableClose || recoveringContact) return 'blocked';
+      if (disableClose || (!dismissing && recoveringContact)) return 'blocked';
+      if (leaveAsk.asks) {
+        requestClose();
+        return 'blocked';
+      }
       if (!submitted) recordJourneyEvent('flow_closed');
       return 'close';
     };
     return () => {
       backRef.current = null;
     };
-  }, [backRef, canGoBack, disableClose, recoveringContact, store, submitted]);
+  }, [backRef, canGoBack, disableClose, recoveringContact, store, submitted, leaveAsk.asks, requestClose]);
 
   if (isFatal) {
     return <FatalConfigError message={fatalMessage} onClose={onClose} />;
   }
   if (cancelled) return <SessionCancelled message={cancelled.message} onClose={onClose} />;
   if (declined) return <SessionDeclined declined={declined} onClose={onClose} />;
+  if (repeatRefused) return <SessionRepeatRefused refusal={repeatRefused} onClose={onClose} />;
 
   return (
+    <LeaveAskContext.Provider value={leaveAsk}>
+    <LeaveQuestionOpenContext.Provider value={leaveGuard.open}>
     <ToastProvider>
       <VerificationSheet
         title={meta.title}
@@ -224,7 +252,7 @@ export function VerificationFlow({
         stepCount={stepInfo?.stepCount ?? null}
         country={headerCountry}
         onBack={onBack}
-        onClose={closeByPerson}
+        onClose={requestClose}
         // The searchable country picker (>5 countries) pins its search box
         // above a ~240-row list; the address pin and entrance steps fill it
         // too, since a map or panorama owns every touch and their actions
@@ -251,6 +279,9 @@ export function VerificationFlow({
       >
         <StepView step={currentStep} onClose={closeByPerson} />
       </VerificationSheet>
+      {leaveGuard.sheet}
     </ToastProvider>
+    </LeaveQuestionOpenContext.Provider>
+    </LeaveAskContext.Provider>
   );
 }

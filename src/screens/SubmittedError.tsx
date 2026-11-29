@@ -27,6 +27,8 @@ const ERROR_TITLES: Record<string, string> = {
   network_error: 'Connection Failed',
   session_cancelled: 'This verification was cancelled',
   session_declined: 'This verification has ended',
+  already_verified: "You're already verified",
+  verification_pending: "We're still checking your details",
 };
 
 export function SubmittedError({

@@ -4,10 +4,14 @@
 // sdk-flutter/test/customisable_texts_vectors.json, does not carry them).
 //
 // Mirrors the web SDK's i18n/groups (proofOfAddress.ts, selectDocument.ts,
-// business-country.ts, business-details.ts, presence-capture.ts): the same keys, the same wording
+// business-country.ts, business-details.ts, presence-capture.ts, bankAccount.ts,
+// general-leave.ts): the same keys, the same wording
 // byte for byte, pinned by stepTexts.test.ts. Kept apart from DEFAULT_TEXTS,
 // which holds customisable keys only; `t()` reads them after it.
 // ---------------------------------------------------------------------------
+
+import { BANK_ACCOUNT_STEP_TEXTS } from './bank-account';
+import { LEAVE_TEXTS } from './leave';
 
 /** Proof of Address step: the country row, the kinds, the sheet, the tiles. */
 const PROOF_OF_ADDRESS: Readonly<Record<string, string>> = {
@@ -141,4 +145,6 @@ export const STEP_TEXTS: Readonly<Record<string, string>> = {
   ...PRESENCE_CAPTURE,
   ...SELECT_DOCUMENT,
   ...BUSINESS_COUNTRY,
+  ...BANK_ACCOUNT_STEP_TEXTS,
+  ...LEAVE_TEXTS,
 };

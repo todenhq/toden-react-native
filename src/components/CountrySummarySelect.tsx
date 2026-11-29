@@ -45,6 +45,7 @@ export function CountrySummarySelect({
   copy,
   disabled,
   accessibilityName,
+  horizontalPadding = 12,
 }: {
   countries: string[];
   value: string | null;
@@ -58,6 +59,12 @@ export function CountrySummarySelect({
   disabled?: boolean;
   /** What a screen reader calls the field, when not the caption. */
   accessibilityName?: string;
+  /**
+   * Space either side of the row. 12 by default, the ID cards' it stacks with
+   * on the ID step; wider where it sits above form fields (the bank account
+   * step), so the flag lines up with their text.
+   */
+  horizontalPadding?: number;
 }): React.ReactElement {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -106,7 +113,7 @@ export function CountrySummarySelect({
     // 16 above and below the 40px flag: the height of the ID cards under it
     // (16 + 40 + 16 and the border), so the two stack as one list.
     minHeight: 74,
-    paddingHorizontal: 12,
+    paddingHorizontal: horizontalPadding,
     paddingVertical: 16,
     borderRadius: radius.md,
     borderWidth: 1,

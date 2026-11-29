@@ -70,6 +70,7 @@ import { SelfieCandidates, type SelfieShot } from '../lib/selfie-candidates';
 import { SelfieCaptureGate } from '../lib/selfie-capture-gate';
 import type { StillFace } from '../lib/selfie-pick';
 import { captureGuidanceText, facePlacement } from './captureGuidance';
+import { ChallengeCountdown, questionResume } from './questionPause';
 
 // State shape, options and guidance live in ./livenessState, re-exported here.
 export {
@@ -106,7 +107,7 @@ import {
 } from './livenessState';
 
 export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
-  const { config, voiceGuidance, voiceServer, voicePerson, recordsAudio = false, announce = true } = opts;
+  const { config, voiceGuidance, voiceServer, voicePerson, recordsAudio = false, announce = true, paused = false } = opts;
   // Read when the voice is prepared: who it is for does not change during the step.
   const voicePersonRef = useRef(voicePerson);
   voicePersonRef.current = voicePerson;
@@ -179,7 +180,15 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   // Passive Liveness: times the steady, centred face the hold prompt asks for.
   const holdRef = useRef<HoldTimer>(new HoldTimer());
   const processingRef = useRef(false); // true between pass and next-challenge start
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The challenge's countdown, which "Leave verification?" stops (questionPause.ts).
+  const countdownRef = useRef(new ChallengeCountdown());
+  // "Leave verification?" is up (questionPause.ts): a break the continuity
+  // guard saw meanwhile, a next challenge held for Keep going, and a flash
+  // sequence it cut (`cut`) whose result is in and waits to run again (`rerun`).
+  const pausedRef = useRef(false);
+  const brokeWhilePausedRef = useRef(false);
+  const nextHeldRef = useRef(false);
+  const flashCutRef = useRef<{ cut: boolean; rerun: boolean }>({ cut: false, rerun: false });
   const passTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The selfie is CHOSEN, not snapped (lib/selfie-pick.ts): frames are scored
   // all through the run and the best front-on still is held; the final
@@ -261,33 +270,22 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     askPlan();
   }, [announce, askPlan]);
 
-  const cancelTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
+  const cancelTimer = useCallback(() => countdownRef.current.cancel(), []);
 
-  const startTimer = useCallback(
-    (seconds: number) => {
-      cancelTimer();
-      let remaining = seconds;
-      timerRef.current = setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          cancelTimer();
-          setState((s) =>
-            isTerminal(s.phase)
-              ? s
-              : { ...s, phase: 'failed', failureReason: 'timeout', instruction: TIMEOUT_LINE },
-          );
-        } else {
-          setState((s) => (s.phase === 'challenge' ? { ...s, timeoutRemaining: remaining } : s));
-        }
-      }, 1000);
-    },
-    [cancelTimer],
-  );
+  // A start while "Leave verification?" is up does nothing: Keep going
+  // starts the challenge's clock again in full (questionPause.ts).
+  const startTimer = useCallback((seconds: number) => {
+    countdownRef.current.start(
+      seconds,
+      (remaining) => setState((s) => (s.phase === 'challenge' ? { ...s, timeoutRemaining: remaining } : s)),
+      () =>
+        setState((s) =>
+          isTerminal(s.phase)
+            ? s
+            : { ...s, phase: 'failed', failureReason: 'timeout', instruction: TIMEOUT_LINE },
+        ),
+    );
+  }, []);
 
   const flash = useFlashPhase(config?.mode, setState);
   // The retry of an unmeasurable flash, and whether a flash-only check fell
@@ -307,10 +305,12 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   // Keyed on the instruction so a challenge-to-challenge change is announced
   // too; the speaker de-dupes repeats. Multi-face and lighting prompts are
   // spoken by their own handlers and take priority, so they are skipped here.
+  // Nothing is said while "Leave verification?" is up; Keep going says the
+  // line again (the question stopped the voice, which forgets the last line).
   useEffect(() => {
-    if (!announce || !state.instruction || state.multipleFaces) return;
+    if (!announce || paused || !state.instruction || state.multipleFaces) return;
     speak(state.instruction);
-  }, [announce, state.instruction, state.multipleFaces, speak]);
+  }, [announce, paused, state.instruction, state.multipleFaces, speak]);
 
   // The Toden voice's clips start loading when the step opens, behind the
   // primer, so they are ready by the first prompt; until one has loaded its
@@ -395,6 +395,11 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     }));
     passTimeoutRef.current = setTimeout(() => {
       if (stateRef.current.phase !== 'challenge_passed') return;
+      // "Leave verification?" is up: the next challenge waits for Keep going.
+      if (pausedRef.current) {
+        nextHeldRef.current = true;
+        return;
+      }
       startNextChallenge();
     }, CHALLENGE_PASSED_MS);
   }, [cancelTimer, startNextChallenge]);
@@ -403,6 +408,13 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   const completeFlash = useCallback(
     (result: FlashResult) => {
       if (stateRef.current.phase !== 'flash') return;
+      // A sequence "Leave verification?" cut measures nothing: it runs again
+      // from the start, not as its retry, once the question is answered.
+      if (flashCutRef.current.cut) {
+        flashCutRef.current = { cut: false, rerun: pausedRef.current };
+        if (!pausedRef.current) setFlashAttempt((a) => a + 1);
+        return;
+      }
       const outcome = flashOutcome(
         { passed: result.passed, inconclusive: flashUnmeasurable(result) },
         config?.mode ?? 'gestures',
@@ -502,6 +514,39 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     if (text && text !== s.instruction) setState((st) => (st.phase === 'capturing' ? { ...st, instruction: text } : st));
   }, []);
 
+  /**
+   * Start again from positioning with a fresh challenge set, and a fresh plan
+   * for it: a face back after a gap, or a break seen while "Leave
+   * verification?" was up. Nothing earned crosses the break. Not a failure.
+   */
+  const restartRun = useCallback(() => {
+    cancelTimer();
+    trackerRef.current = new ChallengeTracker(pickChallenges(config));
+    askPlan();
+    readyAtRef.current = null;
+    responseWatchRef.current.reset();
+    captureGateRef.current.reset();
+    // The returning face has to earn the hold again — otherwise a face that
+    // left and came back would flash immediately on a gate that is still
+    // holding the departed face's dwell.
+    flashGateRef.current?.reset();
+    xHistoryRef.current = [];
+    earHistoryRef.current = [];
+    holdRef.current.reset();
+    directionWatchRef.current.reset();
+    processingRef.current = false;
+    integrityBrokenRef.current = false;
+    setState((s) => ({
+      ...s,
+      phase: 'positioning',
+      instruction: placeFaceInstruction(tRef.current),
+      activeChallenge: null,
+      completedCount: 0,
+      positionGuidance: null,
+      multipleFaces: false,
+    }));
+  }, [askPlan, cancelTimer, config]);
+
   // ── Per-frame entry point ──────────────────────────────────────────────────
   /**
    * A different face is in frame, or one returned after an absence.
@@ -533,32 +578,9 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
         return;
       }
 
-      // Re-acquired: start again from positioning with a fresh challenge set,
-      // and a fresh plan for it.
-      trackerRef.current = new ChallengeTracker(pickChallenges(config));
-      askPlan();
-      readyAtRef.current = null;
-      responseWatchRef.current.reset();
-      captureGateRef.current.reset();
-      // The returning face has to earn the hold again — otherwise a face that
-      // left and came back would flash immediately on a gate that is still
-      // holding the departed face's dwell.
-      flashGateRef.current?.reset();
-      xHistoryRef.current = [];
-      earHistoryRef.current = [];
-      holdRef.current.reset();
-      processingRef.current = false;
-      integrityBrokenRef.current = false;
-      setState((s) => ({
-        ...s,
-        phase: 'positioning',
-        instruction: placeFaceInstruction(tRef.current),
-        activeChallenge: null,
-        completedCount: 0,
-        positionGuidance: null,
-      }));
+      restartRun();
     },
-    [askPlan, cancelTimer, config, flash],
+    [cancelTimer, flash, restartRun],
   );
 
   const onFace = useCallback(
@@ -567,6 +589,15 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       if (isTerminal(phase)) return;
 
       lastFaceSeenRef.current = Date.now();
+
+      // "Leave verification?" is up: only the continuity guard watches, so a
+      // face that stays is still vouched for; a break waits for Keep going.
+      if (pausedRef.current) {
+        if (data.faceCount > 1 || continuityRef.current.update(data, Date.now()) !== 'same') {
+          brokeWhilePausedRef.current = true;
+        }
+        return;
+      }
 
       if (!stateRef.current.faceDetected) {
         setState((s) => ({ ...s, faceDetected: true }));
@@ -818,6 +849,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
 
   const onNoFace = useCallback(() => {
     continuityRef.current.reportNoFace();
+    if (pausedRef.current) return;
     holdRef.current.reset(); // a hold needs an unbroken face
     // Gone for ~1s on the final capture, the run is broken: the selfie must
     // come from the same live run as the gestures, not whatever comes back.
@@ -855,7 +887,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       });
       // The banner stays as it is; its short line is said once when it
       // appears, as web and Flutter do.
-      if (guidance != null && guidance !== prev && announceRef.current && !isSettled(phase) && !isTerminal(phase)) {
+      if (guidance != null && guidance !== prev && announceRef.current && !pausedRef.current && !isSettled(phase) && !isTerminal(phase)) {
         speak(lightingSpokenText(guidance));
       }
       // During a challenge, pause the per-challenge timer while lighting is poor so
@@ -959,6 +991,75 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     setState((s) => ({ ...s, ...INTEGRITY_FAILED_PATCH }));
   }, [cancelTimer]);
 
+  // ── "Leave verification?" (questionPause.ts) ──────────────────────────────
+  useEffect(() => {
+    if (paused) {
+      if (pausedRef.current) return;
+      pausedRef.current = true;
+      brokeWhilePausedRef.current = false;
+      nextHeldRef.current = false;
+      countdownRef.current.pause();
+      holdRef.current.reset();
+      speakerRef.current?.stop();
+      if (stateRef.current.phase === 'flash') flashCutRef.current = { cut: true, rerun: false };
+      return;
+    }
+    if (!pausedRef.current) return;
+    pausedRef.current = false;
+    countdownRef.current.resume();
+    const s = stateRef.current;
+    const resume = questionResume({
+      phase: s.phase,
+      broke: brokeWhilePausedRef.current,
+      nextHeld: nextHeldRef.current,
+      flashCut: flashCutRef.current.rerun,
+    });
+    brokeWhilePausedRef.current = false;
+    nextHeldRef.current = false;
+    switch (resume) {
+      case 'restart-run':
+        // Counted as any discontinuity is; the selfie must come from one run.
+        selfiesRef.current.clear();
+        flash.recordGlitch();
+        flashCutRef.current = { cut: false, rerun: false };
+        restartRun();
+        return;
+      case 'restart-challenge': {
+        // The current challenge again, with a full clock and cleared windows,
+        // as a second face leaving does.
+        const current = trackerRef.current?.current;
+        if (!current) return;
+        xHistoryRef.current = [];
+        earHistoryRef.current = [];
+        holdRef.current.reset();
+        directionWatchRef.current.reset();
+        processingRef.current = false;
+        const timeout = config?.timeoutPerChallenge ?? current.config.timeoutSeconds;
+        setState((st) => ({ ...st, timeoutRemaining: timeout, wrongGesture: false, multipleFaces: false }));
+        // In poor light the lighting pause keeps it stopped, and starts it
+        // when the light recovers.
+        if (s.lightingGuidance == null) startTimer(timeout);
+        return;
+      }
+      case 'next-challenge':
+        startNextChallenge();
+        return;
+      case 'rerun-flash':
+        flashCutRef.current = { cut: false, rerun: false };
+        setFlashAttempt((a) => a + 1);
+        return;
+      case 'restart-capture':
+        captureGateRef.current.reset();
+        return;
+      case 'restart-ready':
+        readyAtRef.current = null;
+        flashGateRef.current?.reset();
+        return;
+      case 'nothing':
+        return;
+    }
+  }, [paused, config, flash, restartRun, startNextChallenge, startTimer]);
+
   // Cleanup timers + speech on unmount.
   useEffect(() => {
     mountedRef.current = true;
@@ -1009,6 +1110,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       // created BEFORE the flash would otherwise read the pre-flash value, which
       // is precisely the window a substitution happens in.
       isCompromised: () => integrityBrokenRef.current,
+      pausedForQuestion: () => pausedRef.current,
       reportIntegrityFailure,
       landSelfieShot,
       respondedAtRef,

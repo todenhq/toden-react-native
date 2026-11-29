@@ -12,6 +12,7 @@
 // unconfigured contact proof must not claim a check that never ran.
 // ---------------------------------------------------------------------------
 
+import { bankAccountBlock } from './bank-account-submission';
 import { configScope, SCOPE_ID_TYPES } from '../lib/scope';
 import { collectDeviceMetadata } from '../services/deviceMetadata';
 import { generateRequestId } from '../utils/uuid';
@@ -180,6 +181,9 @@ export function buildVerifyRequest(
         ),
       }
     : {}),
+  // The bank account step: sent only when the flow asked and the person named
+  // an account (an optional step skipped sends nothing).
+  ...bankAccountBlock(state),
   // The attempt session this run happened under: the verification adopts its
   // id, and any registry check paid at selection is not paid again at submit.
   ...(state.sessionId ? { sessionId: state.sessionId } : {}),
@@ -217,3 +221,4 @@ export function buildVerifyRequest(
   },
   };
 }
+

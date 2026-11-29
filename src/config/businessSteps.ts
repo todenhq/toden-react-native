@@ -103,8 +103,9 @@ export function businessSectionSteps(
   business: WorkflowBusinessConfig | undefined,
   withQuestionnaire = false,
   withAddressCollection = false,
-): (BusinessSectionStep | 'questionnaire' | 'address-collection')[] {
-  const steps: (BusinessSectionStep | 'questionnaire' | 'address-collection')[] = [
+  withBankAccount = false,
+): (BusinessSectionStep | 'questionnaire' | 'address-collection' | 'bank-account')[] {
+  const steps: (BusinessSectionStep | 'questionnaire' | 'address-collection' | 'bank-account')[] = [
     'business-details',
   ];
   // The premises pin follows the company details it is about — before the
@@ -115,6 +116,9 @@ export function businessSectionSteps(
   // list - which the key-people step is a confirmation of - is what should
   // still be in mind when they get to naming people.
   if (hasBusinessDocumentsStep(business)) steps.push('business-documents');
+  // The company's bank account, checked against its registered name: company
+  // details, so it stays in the company section, after the paperwork.
+  if (withBankAccount) steps.push('bank-account');
   // The questionnaire BEFORE key people: its questions are about the COMPANY
   // (volumes, source of funds), so they belong with the company section — and
   // naming the directors leads into their verification, which is where the

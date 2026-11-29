@@ -25,6 +25,13 @@ const STEP_FOR_CODE: Readonly<Record<string, VerificationStep>> = {
   missing_address_fields: 'address-collection',
   address_book_reuse_invalid: 'address-collection',
   address_book_reuse_stale: 'address-collection',
+  // The bank account step (config/bankAccount.ts).
+  bank_account_required: 'bank-account',
+  invalid_bank_account: 'bank-account',
+  bank_account_country_mismatch: 'bank-account',
+  unknown_bank: 'bank-account',
+  bank_account_id_number_required: 'bank-account',
+  bank_account_registration_number_required: 'bank-account',
 };
 
 /** A capture the server could not accept, by the key it names. */
@@ -47,10 +54,45 @@ const NOT_RECOVERABLE = new Set([
   'rate_limited',
   // Cancelled by the organisation: nothing the applicant changes reopens it.
   'session_cancelled',
+  // A repeat the workflow refuses: the earlier verification stands.
+  'already_verified',
+  'verification_pending',
 ]);
 
 const has = (map: Readonly<Record<string, VerificationStep>>, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(map, key);
+
+/** One ID's photo or recording on a multi-ID submission: `multiId<n>Front`,
+ *  `multiId<n>BackVideo` and so on, `n` its 0-based place in `idChecks`. */
+const ID_CHECK_MEDIA_KEY = /^multiId([0-9]+)(Front|Back)(?:Video)?$/;
+
+/** The ID a refused photo belongs to on a multi-ID run, as the server names it. */
+export interface RefusedIdCheck {
+  /** 0-based, in pick order. */
+  index: number;
+  side: 'front' | 'back';
+}
+
+/**
+ * The ID check a refusal names: the server's `idCheckIndex` and `side`, else
+ * read off a `multiId<n>Front|Back` media key. Null when it names none (a
+ * single-ID capture, or a server from before it named the ID).
+ */
+export function refusedIdCheckOf(body: Record<string, unknown> | null | undefined): RefusedIdCheck | null {
+  const index = body?.idCheckIndex;
+  const side = body?.side;
+  if (typeof index === 'number' && Number.isInteger(index) && index >= 0 && (side === 'front' || side === 'back')) {
+    return { index, side };
+  }
+  const match = typeof body?.mediaKey === 'string' ? ID_CHECK_MEDIA_KEY.exec(body.mediaKey) : null;
+  return match ? { index: Number(match[1]), side: match[2] === 'Front' ? 'front' : 'back' } : null;
+}
+
+/** The step that owns a refused capture's key. */
+function stepForMediaKey(mediaKey: string): VerificationStep | undefined {
+  if (has(STEP_FOR_MEDIA_KEY, mediaKey)) return STEP_FOR_MEDIA_KEY[mediaKey];
+  return ID_CHECK_MEDIA_KEY.test(mediaKey) ? 'document-capture' : undefined;
+}
 
 /**
  * Where Go back should land for a refusal, or null when going back cannot
@@ -67,8 +109,8 @@ export function recoveryStepFor(
   const mediaKey = opts.mediaKey;
   const named = has(STEP_FOR_CODE, serverCode)
     ? STEP_FOR_CODE[serverCode]
-    : serverCode === 'invalid_media' && mediaKey && has(STEP_FOR_MEDIA_KEY, mediaKey)
-      ? STEP_FOR_MEDIA_KEY[mediaKey]
+    : serverCode === 'invalid_media' && mediaKey
+      ? stepForMediaKey(mediaKey)
       : undefined;
   if (named && order.includes(named)) return named;
   const end = order.indexOf('submitted');
@@ -83,7 +125,9 @@ export function recoveryStepFor(
  * `invalid_api_key` and a 402 as `insufficient_credits` whatever the body says,
  * as the Flutter client does.
  */
-export function serverRefusalOf(err: unknown): { code: string; mediaKey: string | null } | null {
+export function serverRefusalOf(
+  err: unknown,
+): { code: string; mediaKey: string | null; idCheck: RefusedIdCheck | null } | null {
   if (!(err instanceof VerificationApiError)) return null;
   const code =
     err.statusCode === 401
@@ -92,7 +136,7 @@ export function serverRefusalOf(err: unknown): { code: string; mediaKey: string 
         ? 'insufficient_credits'
         : err.code ?? 'unknown';
   const mediaKey = typeof err.body?.mediaKey === 'string' ? err.body.mediaKey : null;
-  return { code, mediaKey };
+  return { code, mediaKey, idCheck: code === 'invalid_media' ? refusedIdCheckOf(err.body) : null };
 }
 
 /**

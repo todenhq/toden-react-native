@@ -20,6 +20,7 @@ import {
   type Bullet,
 } from './copy';
 import { hasEmailVerificationStep, hasPhoneVerificationStep } from '../../config/contact';
+import { bankAccountStepFor } from '../../config/bankAccount';
 import { hasActiveQuestionnaire } from '../../config/questionnaire';
 import { hasProofOfAddressStep } from '../../config/proofOfAddress';
 import { mayAskSupportingDocuments } from '../../config/supportingDocuments';
@@ -169,6 +170,12 @@ export function buildConsentModel(config: VerificationConfig, t: TextFn = defaul
   }
   if (scope !== 'address' && hasAddressCollectionStep(config.addressCollection)) {
     steps.push(bullet({ icon: 'map-pin-house', key: 'welcome.process.addressMap' }));
+  }
+  // Where the person (or the business) is paid: the bank account step (config/bankAccount.ts).
+  if (bankAccountStepFor(config.bankAccount)) {
+    steps.push(
+      bullet({ icon: 'landmark', key: isBusiness ? 'welcome.process.bankAccount.business' : 'welcome.process.bankAccount' }),
+    );
   }
   // The step-order predicate, not a raw fields check: a questionnaire with
   // questions but enabled: false never runs, so it must not be promised.

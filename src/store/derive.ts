@@ -9,6 +9,7 @@
 
 import { configScope } from '../lib/scope';
 import { hasSupportingDocumentsStep, verifiedIdsFor } from '../config/supportingDocuments';
+import { bankAccountStepFor } from '../config/bankAccount';
 import { requiresDocumentCapture, supportsNfcChip } from '../config/idTypes';
 import {
   buildStepOrder,
@@ -49,7 +50,18 @@ export function livenessEnabled(state: VerificationState): boolean {
   if (state.config.enableSelfie === false) return false;
   // Consumer baseline: liveness is on unless explicitly disabled.
   if (state.config.enableLiveness === false) return false;
-  const idType = state.selectedIdType;
+  // The ID the capture leg ends on. A multi-ID flow clears the picked ID as
+  // each one is committed, and the selfie follows the LAST one, so once every
+  // ID is in it is that ID's switch. Reading only the picked ID put the selfie
+  // back in the order after an ID the server had switched it off for, and Back
+  // from the next step landed on a selfie that never ran.
+  // While an ID reopened by Go back is retaken, the last ID is the last one
+  // held behind it.
+  const held = state.multiIdHeldSlots ?? [];
+  const idType =
+    held[held.length - 1]?.idType ??
+    state.selectedIdType ??
+    state.multiIdSlots[state.multiIdSlots.length - 1]?.idType;
   if (!idType) return true;
   // Server flag wins when present; otherwise keep the consumer baseline (on).
   const features = featuresFor(state.serverConfig, effectiveCountry(state), idType);
@@ -98,7 +110,7 @@ export function stepOrderOptions(state: VerificationState): StepOrderOptions {
       verifiedIdsFor({
         country: state.selectedCountry ?? config.country,
         idType: state.selectedIdType,
-        multiIdSlots: state.multiIdSlots,
+        multiIdSlots: [...(state.multiIdSlots ?? []), ...(state.multiIdHeldSlots ?? [])],
       }),
     ),
     hasAddressCollection: hasAddressCollectionStep(config.addressCollection),
@@ -114,6 +126,8 @@ export function stepOrderOptions(state: VerificationState): StepOrderOptions {
     // A picked saved address replaces the capture steps (lib/address-book.ts).
     addressBookReused: state.addressBookReuse != null,
     hasQuestionnaire: hasActiveQuestionnaire(config.questionnaire),
+    // The workflow's bank account step, in the ID's country.
+    hasBankAccount: bankAccountStepFor(config.bankAccount) !== null,
     // Present only on a session a reviewer sent back. Narrows the order to the
     // steps they ticked, so somebody fixing one blurry photo is not walked
     // through the whole flow again.
@@ -151,6 +165,22 @@ export function idCountryOnStep(
     applicantSelfCountry(state.businessApplication) === null &&
     state.multiIdSlotIndex <= 0
   );
+}
+
+/**
+ * Where the applicant picks the ID's country again: the country step, or on
+ * the combined layout the ID-type step that carries the country row. Null when
+ * the flow has no picker to go back to: a single country (a workflow that
+ * locks it included), a KYB applicant who already named theirs, a multi-ID run
+ * past its first check, or a resubmission that leaves the step out. The
+ * capture check's "Change country" is offered only when this is not null.
+ */
+export function countryPickerStep(state: VerificationState): VerificationStep | null {
+  if (state.multiIdSlotIndex > 0) return null;
+  const order = buildStepOrder(stepOrderOptions(state));
+  if (order.includes('country-select')) return 'country-select';
+  if (idCountryOnStep(state) && order.includes('id-type')) return 'id-type';
+  return null;
 }
 
 /**

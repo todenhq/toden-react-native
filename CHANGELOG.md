@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.6.0
+
+No breaking API changes. Three things to check in your integration:
+
+- `VerificationErrorCode` gains `already_verified` and `verification_pending`, and `VerificationStep` gains `'bank-account'`: check exhaustive `switch` statements on `error.code` and in `onStepChange`.
+- Closing mid-flow now asks "Leave verification?" first, so `onClose` fires when the person picks Leave rather than on the X. It still fires once per close.
+- On iOS, a swipe down on the flow's sheet now means close (asking first mid-flow). It used to walk the flow back a step.
+
+**Deploy note for Toden:** the new screen needs the server release that lets a workflow refuse a repeat verification. Until then the server never sends these refusals and nothing changes. The bank account step appears only when the server serves the workflow's bank account step, which it does only while bank account verification is on for the organisation. A refused photo names its ID on a multi-ID flow only with a server that sends it; against an older server Go back reopens the last ID, as before.
+
+### Added
+
+- **A screen for someone already verified.** A workflow can refuse a second verification for a person already verified on it (on by default in Live). When `/session/start` or the submission answers `409 already_verified`, the SDK ends at once on a screen that says "You're already verified" and one Close button, instead of walking the person through every capture step and refusing them at the end with "Submission Failed". When the earlier verification is still being checked (`409 verification_pending`), the screen says "We're still checking your details" instead. `onError` fires once with the new code `already_verified` or `verification_pending`, and `error.details.verificationId` names the earlier verification so your app can update its own records. A session cancelled or declined first keeps its own screen. The screen is drawn like the success screen: a badge, the heading, a short description in the SDK's own words, and one Close button at the bottom. While the earlier verification is still being checked, the badge shows an ID card with a slowly turning arc (still when reduced motion is on), and a short track shows where it is: details received, being checked, then the result. The server's own sentence is not repeated on the screen; it reaches your app as the `onError` message.
+- **A document from another country is caught at the photo.** The capture check after a document photo now also says when the document's machine-readable zone names a different issuing country from the one the person picked (for example a Nigerian passport with South Africa picked), which the verification would decline as `document_country_mismatch`. The person sees "This document isn't from South Africa. Use a document issued in South Africa, or change the country you picked." with a "Change country" button that goes back to the country choice (the country step, or the ID-type step when the country is picked there) and the retake under it. There is no "Continue anyway". A workflow with one country has no country choice, so it offers the retake alone. A server that does not send the new answer, or cannot tell, changes nothing.
+- **A bank account step.** When the workflow has the bank account step, the flow asks for the account the person, or the business, is paid into, and the server checks with the bank that the account is held in the verified name (on a business flow, the registered name). It covers Nigeria, Kenya and South Africa. On a person's flow it comes after the identity and address steps and before the questionnaire; on a business flow it comes in the business section, after the company documents; on a multi-ID flow it comes once, after the last ID and the selfie, and the account goes with the one submission. The step opens on "Country of the bank account" with the country's flag and a Change button, offering the workflow's countries (all three by default) and starting on the ID's or registry's country when it is one of them; with one country offered it is shown, not picked. The bank is picked from a searchable sheet showing each bank's logo in a ring of its own colour, or a bank icon where there is none. The fields under it come from the server for that country and holder: the account number everywhere, and in South Africa also the account type and the holder's ID number (a person) or company registration number (a business). That number is not asked when the person's South African national ID, or a South African registry, already gives it. Each field is checked before the person can continue ("Enter the account number."), and changing the country clears the bank and every field. An optional step offers Skip for now. A refusal about the account at submission brings the person back to this step. In Sandbox the real bank lists are shown, and the account number's last four digits choose the answer: 0000 matches, 1111 is a close match, 2222 is someone else's, 3333 does not exist and 9999 cannot be checked. The consent screen lists the step as "Confirm your bank account" ("Confirm the business's bank account" on a business flow), and `onStepChange` reports it as `'bank-account'`. The step looks as it does in the web SDK, and its words are the SDK's own and cannot be reworded in the workflow editor.
+- **"Leave verification?" before closing mid-flow.** The sheet header's X, the selfie camera's X, the photo camera's X, the swipe down on the flow's sheet on iOS and Android's back on the flow's first step now ask first, in a bottom sheet. Keep going is the main answer, and the question's own X, its backdrop, a swipe and the back button mean Keep going too. Over the photo camera the question opens on the camera, so Keep going returns to it still running. Leave closes the flow as the X used to, and `onClose` fires once. The line under the question says the person's progress is saved and they can come back to finish, or, when no session started, that it will not be saved. It does not ask on the consent screen, once submitted, on a screen that ends the flow, or with `disableClose`. Android's back still steps back first where there is a step to go back to. While the question is up over the selfie check, the check waits: its timer stops and no frame is judged, so stopping to read the question can no longer end in "Time's up" or count against `maxLivenessAttempts`. Keep going restarts the current challenge with its full time, and Leave records no failed attempt. The words are the web SDK's, word for word, and cannot be reworded in the workflow editor.
+
+### Changed
+
+- **Selects look like the web's.** A closed select keeps the text fields' 48pt height, so picking a value with a logo no longer makes it taller, and its text lines up with a text field's. Its arrow is the web's up-and-down arrows, and the rows in its sheet are as tight as the web's (at least 44pt, 8pt above and below).
+
+### Fixed
+
+- **A searchable select stays above the keyboard.** Filtering a long list (the banks) down to a few results shrank the sheet and sank it behind the keyboard, so the results were out of sight until the keyboard closed. The sheet now keeps its full height and rides above the keyboard.
+- **A submission tries the session once more.** The session starts when the flow opens, and the flow carries on if that fails, so a submission could go out without one: a business application that verifies its applicant was then refused at the last step with words about a session the person never saw. The submission now tries to start the session once more, and where the flow cannot go on without one it says so before anything is sent, reported as `network_error`.
+- **Picking a different ID drops the last one's evidence.** The earlier ID's photos, recordings, chip read and typed number stayed in the capture, so a number-only ID picked in place of a photographed one was submitted with that photo and chip read, and a document ID picked after a number-only one carried its number. Picking a different ID now clears them and keeps the selfie, Proof of Address and entrance photo; picking the same ID again keeps what it captured.
+- **On a multi-ID flow, a refused photo names its ID and Go back reopens it.** Go back after a refused document photo reopens that ID on its camera with the refused side cleared. The IDs before it stay as they were and the ones after it are kept, so Continue returns to the step after the IDs with every ID in order. A refusal that names no ID reopens the last ID.
+- **Back into an ID on a multi-ID flow reopens its review.** Back into the last ID (from the step after the IDs, or from the next ID's picker) opened the camera for a document already captured. It now opens on the review with that ID's photos, and Continue there moves on without uploading again. The photos are held in memory only, never saved with the session's progress.
+- **Back on a multi-ID flow never lands on a skipped selfie or an empty capture.** With the selfie switched off for the last ID, Back from the step after it opened a selfie that never ran; with no selfie, Back from the steps after the IDs (bank account, Proof of Address, supporting documents, address, questionnaire) opened an empty capture screen. Back now steps into the last ID with what it captured.
+- **A supporting document asked for because of the last ID is no longer skipped.** On a multi-ID flow the step after the last ID was worked out without that ID, so a supporting document required only by its type was skipped.
+
 ## 4.5.0
 
 No breaking changes: with a legacy publishable key and no provider, every request is exactly what 4.4.0 sent. The SDK's native module gains the presence device key, so rebuild the app.
@@ -482,7 +513,7 @@ Two details worth knowing if you ever fork or patch this package. Icons are
 imported one module at a time (`@hugeicons/core-free-icons/Camera01Icon`) and
 must stay that way: importing from the package index instead pulls all 6,025
 icons into the bundle, measured at +8.33 MB for five icons against +7 KB the
-deep way. And the theme toggle's moon and sun are no longer filled — that
+deep way. And the theme toggle's moon and sun are no longer filled: that
 worked because Lucide's glyph bodies take a fill, and Hugeicons' free pack is
 Stroke Rounded only, so they are stroked now, which is what the Flutter SDK has
 always done.
@@ -492,7 +523,7 @@ always done.
 `appearance.primaryColor` derives three faint washes used behind numbered
 markers, pills and selected rows. They were pre-blended against the sheet
 background, but they are drawn on several surfaces, and on a card the 10% wash
-landed within 3/255 of the card underneath it — close enough to be invisible.
+landed within 3/255 of the card underneath it, close enough to be invisible.
 The supporting-documents step showed it most clearly: its numbered markers were
 there and could not be seen.
 
@@ -510,7 +541,7 @@ server will read off it, rather than a bare upload slot.
 Two fixes behind it. The consent screen now discloses the step, which it never
 did. And `supportingDocuments` reaches the SDK at all: the key was missing from
 the workflow merge, so a workflow-mounted flow never received the block and the
-whole feature was inert — no step, and nothing on consent.
+whole feature was inert: no step, and nothing on consent.
 
 ### The liveness ring starts and closes at the top
 
@@ -526,7 +557,7 @@ It matches the Flutter SDK now.
 The config plugin has always taken an `nfc` option that defaults to off, but the
 library's own `AndroidManifest.xml` declared `android.permission.NFC` and a
 `uses-feature` entry unconditionally. A library manifest is merged into every
-host app, so the permission reached every integrator regardless of the option —
+host app, so the permission reached every integrator regardless of the option,
 including the majority whose workflows never read a chip, and who had no way to
 remove it. The opt-in only ever governed iOS.
 
@@ -548,9 +579,9 @@ The permission and the `uses-feature` declaration are written together and can
 never be separated. Android infers `uses-feature android:required="true"` from
 `android.permission.NFC` when the feature is not declared explicitly, and Play
 then hides the app from every device without an NFC radio. That failure has no
-runtime symptom — the app builds, installs and runs perfectly on the developer's
+runtime symptom: the app builds, installs and runs perfectly on the developer's
 own NFC-capable phone, and is simply absent from the store listing for everyone
-else — so the pairing is pinned by a test rather than left to review.
+else, so the pairing is pinned by a test rather than left to review.
 
 This changes permissions only. It removes no code: `edu.ucar:jj2000`, the
 JPEG 2000 decoder for the chip portrait, is referenced by `Jp2Decoder.kt` at
@@ -582,7 +613,7 @@ ext { myazaKycBundledMlKit = true }
 ### Android document captures were cropping the wrong region
 
 A capture was cropped using dimensions from React Native's `Image.getSize`,
-which on Android reports DP — pixels divided by display density — while the
+which on Android reports DP, pixels divided by display density, while the
 cropper works in real pixels. On a density-2 phone a 3048x4064 photo measured
 1524x2032, so a crop computed as centred was applied at half scale and landed
 in the upper-left quadrant. The document your user framed was often not in the

@@ -79,6 +79,13 @@ export interface DocumentCaptureCheckResponse {
   barcode: boolean | null;
   /** The whole document is in the photo. Absent from servers before 2026-11-09. */
   complete?: boolean | null;
+  /**
+   * `false` = the document's machine-readable zone, read with every check
+   * digit valid, names another issuing country than the one picked (the
+   * verification would decline it). Never says which country. `true` / `null`
+   * = fine / could not tell. Absent from servers before 2026-11-27.
+   */
+  country?: boolean | null;
 }
 
 export interface KeyPersonInvite {

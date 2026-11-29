@@ -167,7 +167,7 @@ function toHex({ r, g, b }: Rgb): string {
  * Falls back to blending against `fallbackBg` when the colour is not hex (an
  * `rgb()` or a named colour), which is the old behaviour rather than a crash.
  */
-function withAlpha(color: string, alpha: number, fallbackBg: string): string {
+export function withAlpha(color: string, alpha: number, fallbackBg: string): string {
   const parsed = parseHex(color);
   if (!parsed) return alphaBlend(color, fallbackBg, alpha);
   const byte = Math.round(Math.min(Math.max(alpha, 0), 1) * 255)

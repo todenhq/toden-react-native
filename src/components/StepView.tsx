@@ -10,6 +10,7 @@ import { DocumentCaptureStep } from '../screens/DocumentCaptureStep';
 import { LivenessStep } from '../screens/LivenessStep';
 import { SubmittedStep } from '../screens/SubmittedStep';
 import { QuestionnaireStep } from '../screens/QuestionnaireStep';
+import { BankAccountStep } from '../screens/BankAccountStep';
 import { ContactVerificationStep } from '../screens/ContactVerificationStep';
 import { SupportingDocumentsStep } from '../screens/SupportingDocumentsStep';
 import { ProofOfAddressStep } from '../screens/ProofOfAddressStep';
@@ -83,6 +84,8 @@ function stepScreen(step: VerificationStep, onClose: () => void): React.ReactEle
       return <LivenessStep />;
     case 'questionnaire':
       return <QuestionnaireStep />;
+    case 'bank-account':
+      return <BankAccountStep />;
     // Distinct keys are LOAD-BEARING: both mounts are the same component type
     // at the same position, so without them React reuses the instance when the
     // flow moves email → phone. The phone step would open holding the email

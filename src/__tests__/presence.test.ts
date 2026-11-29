@@ -57,21 +57,25 @@ describe('localDayAndNight', () => {
 
 describe('pinExpired', () => {
   const DAY = 24 * 60 * 60 * 1000;
+  // One fixed "now" for the pin and the check. Reading the clock twice let a
+  // millisecond pass between them on a slow runner, which put the boundary pin
+  // 1ms past the TTL and failed the exact-boundary case at random.
+  const NOW = Date.UTC(2026, 10, 29, 12, 0);
   const at = (daysAgo: number) => ({
     lat: 4.9,
     lng: 8.3,
-    savedAt: new Date(Date.now() - daysAgo * DAY).toISOString(),
+    savedAt: new Date(NOW - daysAgo * DAY).toISOString(),
   });
 
   it('keeps a pin alive through the whole plausible watch lifetime', () => {
-    expect(pinExpired(at(44))).toBe(false);
+    expect(pinExpired(at(44), NOW)).toBe(false);
     // Exactly the boundary is still alive: expiry is strictly past the TTL,
     // and the Flutter mirror compares the same way.
-    expect(pinExpired(at(PIN_TTL_DAYS))).toBe(false);
+    expect(pinExpired(at(PIN_TTL_DAYS), NOW)).toBe(false);
   });
 
   it('expires a pin past the TTL so the device stops sampling location', () => {
-    expect(pinExpired(at(PIN_TTL_DAYS + 1))).toBe(true);
+    expect(pinExpired(at(PIN_TTL_DAYS + 1), NOW)).toBe(true);
   });
 
   it('treats an unparseable stamp as expired, never as immortal', () => {

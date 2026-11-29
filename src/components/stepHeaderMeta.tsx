@@ -1,3 +1,4 @@
+import { isBusinessFlow } from '../config/business';
 import { ID_TYPES, getScanSides, shortDocumentLabel } from '../config/idTypes';
 import { poaDocumentTypes, poaMaxAgeDays, poaNamePolicy } from '../config/proofOfAddress';
 import { poaKindDays } from '../lib/poa-subtypes';
@@ -118,6 +119,10 @@ export function stepHeaderMeta(
         return { title: t('presence.title'), description: t('presence.camera.description') };
       case 'questionnaire':
         return questionnaireMeta(config.questionnaire?.title, config.questionnaire?.description, t, scopedBusiness);
+      case 'bank-account':
+        return isBusinessFlow(config)
+          ? { title: t('bankAccount.title.business'), description: t('bankAccount.description.business') }
+          : { title: t('bankAccount.title'), description: t('bankAccount.description') };
       case 'email-verification':
         return contactMeta('email', {
           codeLength: contactCodeLength(config.emailVerification),

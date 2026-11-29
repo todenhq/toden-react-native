@@ -191,3 +191,12 @@ describe('the time sentence', () => {
     expect(m.description).toMatch(/^Our own words\. It takes about \d+ minutes?\.$/);
   });
 });
+
+describe('bank account step', () => {
+  it('lists the bank account where the workflow asks for one, and not otherwise', () => {
+    expect(labels({ ...base, bankAccount: { enabled: true } } as VerificationConfig)).toContain('Confirm your bank account');
+    expect(labels(base)).not.toContain('Confirm your bank account');
+    // A multi-ID flow asks for it once too.
+    expect(labels({ ...base, bankAccount: { enabled: true }, multiId: { count: 2, minPassed: 1 } } as VerificationConfig)).toContain('Confirm your bank account');
+  });
+});
