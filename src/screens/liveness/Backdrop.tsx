@@ -8,6 +8,7 @@ import { useReduceMotion } from '../../components/StaggerIn';
 import {
   LIVENESS_DIM_ROOM_TINT,
   LIVENESS_FLAT_TINT,
+  LIVENESS_SCRIM,
   LIVENESS_TINT,
   surroundPath,
   type Rect,
@@ -34,8 +35,17 @@ import { StyleAbsFill } from './constants';
  *  is being blurred). Elsewhere the default surface is the faster one. */
 export const backdropNeedsTexture = backdropBlurSupported;
 
-function Tint({ frame, window, opacity }: { frame: Size; window: Rect; opacity: number }): React.ReactElement {
-  const { colors } = useTheme();
+function Tint({
+  frame,
+  window,
+  opacity,
+  colour,
+}: {
+  frame: Size;
+  window: Rect;
+  opacity: number;
+  colour: string;
+}): React.ReactElement {
   const reduceMotion = useReduceMotion();
   const shown = useRef(new Animated.Value(opacity)).current;
   useEffect(() => {
@@ -49,7 +59,7 @@ function Tint({ frame, window, opacity }: { frame: Size; window: Rect; opacity: 
   return (
     <Animated.View pointerEvents="none" style={[StyleAbsFill, { opacity: shown }]}>
       <Svg width={frame.width} height={frame.height}>
-        <Path d={surroundPath(frame, window)} fill={colors.background} fillRule="evenodd" />
+        <Path d={surroundPath(frame, window)} fill={colour} fillRule="evenodd" />
       </Svg>
     </Animated.View>
   );
@@ -69,7 +79,10 @@ export function CameraBackdrop({
   /** The room has read as dark: more of the screen goes to the background. */
   dimRoom: boolean;
 }): React.ReactElement {
-  const { mode } = useTheme();
+  const { mode, colors } = useTheme();
+  // Black, as the document camera's surround; the flow's light background
+  // only in a dark room, where it lights the face.
+  const colour = dimRoom ? colors.background : LIVENESS_SCRIM;
   const tint = dimRoom
     ? LIVENESS_DIM_ROOM_TINT
     : backdropBlurSupported
@@ -88,7 +101,7 @@ export function CameraBackdrop({
       {backdropBlurSupported && window ? (
         <BackdropBlur style={StyleAbsFill} window={window} dark={mode === 'dark'} />
       ) : null}
-      {window ? <Tint frame={frame} window={window} opacity={tint} /> : null}
+      {window ? <Tint frame={frame} window={window} opacity={tint} colour={colour} /> : null}
     </View>
   );
 }

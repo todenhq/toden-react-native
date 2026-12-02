@@ -64,17 +64,20 @@ export function SaveAddressSheet({
       }}
     >
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg }}>
-        <SheetHeading icon="book-user" title={t('address.book.save.title')} description={t('address.book.save.description')} />
+        <SheetHeading
+          icon="book-user"
+          title={t('address.book.save.title')}
+          description={t('address.book.save.description')}
+        />
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 12,
-            marginTop: spacing.md,
-            padding: 12,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: colors.border,
+            gap: spacing.md,
+            marginTop: spacing.lg,
+            padding: spacing.md,
+            borderRadius: radius.lg,
+            backgroundColor: colors.surfaceSoft,
           }}
         >
           {previewUri ? (
@@ -84,14 +87,25 @@ export function SaveAddressSheet({
               style={{ width: 44, height: 44, borderRadius: radius.sm }}
             />
           ) : (
-            <Icon name="map-pin" size={20} color={colors.primary} />
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: radius.full,
+                backgroundColor: `${colors.primary}24`,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="map-pin" size={20} color={colors.primary} />
+            </View>
           )}
           <View style={{ flex: 1 }}>
-            <UiText variant="label" color={colors.textDark} numberOfLines={2}>
+            <UiText variant="heading3" color={colors.textDark} numberOfLines={2}>
               {line}
             </UiText>
             {hasPhoto ? (
-              <UiText variant="bodySmall" color={colors.textDark} style={{ marginTop: 2 }}>
+              <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
                 {t('address.book.save.photo')}
               </UiText>
             ) : null}
@@ -118,12 +132,19 @@ export function SaveAddressSheet({
             >
               {withDirections ? <Icon name="check" size={14} color={colors.onPrimary} /> : null}
             </View>
-            <UiText variant="bodyMedium" color={colors.textDark}>{t('address.book.save.directions')}</UiText>
+            <UiText variant="bodyMedium" color={colors.textDark}>
+              {t('address.book.save.directions')}
+            </UiText>
           </Pressable>
         ) : null}
         <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
           <UiButton label={t('address.book.save.confirm')} onPress={() => decide(true)} />
-          <UiButton label={t('address.book.save.skip')} variant="ghost" labelColor={colors.textDark} onPress={() => decide(false)} />
+          <UiButton
+            label={t('address.book.save.skip')}
+            variant="ghost"
+            labelColor={colors.textDark}
+            onPress={() => decide(false)}
+          />
         </View>
       </View>
     </FloatingSheet>

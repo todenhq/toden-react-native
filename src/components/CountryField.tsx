@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { radius, spacing } from '../config/theme';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
-import { CountryFlag } from './CountryFlag';
+import { FlagMark } from './CountryFlag';
 import { DialCodePicker, type DialCodeOption } from './DialCodePicker';
 import { Icon } from './Icon';
 
@@ -52,7 +52,9 @@ export function CountryField({
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: spacing.md,
-          paddingVertical: spacing.md,
+          // The 32px flag mark takes the height the text line and padding do
+          // without it, so the field keeps its height either way.
+          paddingVertical: value ? 11 : spacing.md,
           borderRadius: radius.sm,
           borderWidth: 1,
           borderColor: colors.border,
@@ -61,7 +63,7 @@ export function CountryField({
       >
         {value ? (
           <>
-            <CountryFlag country={value} size={20} />
+            <FlagMark country={value} size={32} />
             <View style={{ width: spacing.sm }} />
           </>
         ) : null}

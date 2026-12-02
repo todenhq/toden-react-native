@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
 import { useTheme } from '../components/runtime';
@@ -8,11 +8,7 @@ import { BusinessDocumentSlot } from './BusinessDocumentSlot';
 import { SignedSignatureRow } from './SignedSignatureRow';
 import { SupportingDocumentSignature } from './SupportingDocumentSignature';
 import type { SignatureDrawing } from '../lib/signature';
-import {
-  DocumentMarker,
-  DocumentReads,
-  DocumentStatePill,
-} from './supportingDocumentParts';
+import { DocumentMarker, DocumentReads, DocumentStatePill } from './supportingDocumentParts';
 
 // ---------------------------------------------------------------------------
 // One requested supporting document: what it is, what it is being taken FOR,
@@ -83,30 +79,22 @@ export function SupportingDocumentCard({
       accessibilityLabel={label}
       style={{
         marginBottom: spacing.md,
-        borderWidth: 1,
-        borderRadius: radius.md,
+        borderRadius: radius.lg,
         overflow: 'hidden',
-        // The card is the LIFTED surface and the wells inside it are the page
-        // colour — the web SDK's arrangement (a `bg-secondary` card over a
-        // `bg-background` well), which Flutter also takes.
-        backgroundColor: done ? colors.primary50 : colors.backgroundSecondary,
-        borderColor: done ? colors.primary200 : colors.border,
+        // The chip intro's soft card (2026-12-02): no border, the wells inside
+        // it in the page colour. Its state is the tile's (a green check), so
+        // the card itself stays one colour.
+        backgroundColor: colors.surfaceSoft,
       }}
     >
       <View style={{ padding: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <DocumentMarker done={done} position={position} total={total} />
-          <View style={{ width: spacing.sm + 4 }} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <UiText variant="label" style={{ fontWeight: '600' }}>
-              {label}
-            </UiText>
+          <View style={{ width: spacing.md }} />
+          <View style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
+            <UiText variant="heading3">{label}</UiText>
             {description ? (
-              <UiText
-                variant="bodySmall"
-                color={colors.textDark}
-                style={{ marginTop: 4, opacity: 0.75 }}
-              >
+              <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
                 {description}
               </UiText>
             ) : null}
@@ -123,7 +111,7 @@ export function SupportingDocumentCard({
         ) : null}
       </View>
 
-      <View style={{ height: 1, backgroundColor: colors.border }} />
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
 
       <View style={{ padding: spacing.sm + 4 }}>
         {signing ? (
@@ -149,7 +137,7 @@ export function SupportingDocumentCard({
             }}
           />
         ) : (
-                  <BusinessDocumentSlot
+          <BusinessDocumentSlot
             label={label}
             required={required}
             fileName={drawn && fileName !== null ? 'Signed on screen' : fileName}
@@ -179,11 +167,7 @@ export function SupportingDocumentCard({
           </Pressable>
         ) : null}
         {error ? (
-          <UiText
-            variant="bodySmall"
-            color={colors.error}
-            style={{ marginTop: spacing.sm }}
-          >
+          <UiText variant="bodySmall" color={colors.error} style={{ marginTop: spacing.sm }}>
             {error}
           </UiText>
         ) : null}

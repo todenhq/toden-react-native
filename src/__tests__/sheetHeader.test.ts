@@ -12,7 +12,7 @@ const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 describe('the sheet header', () => {
   it('is drawn by FloatingSheet, with the close on the title row', () => {
     const sheet = read('components/glass/FloatingSheet.tsx');
-    expect(sheet).toMatch(/\{title \? \(/);
+    expect(sheet).toMatch(/\) : title \? \(/);
     expect(sheet).toContain('accessibilityRole="header"');
   });
 

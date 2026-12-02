@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { radius, sizing, spacing } from '../config/theme';
 import { useTheme } from './runtime';
@@ -156,23 +156,25 @@ export function UiSelect<T extends string | number>({
         bottomOffset={searchable ? keyboard : 0}
         closeLabel={`Close ${sheetTitle ?? hint}`}
         title={sheetTitle ?? hint}
+        // The select keeps its own style (user, 2026-12-02).
+        classicHeader
       >
             {searchable ? (
               // Pinned above the list, so it stays put while results scroll.
               <View
+                // The country picker's search row (DialCodePicker; user,
+                // 2026-12-02): a plain row with a hairline under it.
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  marginHorizontal: spacing.md,
-                  marginBottom: spacing.sm,
-                  paddingHorizontal: spacing.sm + 4,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: radius.sm,
-                  backgroundColor: colors.backgroundSecondary,
+                  gap: 8,
+                  height: 44,
+                  paddingHorizontal: 12,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderBottomColor: colors.border,
                 }}
               >
-                <Icon name="search" size={16} color={colors.textMuted} />
+                <Icon name="search" size={16} color={colors.textSecondary} />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
@@ -180,14 +182,8 @@ export function UiSelect<T extends string | number>({
                   placeholderTextColor={colors.textMuted}
                   autoCorrect={false}
                   autoCapitalize="none"
-                  style={{
-                    flex: 1,
-                    paddingVertical: spacing.sm + 2,
-                    paddingHorizontal: spacing.sm,
-                    color: colors.textDark,
-                    fontSize: 15,
-                    fontFamily,
-                  }}
+                  selectionColor={colors.primary}
+                  style={{ flex: 1, height: '100%', padding: 0, color: colors.textDark, fontSize: 16, fontFamily }}
                 />
                 {query !== '' ? (
                   <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
@@ -203,7 +199,8 @@ export function UiSelect<T extends string | number>({
               keyboardShouldPersistTaps="handled"
               // The floating shell has no bottom padding of its own, so the
               // last option must not sit flush against the rounded corner.
-              contentContainerStyle={{ paddingBottom: spacing.lg }}
+              // The country picker's list padding (the web's p-1.5, pb-6).
+              contentContainerStyle={{ padding: 6, paddingBottom: spacing.lg }}
             >
               {visible.length === 0 ? (
                 <UiText
@@ -226,29 +223,27 @@ export function UiSelect<T extends string | number>({
                     }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isSelected }}
-                    // The web SDK's option row (min-h-11 py-2 gap-2.5): a
-                    // 44pt minimum, 8pt above and below, so a list of banks
-                    // reads as a list rather than a column of cards.
-                    style={{
+                    // The country picker's row (DialCodeRow; user, 2026-12-02):
+                    // 56pt, rounded, the current answer filled rather than
+                    // ticked, a fill under the finger too.
+                    style={({ pressed }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',
-                      minHeight: 44,
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.sm,
-                    }}
+                      minHeight: 56,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: radius.xs,
+                      backgroundColor: isSelected || pressed ? colors.backgroundSecondary : 'transparent',
+                    })}
                   >
                     {option.leading ? (
                       <>
                         {option.leading}
-                        <View style={{ width: 10 }} />
+                        <View style={{ width: 12 }} />
                       </>
                     ) : null}
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <UiText
-                        variant="body"
-                        color={isSelected ? colors.primary : undefined}
-                        style={{ fontWeight: isSelected ? '600' : '400' }}
-                      >
+                      <UiText variant="body" style={{ fontWeight: isSelected ? '500' : '400' }}>
                         {option.label}
                       </UiText>
                       {option.description ? (
@@ -261,7 +256,7 @@ export function UiSelect<T extends string | number>({
                         </UiText>
                       ) : null}
                     </View>
-                    {isSelected ? <Icon name="check" size={18} color={colors.primary} /> : null}
+
                   </Pressable>
                 );
               })}

@@ -134,9 +134,9 @@ describe('every picker offers the geo row', () => {
     expect(read('components/CountryRegionPicker.tsx')).toMatch(/badge=\{appCountry \? undefined : 'Your location'\}/);
   });
 
-  it('a country row is big enough for a thumb: a 40px flag and 16px padding, a 72px row', () => {
+  it('a country row is big enough for a thumb: a 44px ringed flag and 16px padding, a 76px row', () => {
     const picker = read('components/CountryRegionPicker.tsx');
-    expect(picker).toMatch(/<CountryFlag country=\{code\} size=\{40\} \/>/);
+    expect(picker).toMatch(/<FlagMark country=\{code\} size=\{44\} \/>/);
     expect(picker).toMatch(/padding: spacing\.md,/);
     // The short list on the country step draws the same row, so it cannot differ.
     expect(read('screens/CountrySelectStep.tsx')).toMatch(/<CountryRow/);

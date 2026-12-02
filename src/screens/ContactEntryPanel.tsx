@@ -20,6 +20,7 @@ export function ContactEntryPanel({
   email,
   onEmailChange,
   onPhoneChange,
+  phoneValue,
   defaultCountry,
   geoCountry,
   error,
@@ -34,6 +35,8 @@ export function ContactEntryPanel({
   email: string;
   onEmailChange: (value: string) => void;
   onPhoneChange: (value: { e164: string; isValid: boolean }) => void;
+  /** The number the phone field opens on (E.164). */
+  phoneValue?: string;
   defaultCountry?: string;
   geoCountry?: string | null;
   error: string | null;
@@ -59,6 +62,7 @@ export function ContactEntryPanel({
         email={email}
         onEmailChange={onEmailChange}
         onPhoneChange={onPhoneChange}
+        phoneValue={phoneValue}
         defaultCountry={defaultCountry}
         geoCountry={geoCountry}
         error={error}

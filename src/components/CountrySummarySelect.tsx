@@ -5,7 +5,7 @@ import { radius, spacing } from '../config/theme';
 import { regionCountryName } from '../config/regions';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
-import { CountryFlag } from './CountryFlag';
+import { FlagMark } from './CountryFlag';
 import { DialCodePicker } from './DialCodePicker';
 import { Icon } from './Icon';
 
@@ -72,7 +72,7 @@ export function CountrySummarySelect({
   const geo = geoCountry?.toUpperCase() ?? null;
 
   const flag = value ? (
-    <CountryFlag country={value} size={40} />
+    <FlagMark country={value} size={48} />
   ) : (
     <View
       style={{
@@ -114,7 +114,9 @@ export function CountrySummarySelect({
     // (16 + 40 + 16 and the border), so the two stack as one list.
     minHeight: 74,
     paddingHorizontal: horizontalPadding,
-    paddingVertical: 16,
+    // 12 with the 48px ringed flag keeps the row at its 74: the flag grows
+    // into the padding, not the row (2026-12-01).
+    paddingVertical: 12,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -130,7 +132,7 @@ export function CountrySummarySelect({
         accessibilityLabel={`${accessibilityName ?? label}: ${regionCountryName(only)}`}
         style={[row, disabled ? { backgroundColor: colors.backgroundSecondary } : null]}
       >
-        <CountryFlag country={only} size={40} />
+        <FlagMark country={only} size={48} />
         {text(regionCountryName(only), false)}
       </View>
     );

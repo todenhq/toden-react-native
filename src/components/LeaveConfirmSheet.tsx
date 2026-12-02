@@ -7,7 +7,7 @@ import { leaveDescriptionKey } from '../lib/leaveConfirm';
 import { FloatingSheet } from './glass/FloatingSheet';
 import { useTheme } from './runtime';
 import { UiButton } from './UiButton';
-import { UiText } from './Typography';
+import { SHEET_BODY, SheetIntro } from './SheetParts';
 
 /**
  * "Leave verification?", asked before the flow closes mid-verification
@@ -37,13 +37,10 @@ export function LeaveConfirmSheet({
   const { colors } = useTheme();
   return (
     <FloatingSheet visible={visible} onClose={onStay} onDismiss={onDismiss} closeLabel={t('general.leave.stay')}>
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg }}>
-        <UiText variant="heading3" color={colors.textDark} accessibilityRole="header" style={{ textAlign: 'center' }}>
-          {t('general.leave.title')}
-        </UiText>
-        <UiText variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center', marginTop: spacing.xs }}>
-          {t(leaveDescriptionKey(resumable))}
-        </UiText>
+      {/* The chip intro's opening (2026-12-02): the hero, then the question
+          and its line, left-aligned. */}
+      <View style={SHEET_BODY}>
+        <SheetIntro icon="alert" title={t('general.leave.title')} description={t(leaveDescriptionKey(resumable))} />
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
           <UiButton label={t('general.leave.stay')} onPress={onStay} />
           <UiButton label={t('general.leave.confirm')} variant="ghost" labelColor={colors.error} onPress={onLeave} />

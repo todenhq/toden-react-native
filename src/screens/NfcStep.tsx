@@ -12,6 +12,7 @@ import { useNfcAvailability } from './nfc/useNfcAvailability';
 import { nfcFailureDetail, readErrorMessage } from './nfc/readErrorMessage';
 import { recordJourneyEvent } from '../lib/step-log';
 import { successHaptic } from '../services/haptics';
+import { CAPTURED_TICK_MS } from '../components/viewfinder/CapturedTick';
 import { NfcSuccessPanel } from './nfc/NfcSuccessPanel';
 import { NfcMrzPrompt } from './nfc/NfcMrzPrompt';
 import { NfcReadBody } from './nfc/NfcReadBody';
@@ -159,6 +160,8 @@ export function NfcStep(): React.ReactElement {
         },
         {
           ...(aaChallenge ? { aaChallenge } : {}),
+          // The iOS sheet names the document in hand (emrtd/stages.ts).
+          document: isPassportId(idKey) ? 'passport' : 'card',
           onStage: (s) => {
             if (!liveRef.current || seq !== readSeqRef.current) return;
             stageRef.current = s;
@@ -180,12 +183,17 @@ export function NfcStep(): React.ReactElement {
         );
       }
       store.getState().setChipData(result);
+      // The ring closes and the tick shows for a moment (nfc/NfcReadRing.tsx)
+      // before the success panel, as a captured document side does.
+      stageRef.current = 'done';
+      setStage('done');
+      // A chip read has no shutter, no sound, nothing physical: the haptic is
+      // what makes it land, with the tick. Hardware without one does nothing.
+      successHaptic();
+      await new Promise((resolve) => setTimeout(resolve, CAPTURED_TICK_MS));
+      if (!liveRef.current || seq !== readSeqRef.current) return;
       setResult(result);
       setPhase('done');
-      // A chip read has no shutter, no sound, nothing physical — the haptic is
-      // what makes it land as a completed action. Fire-and-forget: hardware
-      // without one simply does nothing.
-      successHaptic();
     } catch (err) {
       if (!liveRef.current || seq !== readSeqRef.current) return;
       const failure = nfcFailureDetail(err);
@@ -207,7 +215,7 @@ export function NfcStep(): React.ReactElement {
     } finally {
       if (seq === readSeqRef.current) readingRef.current = false;
     }
-  }, [mrz, store, advance]);
+  }, [mrz, store, advance, idKey]);
 
   // Start the read as soon as the intro's Continue is pressed.
   //

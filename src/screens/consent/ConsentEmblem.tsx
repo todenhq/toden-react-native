@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Image, View } from 'react-native';
 
+import { radius } from '../../config/theme';
+
 import { useFlowState, useTheme } from '../../components/runtime';
 import { Icon } from '../../components/Icon';
 import { TODEN_ACCENT, TODEN_ACCENT_ON_DARK, TodenMark } from '../../components/TodenWordmark';
@@ -35,7 +37,7 @@ export function ConsentEmblem(): React.ReactElement {
       style={{
         width: 64,
         height: 64,
-        borderRadius: 20,
+        borderRadius: radius.sm, // never rounder than the workflow's corners
         backgroundColor: colors.backgroundSecondary,
         alignItems: 'center',
         justifyContent: 'center',

@@ -28,7 +28,6 @@ import { UiPulseLoader } from '../components/UiPulseLoader';
 import { CameraPhase, type CaptureTurn } from './document/CameraPhase';
 import { CameraPermissionView, CameraUnavailableView, CameraPermissionPrimingView } from '../components/CameraPermissionView';
 import { ReadyPrimer } from '../components/ReadyPrimer';
-import { RequiredDocumentPill } from '../components/RequiredDocumentPill';
 import { documentReady } from '../components/readyPrimerContent';
 import { DocumentScanPreview } from './document/DocumentScanPreview';
 import { DocumentCropper } from '../components/DocumentCropper';
@@ -45,8 +44,18 @@ import { SilentFrontCapture } from './document/SilentFrontCapture';
 import { silentCaptureEnabled } from '../lib/silentCapture';
 import { useText } from '../i18n/useText';
 import { isBusinessFlow } from '../config/business';
-import { captureCheckProblems, captureRejectionDetail, runCaptureChecks, type CaptureProblem } from '../lib/documentCaptureCheck';
-import type { DocumentCaptureCheckRequest, DocumentCaptureSide } from '../services/api';
+import {
+  captureCheckProblems,
+  captureCheckRequests,
+  captureRejectionDetail,
+  chipAccessRead,
+  documentCountrySwitch,
+  problemsAfterCountrySwitch,
+  runCaptureChecks,
+  type CaptureProblem,
+} from '../lib/documentCaptureCheck';
+import type { DocumentCaptureSide } from '../services/api';
+import { isPassportId } from '../lib/nfcIntro';
 import {
   DOCUMENT_MEDIA_KEYS,
   dropCapture,
@@ -56,8 +65,9 @@ import {
   type DocumentRecordingSide,
 } from '../lib/documentRecordings';
 import { documentPreviewToRestore, keptDocumentPreview, restoredRecordings } from '../lib/documentCapturePreview';
-import { recordJourneyEvent, recordUploadFailure } from '../lib/step-log';
-import { countryPickerStep } from '../store/derive';
+import { recordCountryChoice, recordJourneyEvent, recordUploadFailure } from '../lib/step-log';
+import { countryPickerStep, countrySelectOptions, idTypeOfferedIn } from '../store/derive';
+import { useMultiIdPlan } from '../lib/use-multi-id-plan';
 
 // Document capture — the RN mirror of the Flutter/web DocumentCaptureStep.
 // Phases: front → front-preview → back → review (two-sided); front → review
@@ -78,9 +88,13 @@ import { countryPickerStep } from '../store/derive';
 // (lib/documentCaptureCheck): no face on the printed photo, or a barcode that
 // will not read, turns the review footer into a retake notice with "Continue
 // anyway" under it. A document cut off by its photo offers the retake alone:
-// the verification would fail it. So does a document from another country,
-// with "Change country" ahead of the retake when the flow has a country
-// picker. A failed or slow check reads as no problem.
+// the verification would fail it. A document from another country offers no
+// way past either, but when the flow offers the country it names (with the
+// same ID type) "Switch to {country}" moves there in one tap, keeping the
+// photos and the uploads: the server reuses the reading it already made.
+// "Choose another country" remembers that country, so picking it keeps the
+// photos too (store/document-country.ts). A failed or slow check reads as no
+// problem.
 //
 // The per-phase title/description live in the SHEET HEADER (VerificationFlow reads the
 // synced `documentCapturePhase` from the store and calls `documentCaptureMeta` in components/stepHeaderCopy),
@@ -133,6 +147,10 @@ function DocumentCapture({
   const clearMediaIds = useFlowState((s) => s.clearMediaIds);
   const setMrzScan = useFlowState((s) => s.setMrzScan);
   const mrzScan = useFlowState((s) => s.mrzScan);
+  // Moved on by a retake of that side, so a photo-page read still running for
+  // the photo it replaced cannot land after the retake cleared the code. Per
+  // side: retaking the back must not throw away the front's read.
+  const mrzReadGenerationRef = useRef<Record<DocumentCaptureSide, number>>({ front: 0, back: 0 });
   const country = useEffectiveCountry();
   const setDocumentCapturePhase = useFlowState((s) => s.setDocumentCapturePhase);
   const setImmersiveCapture = useFlowState((s) => s.setImmersiveCapture);
@@ -143,9 +161,19 @@ function DocumentCapture({
   // it: the step opens on it, exactly as it was left. Read once, at mount.
   const [restoredReview] = useState(() => documentPreviewToRestore(store.getState()));
   const sessionId = useFlowState((s) => s.sessionId);
-  // Where "Change country" goes when the capture check finds the document is
-  // from another country; null when the flow has no picker (a locked country).
+  // Where "Choose another country" goes when the capture check finds the
+  // document is from another country; null when the flow has no picker (a
+  // locked country).
   const countryStep = useFlowState(countryPickerStep);
+  const serverConfig = useFlowState((s) => s.serverConfig);
+  const multiIdPlan = useMultiIdPlan();
+  // A review reopened by the country hint was checked against another
+  // country: Continue checks it again, on the uploads already made. Taken
+  // from the store at once, so a later visit opens on the camera as ever.
+  const recheckRestored = restoredReview?.recheck === true;
+  useEffect(() => {
+    if (recheckRestored) store.getState().clearDocumentPreview();
+  }, [recheckRestored, store]);
 
   const documentLabel =
     (selectedIdType && Object.values(ID_TYPES).flat().find((d) => d.key === selectedIdType)?.label) || 'Document';
@@ -154,16 +182,6 @@ function DocumentCapture({
   const scanSides = selectedIdType ? getScanSides(selectedIdType) : 'front_only';
   const isTwoSided = scanSides === 'front_and_back';
 
-  // "Required: <document>" — shown on the screens either side of the camera,
-  // matching the web SDK's badge and Flutter's _RequiredPill. Not over a live
-  // viewfinder: that screen is full-bleed and owns the display.
-  const requiredPill = (side: 'front' | 'back' | null) => (
-    <RequiredDocumentPill
-      idTypeLabel={documentName}
-      sideBadge={isTwoSided && side ? (side === 'back' ? 'Back Side' : 'Front Side') : null}
-      stepLabel={isTwoSided && side ? (side === 'back' ? 'Step 2 of 2' : 'Step 1 of 2') : null}
-    />
-  );
   const guideAspect = documentGuideAspect(selectedIdType);
 
   const [phase, setPhase] = useState<DocumentCapturePhase>(restoredReview ? 'review' : 'front');
@@ -253,9 +271,10 @@ function DocumentCapture({
         // Best-effort in every sense: most documents have no MRZ, and one that
         // does not read simply leaves the chip step to ask.
         if (phase !== 'back') {
+          const generation = mrzReadGenerationRef.current.front;
           void scanMrzFromImage(compressed)
             .then((scan) => {
-              if (scan) setMrzScan(scan);
+              if (scan && generation === mrzReadGenerationRef.current.front) setMrzScan(scan, 'front');
             })
             // Explicit, even though the scanner already swallows its own
             // errors: this sits inside the capture path, and the claim above
@@ -398,7 +417,7 @@ function DocumentCapture({
   const handleContinue = useCallback(async () => {
     if (!frontUri) return;
     // A restored review's sides are already uploaded and their ids restored.
-    if (restored) {
+    if (restored && !recheckRestored) {
       advance();
       return;
     }
@@ -409,57 +428,71 @@ function DocumentCapture({
     const onRetry = (attempt: number, total: number) => setRetryInfo({ attempt, total });
     let uploaded: { side: DocumentCaptureSide; mediaId: string }[] = [];
     const recordings = recordingsRef.current;
-    try {
-      uploaded = await uploadDocumentSides(
-        [
-          { side: 'front', uri: frontUri, recording: recordings.front.path, capture: recordings.front.capture },
-          ...(isTwoSided && backUri
-            ? [{ side: 'back' as const, uri: backUri, recording: recordings.back.path, capture: recordings.back.capture }]
-            : []),
-        ],
-        {
-          uploadStill: (uri, side) =>
-            withRetry(() => api.upload({ uri, type: 'image/jpeg' }, side === 'back' ? 'document_back' : 'document_front'), {
-              onRetry,
-            }),
-          uploadRecording,
-          setMediaId,
-          clearMediaIds,
-          isCurrent: (side, capture) => recordingsRef.current[side].capture === capture,
-          recordingWaitMs: DOC_VIDEO_WAIT_MS,
-        },
-      );
-    } catch (err) {
-      setRetryInfo(null);
-      setUploading(false);
-      // A declined session ends the flow on its own screen (the API client
-      // marked it), which reports onError once: no toast, no second report.
-      if (declinedRefusalOf(err)) return;
-      recordUploadFailure('document_front');
-      const verificationError = mapToVerificationError(err, 'upload');
-      setUploadError(verificationError.message);
-      toast.show({ variant: 'error', title: 'Upload failed', message: verificationError.message });
-      safeReportError(config.onError, verificationError);
-      return;
+    if (restored) {
+      // The country hint's review: uploaded already, checked again only.
+      const { documentFront, documentBack } = store.getState().mediaIds;
+      uploaded = [
+        ...(documentFront ? [{ side: 'front' as const, mediaId: documentFront }] : []),
+        ...(isTwoSided && documentBack ? [{ side: 'back' as const, mediaId: documentBack }] : []),
+      ];
+    } else {
+      try {
+        uploaded = await uploadDocumentSides(
+          [
+            { side: 'front', uri: frontUri, recording: recordings.front.path, capture: recordings.front.capture },
+            ...(isTwoSided && backUri
+              ? [{ side: 'back' as const, uri: backUri, recording: recordings.back.path, capture: recordings.back.capture }]
+              : []),
+          ],
+          {
+            uploadStill: (uri, side) =>
+              withRetry(() => api.upload({ uri, type: 'image/jpeg' }, side === 'back' ? 'document_back' : 'document_front'), {
+                onRetry,
+              }),
+            uploadRecording,
+            setMediaId,
+            clearMediaIds,
+            isCurrent: (side, capture) => recordingsRef.current[side].capture === capture,
+            recordingWaitMs: DOC_VIDEO_WAIT_MS,
+          },
+        );
+      } catch (err) {
+        setRetryInfo(null);
+        setUploading(false);
+        // A declined session ends the flow on its own screen (the API client
+        // marked it), which reports onError once: no toast, no second report.
+        if (declinedRefusalOf(err)) return;
+        recordUploadFailure('document_front');
+        const verificationError = mapToVerificationError(err, 'upload');
+        setUploadError(verificationError.message);
+        toast.show({ variant: 'error', title: 'Upload failed', message: verificationError.message });
+        safeReportError(config.onError, verificationError);
+        return;
+      }
     }
     setRetryInfo(null);
 
     // The same workflow the submission will carry: a KYB flow's document is
     // the applicant's own leg, which submits under the mapped applicant
     // workflow (store/submitApplicant). Best-effort throughout:
-    // runCaptureChecks never throws and gives up on a side after 8s.
+    // runCaptureChecks never throws and gives up on a side after 15s.
     const workflowId = isBusinessFlow(config) ? config.applicantWorkflowId : config.workflowId;
-    const requests: DocumentCaptureCheckRequest[] = selectedIdType
-      ? uploaded.map(({ side, mediaId }) => ({
-          mediaId,
-          side,
+    const requests = selectedIdType
+      ? captureCheckRequests(uploaded, {
           country,
           idType: selectedIdType,
           ...(workflowId ? { workflowId } : {}),
           ...(sessionId ? { sessionId } : {}),
-        }))
+        })
       : [];
     const results = await runCaptureChecks(requests, (body, signal) => api.checkDocumentCapture(body, signal));
+    // The chip's key the check read off the zone stands in for an on-device
+    // read that missed (it often does on a hand-held photo), so the chip step
+    // goes straight to the read. The store keeps a code already held and takes
+    // it only when the chip step runs; a retake of the side it came from drops
+    // either.
+    const checked = chipAccessRead(results, { passport: isPassportId(selectedIdType) });
+    if (checked) store.getState().adoptCheckedMrzScan(checked.scan, checked.side);
     const problems = captureCheckProblems(results);
     setUploading(false);
     if (problems.length > 0) {
@@ -484,6 +517,8 @@ function DocumentCapture({
     sessionId,
     advance,
     restored,
+    recheckRestored,
+    store,
   ]);
 
   // The scan that just landed uploads with no Continue to press. Once per
@@ -495,6 +530,13 @@ function DocumentCapture({
   }, [handingOver, phase, handleContinue]);
 
   const retake = (side: DocumentCaptureSide) => {
+    // The photo page's code goes with the photo: a retake may be of another
+    // document, whose chip the old key would not unlock. Only this side is
+    // photographed again (the other is kept), so a code read off the kept
+    // side stays. (An ID card's zone is on its back, so the back's retake
+    // drops a code read there.)
+    mrzReadGenerationRef.current[side] += 1;
+    store.getState().clearMrzScan(side);
     setRestored(false);
     setHandingOver(false);
     handoverStartedRef.current = false;
@@ -512,6 +554,71 @@ function DocumentCapture({
       setPhase('front');
     }
   };
+
+  // Another document altogether (the wrong-country sheet's "Scan a document
+  // from {picked}"): every side is taken again, not only the front, so no
+  // side of the other country's document is left behind in the review.
+  const retakeDocument = () => {
+    if (isTwoSided) {
+      sourcesRef.current.back = null;
+      dropCapture(recordingsRef.current, 'back');
+      setBackUri(null);
+      // Both photos go, so the code goes whichever side it was read from.
+      mrzReadGenerationRef.current.back += 1;
+      store.getState().clearMrzScan();
+    }
+    retake('front');
+  };
+
+  // "Switch to {country}" (lib/documentCaptureCheck documentCountrySwitch):
+  // offered only when the flow has a country picker that offers the
+  // document's country, with the same ID type, and the run is not multi-ID.
+  const switchCountry = captureProblems
+    ? documentCountrySwitch(captureProblems, selectedIdType ?? null, {
+        countries: countrySelectOptions({ config: store.getState().config, serverConfig }),
+        offersIdType: (code, idType) => idTypeOfferedIn({ config: store.getState().config, serverConfig }, code, idType),
+        multiId: multiIdPlan !== null,
+        canPickCountry: countryStep !== null,
+      })
+    : null;
+
+  // The switch keeps the ID type, the photos and the uploads, so nothing is
+  // scanned or sent again: the server reuses the reading it already made.
+  // Anything else the check found (a cut-off photo) still has to be fixed,
+  // so only a clean result moves on, exactly as a clean Continue does.
+  const switchToDocumentCountry = () => {
+    if (!switchCountry || !selectedIdType || !captureProblems) return;
+    const from = store.getState().selectedCountry ?? country;
+    store.getState().switchDocumentCountry(switchCountry, selectedIdType);
+    if (store.getState().selectedCountry !== switchCountry) return;
+    // The applicant's choice, so it is on the journey; the ID stays as it is.
+    recordCountryChoice(from, switchCountry);
+    const remaining = problemsAfterCountrySwitch(captureProblems);
+    if (remaining.length > 0) {
+      setCaptureProblems(remaining);
+      return;
+    }
+    advance();
+  };
+
+  // Back to the country picker. These photos are of a document the picked
+  // country cannot use, so none of them goes with the next pick, unless that
+  // pick is the document's own country (the hint, store/document-country.ts),
+  // which brings the review and its uploads back to be checked again.
+  const chooseAnotherCountry = countryStep
+    ? () => {
+        if (switchCountry && selectedIdType && frontUri) {
+          store
+            .getState()
+            .holdDocumentCountryHint(
+              switchCountry,
+              keptDocumentPreview(selectedIdType, frontUri, isTwoSided ? backUri : null, recordingsRef.current),
+            );
+        }
+        clearMediaIds(DOCUMENT_MEDIA_KEYS);
+        store.getState().goToStep(countryStep);
+      }
+    : null;
 
   // Interactive ID-card cropper for a gallery photo (Modal — overlays whatever
   // capture sub-screen triggered the upload, including the sim's "camera unavailable").
@@ -544,7 +651,6 @@ function DocumentCapture({
       return (
         <>
           {cropper}
-          <View style={{ marginBottom: spacing.md }}>{requiredPill(phase === 'back' ? 'back' : 'front')}</View>
           <UploadPhase
             isBack={phase === 'back'}
             documentLabel={documentName}
@@ -571,7 +677,6 @@ function DocumentCapture({
       return (
         <>
           {cropper}
-          <View style={{ marginBottom: spacing.md }}>{requiredPill(phase === 'back' ? 'back' : 'front')}</View>
           <ReadyPrimer
             content={documentReady(documentName)}
             // The camera guide's own sample of the document being read,
@@ -632,11 +737,11 @@ function DocumentCapture({
         <CameraPhase
           overlay={cropper}
           isBack={isBack}
+          twoSided={isTwoSided}
           cameraLive={cameraLive}
           active={camera.perm === 'granted'}
           documentLabel={documentName}
           guideAspect={guideAspect}
-          isTwoSided={isTwoSided}
           busy={busy || picking || !!cropUri}
           allowUpload={allowUpload}
           recordAudio={wantsAudio && !!microphone?.granted}
@@ -644,7 +749,7 @@ function DocumentCapture({
           idType={selectedIdType ?? undefined}
           mrzAlreadyCaptured={!!mrzScan}
           turnOver={turnOver}
-          onMrz={setMrzScan}
+          onMrz={(scan) => setMrzScan(scan, isBack ? 'back' : 'front')}
           onCapture={(uri, videoPath, viewAr, framing, turn) => void captureFromCamera(uri, videoPath, viewAr, framing, turn)}
           onUpload={pickFromGallery}
           onBack={() => store.getState().previousStep()}
@@ -661,7 +766,6 @@ function DocumentCapture({
   if (phase === 'front-preview') {
     return (
       <View>
-        <View style={{ marginBottom: spacing.md }}>{requiredPill('front')}</View>
         <DocImage uri={frontUri!} aspect={guideAspect} />
         <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.md }}>
           <View style={{ flex: 1 }}>
@@ -699,7 +803,6 @@ function DocumentCapture({
   return (
     <>
       {silentFront}
-      <View style={{ marginBottom: spacing.md }}>{requiredPill(null)}</View>
       <DocumentReview
       mode={camera ? 'scan' : 'upload'}
       frontUri={frontUri!}
@@ -738,18 +841,13 @@ function DocumentCapture({
             <CaptureCheckNotice
               problems={captureProblems}
               uploadOnly={!camera}
-              countryName={country ? regionCountryName(country) : ''}
+              idType={selectedIdType ?? null}
+              pickedCountry={country ?? ''}
+              switchCountry={switchCountry}
+              onSwitchCountry={switchToDocumentCountry}
               onRetake={retake}
-              onChangeCountry={
-                countryStep
-                  ? () => {
-                      // These photos are of a document the picked country
-                      // cannot use: none of them goes with the next pick.
-                      clearMediaIds(DOCUMENT_MEDIA_KEYS);
-                      store.getState().goToStep(countryStep);
-                    }
-                  : null
-              }
+              onRetakeDocument={retakeDocument}
+              onChangeCountry={chooseAnotherCountry}
               onContinueAnyway={advance}
             />
           ) : (

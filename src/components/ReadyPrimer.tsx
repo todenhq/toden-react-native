@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, ScrollView, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
 import { useTheme } from './runtime';
@@ -56,7 +56,9 @@ export function ReadyPrimer({
     // child at least the viewport height, so centring parked the whole primer
     // in the middle and left a dead band under the step indicator.
     <ScrollView
-      contentContainerStyle={{ paddingVertical: spacing.md }}
+      // The button at the foot of the sheet, as the step's other screens have
+      // it (redesign 2026-12-02); the content scrolls above it when it must.
+      contentContainerStyle={{ paddingVertical: spacing.md, flexGrow: 1 }}
       showsVerticalScrollIndicator={false}
     >
       {/* Hero — matches the permission primer's icon treatment so the two
@@ -110,30 +112,46 @@ export function ReadyPrimer({
 
       <View style={{ height: 20 }} />
 
-      {/* Expectations — the same row idiom as the consent screen's
-          "during this process we will" list. */}
-      {checklist.map((item, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-          <View
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: radius.xs,
-              backgroundColor: `${colors.primary}1A`, // 10%
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name={item.icon} size={18} color={colors.primary} />
-          </View>
-          <View style={{ width: 12 }} />
-          <UiText variant="bodyMedium" style={{ flex: 1 }}>
-            {item.label}
-          </UiText>
+      {/* Expectations, as one grouped card (the chip intro's, BackgroundAskParts
+          AskReasons; redesign 2026-12-02): a round tinted tile leading each
+          row, a hairline between rows, the words at full contrast. */}
+      {checklist.length > 0 ? (
+        <View style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}>
+          {checklist.map((item, i) => (
+            <View
+              key={i}
+              accessible
+              accessibilityLabel={item.label}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.md,
+                padding: spacing.md,
+                borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
+                borderTopColor: colors.border,
+              }}
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: radius.full,
+                  backgroundColor: `${colors.primary}24`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name={item.icon} size={20} color={colors.primary} />
+              </View>
+              <UiText variant="bodyMedium" color={colors.textDark} style={{ flex: 1 }}>
+                {item.label}
+              </UiText>
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
 
-      <View style={{ height: 8 }} />
+      <View style={{ flex: 1, minHeight: spacing.lg }} />
       {/* One primary action. UiButton already clears the 44pt minimum. */}
       <UiButton label={buttonLabel ?? t('primer.readyButton')} onPress={onReady} />
     </ScrollView>

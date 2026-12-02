@@ -6,6 +6,7 @@ import { CountryRegionPicker, CountryRow } from '../components/CountryRegionPick
 import { regionCountryName } from '../config/regions';
 import { countrySelectOptions } from '../store/derive';
 import { logChoice } from '../lib/click-log';
+import { recordCountryChoice } from '../lib/step-log';
 
 // ---------------------------------------------------------------------------
 // Country selection for multi-region flows (`countries` has more than one).
@@ -45,6 +46,7 @@ export function CountrySelectStep(): React.ReactElement {
 
   const pick = (country: string): void => {
     logChoice('country');
+    recordCountryChoice(store.getState().selectedCountry, country);
     store.getState().setCountry(country);
     store.getState().nextStep();
   };

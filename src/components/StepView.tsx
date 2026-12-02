@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 
-import { useVerificationConfig, useVerificationStore } from './runtime';
+import { useFlowState, useVerificationConfig, useVerificationStore } from './runtime';
 import type { VerificationStep } from '../types/config';
 import { ConsentStep } from '../screens/ConsentStep';
 import { IdTypeStep } from '../screens/IdTypeStep';
@@ -41,18 +41,20 @@ import { FlowCloseContext } from './flowClose';
 // ---------------------------------------------------------------------------
 
 /** The steps a multi-ID run walks once PER ID — the ones whose screen is about
- *  one particular check and therefore needs the position strip above it. */
+ *  one particular check and therefore needs the position strip above it. Not
+ *  the selfie: it is taken once for the whole run, so the strip only repeated
+ *  the finished IDs there (user decision 2026-12-01). */
 const MULTI_ID_STEPS: readonly VerificationStep[] = [
   'id-type',
   'id-input',
   'document-capture',
   'nfc',
-  'liveness',
 ];
 
 /** Wraps a step's screen with the multi-ID position strip when a run is active. */
 export function StepView({ step, onClose }: { step: VerificationStep; onClose: () => void }): React.ReactElement {
   const plan = useMultiIdPlan();
+  const immersive = useFlowState((s) => s.immersiveCapture);
   const disableClose = useVerificationConfig().disableClose === true;
   // A full-screen camera inside a step covers the header's X, so it draws its
   // own and closes through this (components/flowClose.ts).
@@ -62,7 +64,10 @@ export function StepView({ step, onClose }: { step: VerificationStep; onClose: (
   if (plan && MULTI_ID_STEPS.includes(step)) {
     return (
       <View style={{ flex: 1 }}>
-        <MultiIdProgress plan={plan} />
+        {/* Not over a full-screen camera: it showed under the status bar
+            there (user, 2026-12-02). The tree keeps its shape, so the camera
+            screen is not remounted when it goes full screen. */}
+        {immersive ? null : <MultiIdProgress plan={plan} />}
         <View style={{ flex: 1 }}>{screen}</View>
       </View>
     );

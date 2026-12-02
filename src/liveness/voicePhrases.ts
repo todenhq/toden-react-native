@@ -55,6 +55,20 @@ export function voiceSeedNumber(seed: string): number {
 }
 
 /**
+ * How many people in a hundred hear a female voice where the workflow leaves
+ * the voice's gender open (`any`, and `off`'s fallback): a female voice reads
+ * as calmer and more soothing through the liveness check (user, 2026-12-02).
+ * Chosen from the person's seed, so one person keeps one voice. A workflow
+ * that names a gender gets that gender.
+ */
+export const FEMALE_VOICE_SHARE = 95;
+
+/** PURE. The gender an open choice settles on for this person. */
+export function openVoiceGender(seed: string): 'female' | 'male' {
+  return voiceSeedNumber(`${seed}:voice-gender`) % 100 < FEMALE_VOICE_SHARE ? 'female' : 'male';
+}
+
+/**
  * The voice that speaks for this person (kyc-core docs/VOICE_GUIDANCE.md, "Who
  * speaks, from SDK 4.4.0"), or null for the device's voice: their own country's,
  * a neighbouring country's, the workflow's own `voice`, then an American voice.
@@ -75,8 +89,8 @@ export function pickVoice(
     Object.keys(voices)
       .filter((id) => voices[id]!.country === code.toUpperCase() && voices[id]!.offered !== false && speaks(id))
       .sort();
-  const gender = who.choice === 'off' ? 'any' : who.choice;
-  const ofGender = (ids: string[]) => (gender === 'any' ? ids : ids.filter((id) => voices[id]!.gender === gender));
+  const gender = who.choice === 'off' || who.choice === 'any' ? openVoiceGender(who.seed) : who.choice;
+  const ofGender = (ids: string[]) => ids.filter((id) => voices[id]!.gender === gender);
   const preferred = (ids: string[]) => (ofGender(ids).length > 0 ? ofGender(ids) : ids);
   const one = (ids: string[]) => ids[voiceSeedNumber(who.seed) % ids.length]!;
 

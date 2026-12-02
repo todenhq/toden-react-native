@@ -20,6 +20,7 @@ import { withRetry } from '../services/retry';
 import { withoutAttestation } from '../services/fingerprint';
 import { submissionFingerprint, uploadDeviceIdSource } from '../services/device-intel/submission';
 import type { VerificationStep, ResolvedVerificationConfig } from '../types/config';
+import type { MountedWorkflow } from '../services/workflowGate';
 import { INITIAL_SERVER_CONFIG, describeConfigError, type ServerConfigState } from './serverConfig';
 import {
   EMPTY_BUSINESS,
@@ -34,7 +35,7 @@ import {
 import { nextStepAfter, nfcDecision, openingStep, previousStepBefore } from './derive';
 // The steps that make up ONE ID's evidence. Leaving this set is what ends a
 // multi-ID check: the leg has several exits depending on the ID.
-import { ID_EVIDENCE_STEPS, multiIdJumpReopenStep, multiIdReopenStep } from './multi-id-back';
+import { ID_EVIDENCE_STEPS, backSkipsSoleOptionPicker, multiIdJumpReopenStep, multiIdReopenStep } from './multi-id-back';
 
 /** The 1-based check the applicant is on, or undefined outside a multi-ID run.
  *  Only emitted once a slot has been COMMITTED — on an ordinary run the field
@@ -76,7 +77,32 @@ function reopenedSlot(s: VerificationState, slot: MultiIdSlot) {
       documentBackVideo: slot.documentBackVideo,
     },
     chipData: slot.chipData ?? null,
+    // The photo page's code held is of the ID being left, not this one.
+    mrzScan: null,
+    mrzScanSide: null,
   };
+}
+
+/** The check being walked, as a slot: what a commit stores, and what a draft keeps. */
+function workingSlot(s: VerificationState, idType: MultiIdSlot['idType']): MultiIdSlot {
+  return {
+    idType,
+    ...(s.idNumber ? { idNumber: s.idNumber } : {}),
+    ...(s.mediaIds.documentFront ? { documentFront: s.mediaIds.documentFront } : {}),
+    ...(s.mediaIds.documentBack ? { documentBack: s.mediaIds.documentBack } : {}),
+    ...(s.mediaIds.documentFrontVideo ? { documentFrontVideo: s.mediaIds.documentFrontVideo } : {}),
+    ...(s.mediaIds.documentBackVideo ? { documentBackVideo: s.mediaIds.documentBackVideo } : {}),
+    ...(s.chipData ? { chipData: s.chipData } : {}),
+    // The review travels with its ID; the next ID opens on its own camera.
+    ...(s.documentPreview && s.documentPreview.idType === idType ? { preview: s.documentPreview } : {}),
+  };
+}
+
+/** The drafts without the one at `index` (its check was committed). */
+function draftsWithout(s: VerificationState, index: number): VerificationState['multiIdDrafts'] {
+  if (!s.multiIdDrafts?.[index]) return s.multiIdDrafts;
+  const { [index]: _committed, ...rest } = s.multiIdDrafts;
+  return rest;
 }
 
 /** The screen an ID's evidence opens on: its number, or its photo. */
@@ -99,6 +125,7 @@ import { multiIdPlan } from '../lib/multi-id';
 import { offeredIdTypeRows } from '../lib/offered-id-types';
 import { resolveIdTypeDefinition } from '../config/idTypes';
 import { buildVerifyRequest } from './submit';
+import { countryPickWithHint, heldDocumentCountryHint, switchedDocumentCountry } from './document-country';
 import { IDLE_SELFIE_UPLOAD } from '../lib/selfie-upload-wait';
 import { reserveSilentFrame, settleSilentFrame } from '../lib/silentCapture';
 import { resetBusinessCheck, runBusinessCheck } from './businessCheck';
@@ -134,10 +161,14 @@ export {
  * org's ID-type allowlist and branding, so seeding it here means the flow never
  * makes the separate `/config` call — and never renders the loading state for
  * data it already has.
+ *
+ * `workflow` is the version a workflow mount resolved: a session resumed on
+ * another version switches the flow to its own (store/session.ts).
  */
 export function createVerificationStore(
   config: ResolvedVerificationConfig,
   serverConfig?: ServerConfigState,
+  workflow?: MountedWorkflow,
 ): VerificationStore {
   const baseUrl = resolveBaseUrl(config.apiKey, config.devUrl);
   // Uploads carry the per-install device id (X-Myaza-Device-Id) while Device
@@ -148,8 +179,12 @@ export function createVerificationStore(
   // the contact check that declined it), so one place catches them all and
   // no step can show it as something to try again. Bound late: the store
   // exists by the time any request settles.
+  //
+  // Uploads name the attempt session as the web SDK's do, read at upload time
+  // (the session starts after the client is built).
   const api = createVerificationApi(baseUrl, config.apiKey, {
     deviceId: uploadDeviceIdSource(config),
+    sessionId: () => store.getState().sessionId,
     onRefusal: (err) => {
       const declined = declinedRefusalOf(err);
       if (declined) store.getState().markDeclined(declined);
@@ -183,6 +218,7 @@ export function createVerificationStore(
       multiIdSlots: [],
       multiIdHeldSlots: [],
       documentPreview: null,
+      documentCountryHint: null,
       selfiePreviewUri: null,
       selfieUpload: IDLE_SELFIE_UPLOAD,
       mediaIds: {},
@@ -207,6 +243,7 @@ export function createVerificationStore(
       captureIntegrity: null,
       silentFrames: [],
       mrzScan: null,
+      mrzScanSide: null,
       chipData: null,
       poaDocumentType: null,
       poaFileName: null,
@@ -266,10 +303,16 @@ export function createVerificationStore(
       setCountry(country) {
         // Changing country invalidates the ID choice: the same key can mean a
         // different document (or none) elsewhere, so it is cleared rather than
-        // silently carried across.
+        // silently carried across. The one exception is the country a
+        // captured document names, picked after "Choose another country":
+        // that keeps the document (store/document-country.ts). Any other pick
+        // drops the hint.
         set((s) => {
+          const hinted = countryPickWithHint(s, country);
+          if (hinted) return hinted;
           const same = s.selectedCountry === country;
           return {
+            documentCountryHint: null,
             selectedCountry: country,
             countryAutoPicked: false,
             selectedIdType: same ? s.selectedIdType : null,
@@ -280,7 +323,11 @@ export function createVerificationStore(
             multiIdSlotIndex: same ? s.multiIdSlotIndex : 0,
             multiIdSlots: same ? s.multiIdSlots : [],
             multiIdHeldSlots: same ? s.multiIdHeldSlots : [],
+            multiIdDrafts: same ? s.multiIdDrafts : {},
             documentPreview: same ? s.documentPreview : null,
+            // The code unlocks only the document it was read from.
+            mrzScan: same ? s.mrzScan : null,
+            mrzScanSide: same ? s.mrzScanSide : null,
           };
         });
       },
@@ -293,22 +340,7 @@ export function createVerificationStore(
       commitMultiIdSlot(nextStep) {
         set((s) => {
           if (!s.selectedIdType) return {};
-          const slot = {
-            idType: s.selectedIdType,
-            ...(s.idNumber ? { idNumber: s.idNumber } : {}),
-            ...(s.mediaIds.documentFront ? { documentFront: s.mediaIds.documentFront } : {}),
-            ...(s.mediaIds.documentBack ? { documentBack: s.mediaIds.documentBack } : {}),
-            ...(s.mediaIds.documentFrontVideo
-              ? { documentFrontVideo: s.mediaIds.documentFrontVideo }
-              : {}),
-            ...(s.mediaIds.documentBackVideo
-              ? { documentBackVideo: s.mediaIds.documentBackVideo }
-              : {}),
-            ...(s.chipData ? { chipData: s.chipData } : {}),
-            // The review travels with its ID; the next ID opens on its own
-            // camera.
-            ...(s.documentPreview?.idType === s.selectedIdType ? { preview: s.documentPreview } : {}),
-          };
+          const slot = workingSlot(s, s.selectedIdType);
           // The working evidence is cleared for the next check; the SELFIE and
           // its video are run-level and deliberately untouched. A reopened ID
           // goes back in front of the IDs held behind it.
@@ -316,6 +348,7 @@ export function createVerificationStore(
             multiIdSlots: [...s.multiIdSlots, slot, ...s.multiIdHeldSlots],
             multiIdHeldSlots: [],
             multiIdSlotIndex: s.multiIdSlotIndex + 1 + s.multiIdHeldSlots.length,
+            multiIdDrafts: draftsWithout(s, s.multiIdSlotIndex),
             selectedIdType: null,
             idNumber: null,
             documentPreview: null,
@@ -329,6 +362,8 @@ export function createVerificationStore(
             // The chip belongs to the check just committed; the next one reads
             // its own document (or none).
             chipData: null,
+            mrzScan: null,
+            mrzScanSide: null,
             documentScanPhase: 'front' as const,
             currentStep: nextStep,
           };
@@ -342,6 +377,10 @@ export function createVerificationStore(
           // Stepping back past a reopened ID walks the IDs after it again, so
           // the held ones are dropped.
           return {
+            // The check being left keeps what it held, for when it is reached again.
+            ...(s.selectedIdType
+              ? { multiIdDrafts: { ...s.multiIdDrafts, [s.multiIdSlotIndex]: workingSlot(s, s.selectedIdType) } }
+              : {}),
             ...reopenedSlot(s, last),
             multiIdSlots: s.multiIdSlots.slice(0, -1),
             multiIdHeldSlots: [],
@@ -378,6 +417,21 @@ export function createVerificationStore(
         emitStepChange(target);
       },
 
+      switchDocumentCountry(country, idType) {
+        const switched = switchedDocumentCountry(get(), country, idType);
+        if (switched) set(switched);
+      },
+
+      holdDocumentCountryHint(country, preview) {
+        // A multi-ID run's slots and review handover are planned per country.
+        if (multiIdPlanFor(get())) return;
+        set((s) => heldDocumentCountryHint(s, country, preview));
+      },
+
+      clearDocumentPreview() {
+        if (get().documentPreview) set({ documentPreview: null });
+      },
+
       keepDocumentPreview(preview) {
         if (!multiIdPlanFor(get())) return;
         set({ documentPreview: preview });
@@ -392,18 +446,25 @@ export function createVerificationStore(
         // its number. The same ID picked again keeps them. A different ID for
         // a reopened slot can change what the IDs after it may be, so they are
         // walked again.
-        set((s) =>
-          s.selectedIdType === idType
-            ? {}
-            : {
-                selectedIdType: idType,
-                idNumber: null,
-                mediaIds: withoutSide(withoutSide(s.mediaIds, 'front'), 'back'),
-                chipData: null,
-                documentPreview: null,
-                multiIdHeldSlots: [],
-              },
-        );
+        // A hint is for the ID it was captured as, so it goes too.
+        set((s) => {
+          if (s.selectedIdType === idType) return {};
+          const picked = {
+            selectedIdType: idType,
+            documentCountryHint: null,
+            idNumber: null,
+            mediaIds: withoutSide(withoutSide(s.mediaIds, 'front'), 'back'),
+            chipData: null,
+            mrzScan: null,
+            mrzScanSide: null,
+            documentPreview: null,
+            multiIdHeldSlots: [],
+          };
+          // A later check walked before, the same ID picked again: what it
+          // held comes back (its number, its photos, its review).
+          const draft = s.multiIdDrafts?.[s.multiIdSlotIndex];
+          return draft?.idType === idType ? { ...picked, ...reopenedSlot({ ...s, ...picked }, draft) } : picked;
+        });
       },
 
       setIdNumber(idNumber) {
@@ -672,8 +733,23 @@ export function createVerificationStore(
         set({ captureIntegrity: { liveness: { ...current.liveness, video: report } } });
       },
 
-      setMrzScan(scan) {
-        set({ mrzScan: scan });
+      setMrzScan(scan, side) {
+        set({ mrzScan: scan, mrzScanSide: side ?? null });
+      },
+
+      adoptCheckedMrzScan(scan, side) {
+        const s = get();
+        if (s.mrzScan || !nfcDecision(s).enabled) return;
+        set({ mrzScan: scan, mrzScanSide: side ?? null });
+      },
+
+      clearMrzScan(retakenSide) {
+        const s = get();
+        if (!s.mrzScan) return;
+        // Only that side is photographed again: a code read off the other
+        // side stays. One of unknown side goes, to be safe.
+        if (retakenSide && s.mrzScanSide && s.mrzScanSide !== retakenSide) return;
+        set({ mrzScan: null, mrzScanSide: null });
       },
 
       setChipData(data) {
@@ -812,7 +888,9 @@ export function createVerificationStore(
         // and captures come back — changing an earlier ID must not mean
         // re-photographing a document that is still perfectly good.
         const slots = get().multiIdSlots;
-        if (get().currentStep === 'id-type' && slots.length > 0) {
+        // So does Back from a check whose picker was skipped because it had
+        // one ID to offer: that picker would only show a list of one.
+        if ((get().currentStep === 'id-type' || backSkipsSoleOptionPicker(get())) && slots.length > 0) {
           const last = slots[slots.length - 1]!;
           const def = resolveIdTypeDefinition(
             get().selectedCountry ?? get().config.country ?? '',
@@ -993,7 +1071,9 @@ export function createVerificationStore(
           multiIdSlotIndex: 0,
           multiIdSlots: [],
           multiIdHeldSlots: [],
+          multiIdDrafts: {},
           documentPreview: null,
+          documentCountryHint: null,
           selfiePreviewUri: null,
           selfieUpload: IDLE_SELFIE_UPLOAD,
           mediaIds: {},
@@ -1021,6 +1101,7 @@ export function createVerificationStore(
           captureIntegrity: null,
           silentFrames: [],
           mrzScan: null,
+          mrzScanSide: null,
           chipData: null,
           poaDocumentType: null,
           poaFileName: null,
@@ -1079,7 +1160,7 @@ export function createVerificationStore(
 
   // The attempt session: minted at launch (a fresh store IS a fresh attempt),
   // with progress written as the user moves. Both best-effort by contract.
-  startAttemptSession(store);
+  startAttemptSession(store, workflow);
   watchSessionProgress(store);
 
   return store;

@@ -175,7 +175,7 @@ describe('every way of closing goes through it', () => {
     const sheet = read('components/LeaveConfirmSheet.tsx');
     expect(sheet.indexOf("label={t('general.leave.stay')}")).toBeLessThan(sheet.indexOf("label={t('general.leave.confirm')}"));
     expect(sheet).toContain('variant="ghost" labelColor={colors.error}');
-    expect(sheet).toContain('accessibilityRole="header"');
+    expect(sheet).toContain('<SheetIntro');
   });
 });
 

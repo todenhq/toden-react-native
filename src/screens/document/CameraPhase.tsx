@@ -6,7 +6,6 @@ import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
 import { Icon } from '../../components/Icon';
 import { CameraViewfinder } from '../../components/CameraViewfinder';
-import { RequiredPill } from './RequiredPill';
 import { useText } from '../../i18n/useText';
 import type { MrzScan } from '../../mrz/parse';
 import type { CornerFraming } from '../../capture/useCornerGate';
@@ -17,12 +16,13 @@ export type CaptureTurn = { guide: GuideRect; readTurn: number | null };
 
 export interface CameraPhaseProps {
   isBack: boolean;
+  /** The document has a back to scan: only then does the camera name the side. */
+  twoSided?: boolean;
   /** True once the live preview is actually on screen — drives immersive mode. */
   cameraLive: boolean;
   active: boolean;
   documentLabel: string;
   guideAspect: number;
-  isTwoSided: boolean;
   busy: boolean;
   allowUpload: boolean;
   /** Record sound on the side's video. */
@@ -73,6 +73,7 @@ export function CameraPhase(p: CameraPhaseProps): React.ReactElement {
     <CameraViewfinder
       active={p.active}
       side={p.isBack ? 'back' : 'front'}
+      twoSided={p.twoSided}
       documentLabel={p.documentLabel}
       guideAspect={p.guideAspect}
       onCapture={p.onCapture}
@@ -131,13 +132,10 @@ export function CameraPhase(p: CameraPhaseProps): React.ReactElement {
   return (
     <View>
       {p.overlay}
-      <RequiredPill
-        documentLabel={p.documentLabel}
-        sideBadge={p.isTwoSided ? (p.isBack ? 'Back Side' : 'Front Side') : undefined}
-        stepLabel={p.isTwoSided ? (p.isBack ? 'Step 2 of 2' : 'Step 1 of 2') : undefined}
-      />
+      {/* The back's reminder to turn the card over. Nothing sits above it:
+          the sheet's heading already names the document and the side. */}
       {p.isBack ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, marginBottom: spacing.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs + spacing.md }}>
           <Icon name="credit-card" size={14} color={colors.primary} />
           <View style={{ width: 4 }} />
           <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '500' }}>
@@ -145,7 +143,6 @@ export function CameraPhase(p: CameraPhaseProps): React.ReactElement {
           </UiText>
         </View>
       ) : null}
-      <View style={{ height: spacing.md }} />
       {viewfinder({})}
       {!p.busy ? (
         <>

@@ -50,7 +50,9 @@ export function MultiIdProgress({ plan }: { plan: MultiIdPlan }): React.ReactEle
         marginBottom: spacing.md,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
-        borderRadius: radius.md,
+        // The base corner buttons, inputs and cards use (the web strip's
+        // rounded-xl); md read rounder than everything around it.
+        borderRadius: radius.sm,
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.backgroundSecondary,

@@ -6,7 +6,6 @@ import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
 import { Icon, type IconName } from '../../components/Icon';
 import { DashedBorder } from '../../components/DashedBorder';
-import { RequiredPill } from './RequiredPill';
 import { useText } from '../../i18n/useText';
 import { Spinner } from '../../components/Spinner';
 
@@ -48,13 +47,10 @@ export function UploadPhase(p: UploadPhaseProps): React.ReactElement {
 
   return (
     <View>
-      <RequiredPill
-        documentLabel={p.documentLabel}
-        sideBadge={p.isTwoSided ? (p.isBack ? 'Back Side' : 'Front Side') : undefined}
-        stepLabel={p.isTwoSided ? (p.isBack ? 'Step 2 of 2' : 'Step 1 of 2') : undefined}
-      />
+      {/* The back's reminder to turn the card over. Nothing sits above it:
+          the sheet's heading already names the document and the side. */}
       {p.isBack ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, marginBottom: spacing.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs + spacing.md }}>
           <Icon name="credit-card" size={14} color={colors.primary} />
           <View style={{ width: 4 }} />
           <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '500' }}>
@@ -62,7 +58,6 @@ export function UploadPhase(p: UploadPhaseProps): React.ReactElement {
           </UiText>
         </View>
       ) : null}
-      <View style={{ height: spacing.md }} />
 
       {/* The whole card is the target and there is no button beside it: on a
           screen whose only job is to open the photo picker, the card is where

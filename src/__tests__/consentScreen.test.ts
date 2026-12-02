@@ -24,7 +24,7 @@ describe('the consent screen', () => {
     expect(emblem).toContain('needsProcessorDisclosure(');
     expect(emblem).toContain('brandMarkColor(colors.background)');
     expect(emblem).toMatch(/!whiteLabel \?\s*\(\s*<TodenMark/);
-    expect(emblem).toContain('borderRadius: 20');
+    expect(emblem).toContain('borderRadius: radius.sm');
   });
 
   it('lists the steps without numbers, and casts a shadow on a dark sheet only', () => {

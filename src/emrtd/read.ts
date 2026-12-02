@@ -9,7 +9,7 @@ import {
   isRetryableChipError,
   isRetryableStartError,
 } from './retry';
-import { nfcSheetMessage, type NfcReadStage } from './stages';
+import { NFC_SHEET_DONE, NFC_SHEET_FINISHING, nfcSheetMessage, nfcSheetWaitingMessage, type ChipDocument, type NfcReadStage } from './stages';
 import type { MrzKeyFields } from './crypto';
 
 // ---------------------------------------------------------------------------
@@ -36,6 +36,8 @@ export interface ChipReadOptions {
   alertMessage?: string;
   /** Shown when the read finishes, on iOS. */
   successMessage?: string;
+  /** Which document the iOS sheet names ("passport" or "ID card"). */
+  document?: ChipDocument;
   /** Read progress, so the UI can narrate an otherwise invisible operation. */
   onStage?: (stage: NfcReadStage) => void;
   /**
@@ -109,7 +111,7 @@ export async function readPassportChip(
       try {
         // Older installed builds predate this native method — narration is a
         // courtesy, never a reason to fail a read.
-        void native.updateSessionMessage(nfcSheetMessage(stage)).catch(() => undefined);
+        void native.updateSessionMessage(nfcSheetMessage(stage, options.document)).catch(() => undefined);
       } catch {
         // Method absent on this build.
       }
@@ -131,9 +133,7 @@ export async function readPassportChip(
       // what looked like a finished read — without an explanation, the natural
       // move is to take the document away, which forfeits the retry.
       await native.startSession(
-        partial
-          ? 'Almost done — keep the document against your phone to finish'
-          : options.alertMessage ?? 'Hold your phone near the passport',
+        partial ? NFC_SHEET_FINISHING : options.alertMessage ?? nfcSheetWaitingMessage(options.document),
       );
     } catch (err) {
       // Opening can be refused TRANSIENTLY: iOS reports an immediate
@@ -168,7 +168,7 @@ export async function readPassportChip(
         if (abandoned()) throw cancelledError();
         continue;
       }
-      await native.stopSession(options.successMessage ?? 'Passport read');
+      await native.stopSession(options.successMessage ?? NFC_SHEET_DONE);
       return result;
     } catch (err) {
       lastError = err;

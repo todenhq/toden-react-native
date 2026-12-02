@@ -194,11 +194,18 @@ export interface VerificationConfig<C extends SupportedCountry = SupportedCountr
      */
     businessName?: string;
     /**
-     * The applicant's email, when you already hold it. Not asked for in the flow:
-     * it is submitted so your organisation can have the applicant emailed about a
+     * The applicant's email, when you already hold it. The email verification
+     * step opens filled in with it (the person can change it), and it is
+     * submitted so your organisation can have the applicant emailed about a
      * decision, for example once their verification is approved.
      */
     email?: string;
+    /**
+     * The applicant's phone number in international format (a plus, the country
+     * code, then the number, e.g. +2348012345678). The phone verification step
+     * opens filled in with it, and the person can change it.
+     */
+    phone?: string;
   };
 
   /** Enable the live-selfie capture step. */

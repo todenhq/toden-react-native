@@ -167,11 +167,13 @@ export function VerificationSheet({
           so a native view (StatusBarController) themes it from inside the modal.
           iOS: only the full-screen modal (disableClose) slides under the bar — the
           default pageSheet keeps the host bar above the card. */}
+      {/* A full-screen camera is black round its window now, the liveness one
+          included (2026-12-02), so it takes light glyphs whatever the theme. */}
       {Platform.OS === "android" ? (
-        <StatusBarController barStyle={mode === "dark" ? "light" : "dark"} />
+        <StatusBarController barStyle={immersive || mode === "dark" ? "light" : "dark"} />
       ) : iosFullScreen ? (
         <StatusBar
-          barStyle={mode === "dark" ? "light-content" : "dark-content"}
+          barStyle={immersive || mode === "dark" ? "light-content" : "dark-content"}
           animated
         />
       ) : null}

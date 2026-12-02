@@ -62,8 +62,9 @@ export const READY_DOCUMENT: ReadyContent = {
     body: 'primer.document.body',
     checklist: ['primer.document.checklist1', 'primer.document.checklist2', 'primer.document.checklist3'],
   },
-  // The document's picture sits in the screen's tinted box.
-  heroBoxed: true,
+  // The document's picture stands on the page with its frame marks: a box
+  // round it was a frame round a frame (redesign 2026-12-02).
+  heroBoxed: false,
 };
 
 export const READY_LIVENESS: ReadyContent = {
@@ -104,7 +105,24 @@ export const READY_LIVENESS_PASSIVE: ReadyContent = {
  * out; a workflow's own words for them are still shown.
  */
 export function documentReady(name: string): ReadyContent {
-  return { ...READY_DOCUMENT, textVars: { document: name }, ownTitleOnly: true, ownBodyOnly: true };
+  return { ...READY_DOCUMENT, textVars: { document: inSentence(name) }, ownTitleOnly: true, ownBodyOnly: true };
+}
+
+/** The document kinds named by common nouns, which a sentence writes in lower case. */
+const COMMON_NOUN = /^(passport|international|driver['’]s|national|residence|voter['’]s|identity)\b/i;
+
+/**
+ * PURE. A document's name as it reads mid-sentence: "Have your passport with
+ * you", not "Have your Passport with you". Only names that are common nouns
+ * are lowered, and an abbreviation keeps its capitals ("national ID"); a
+ * proper name ("Ghana Card") or an abbreviation ("NIN slip") stays as it is.
+ */
+export function inSentence(name: string): string {
+  if (!COMMON_NOUN.test(name.trim())) return name;
+  return name
+    .split(' ')
+    .map((word) => (word.length > 1 && word === word.toUpperCase() ? word : word.toLowerCase()))
+    .join(' ');
 }
 
 /**

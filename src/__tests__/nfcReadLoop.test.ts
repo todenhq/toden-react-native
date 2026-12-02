@@ -66,7 +66,7 @@ describe('readPassportChip', () => {
     expect(native.startSession).toHaveBeenCalledTimes(2);
     // The intermediate dismissal is QUIET — no error painted on a sheet the
     // next attempt is about to replace. The success message ends the read.
-    expect(native.stopSession.mock.calls.map(([m]) => m)).toEqual(['', 'Passport read']);
+    expect(native.stopSession.mock.calls.map(([m]) => m)).toEqual(['', 'Chip read']);
   }, 10_000);
 
   it('retries a session refused while the previous sheet dismisses', async () => {
@@ -115,7 +115,7 @@ describe('readPassportChip', () => {
     await expect(readPassportChip(MRZ)).resolves.toEqual(RESULT);
     expect(native.startSession).toHaveBeenCalledTimes(2);
     // The incomplete attempt dismisses quietly; only the full read announces.
-    expect(native.stopSession.mock.calls.map(([m]) => m)).toEqual(['', 'Passport read']);
+    expect(native.stopSession.mock.calls.map(([m]) => m)).toEqual(['', 'Chip read']);
   }, 10_000);
 
   it('settles for the partial when no attempt produces the security file', async () => {

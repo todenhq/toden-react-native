@@ -26,6 +26,11 @@ export interface UiButtonProps {
   disabled?: boolean;
   loading?: boolean;
   leadingIcon?: IconName;
+  /**
+   * A leading element that is not a glyph (a country flag), drawn where
+   * `leadingIcon` would be. `leadingIcon` wins when both are given.
+   */
+  leading?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   fullWidth?: boolean;
   /** Overrides the label colour: a ghost button set directly on a glass sheet. */
@@ -34,6 +39,8 @@ export interface UiButtonProps {
   accessibilityLabel?: string;
   /** Screen reader hint describing what the press does. */
   accessibilityHint?: string;
+  /** How far the one-line label may shrink to fit before it would clip (0.8 unless given). */
+  minimumFontScale?: number;
 }
 
 export function UiButton({
@@ -44,10 +51,12 @@ export function UiButton({
   loading = false,
   labelColor,
   leadingIcon,
+  leading,
   style,
   fullWidth = true,
   accessibilityLabel,
   accessibilityHint,
+  minimumFontScale = 0.8,
 }: UiButtonProps): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
@@ -114,13 +123,15 @@ export function UiButton({
             <View style={{ marginRight: 8 }}>
               <Icon name={leadingIcon} size={18} color={effectiveFg} />
             </View>
+          ) : leading ? (
+            <View style={{ marginRight: 8 }}>{leading}</View>
           ) : null}
           <UiText
             variant="button"
             color={effectiveFg}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.8}
+            minimumFontScale={minimumFontScale}
             style={{ flexShrink: 1 }}
           >
             {label}

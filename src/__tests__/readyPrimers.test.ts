@@ -3,6 +3,7 @@ import { join } from 'path';
 
 import {
   documentReady,
+  inSentence,
   primerWords,
   READY_DOCUMENT,
   READY_LIVENESS,
@@ -74,24 +75,26 @@ describe('the document intro', () => {
   it("names the document in the list, and in a workflow's own words", () => {
     const words = primerWords(documentReady('Passport'), defaultText);
     expect(words.checklist.map((row) => row.label)).toEqual([
-      'Have your Passport with you',
+      'Have your passport with you',
       'Find even lighting, avoid glare',
       'Takes a few seconds',
     ]);
     const t = createTextFn({ en: { 'primer.document.title': 'Get your {document} ready' } });
-    expect(primerWords(documentReady('National ID Card'), t).title).toBe('Get your National ID Card ready');
+    expect(primerWords(documentReady('National ID Card'), t).title).toBe('Get your national ID card ready');
   });
 
-  it('keeps its picture in the tinted box', () => {
-    expect(READY_DOCUMENT.heroBoxed).toBe(true);
-    expect(documentReady('Passport').heroBoxed).toBe(true);
+  // The picture stands on the page with its frame marks (2026-12-02): a box
+  // round it was a frame round a frame.
+  it('shows its picture on the page, not in a box', () => {
+    expect(READY_DOCUMENT.heroBoxed).toBe(false);
+    expect(documentReady('Passport').heroBoxed).toBe(false);
     expect(read('screens/DocumentCaptureStep.tsx')).toMatch(/content=\{documentReady\(documentName\)\}[\s\S]*<DocumentScanPreview/);
   });
 
-  it('calls a passport "Passport" in the step: heading, badge and camera hints', () => {
+  it('calls a passport "Passport" in the step: heading, upload screen and camera hints', () => {
     const step = read('screens/DocumentCaptureStep.tsx');
     expect(step).toContain('const documentName = shortDocumentLabel(selectedIdType ?? null, documentLabel);');
-    expect(step).toContain('idTypeLabel={documentName}');
+    expect(step).toMatch(/<UploadPhase[\s\S]*?documentLabel=\{documentName\}/);
     expect(step).toMatch(/active=\{camera\.perm === 'granted'\}\s*documentLabel=\{documentName\}/);
     expect(read('components/stepHeaderMeta.tsx')).toContain('shortDocumentLabel(selectedIdType, label),');
   });
@@ -143,5 +146,21 @@ describeInMonorepo('the new defaults agree with the shared contract', () => {
     for (const key of ['primer.document.title', 'primer.document.body', 'primer.document.checklist1']) {
       expect(vectors.texts.find((v) => v.key === key)?.placeholders).toContain('document');
     }
+  });
+});
+
+// A document's name mid-sentence (2026-12-02): common nouns lower case,
+// abbreviations and proper names as they are.
+describe('a document name in a sentence', () => {
+  it('lowers a common noun and keeps an abbreviation', () => {
+    expect(inSentence('Passport')).toBe('passport');
+    expect(inSentence("Driver's Licence")).toBe("driver's licence");
+    expect(inSentence('National ID')).toBe('national ID');
+  });
+
+  it('leaves a proper name or an abbreviation alone', () => {
+    expect(inSentence('Ghana Card')).toBe('Ghana Card');
+    expect(inSentence('NIN slip')).toBe('NIN slip');
+    expect(inSentence('BVN')).toBe('BVN');
   });
 });

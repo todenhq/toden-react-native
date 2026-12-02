@@ -55,7 +55,7 @@ describe('the turn-over plays in the frame', () => {
 
   it('has the side badge on BACK from the start of the turn, with the camera running on', () => {
     expect(viewfinder).toContain("const turnedOver = !!turnOver && !!fill && side === 'back';");
-    expect(overlay).toContain('side={p.side}');
+    expect(overlay).toContain('side={p.twoSided === false ? undefined : p.side}');
     // One camera for both sides: the side is a prop, never a remount.
     expect(viewfinder).toMatch(/<Camera\s+ref=\{cameraRef\}/);
   });

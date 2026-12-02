@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { frontShows, scanComingIn, scanFrame, scanLoopSeconds } from '../lib/documentScanTimeline';
+import { frontShows, scanComingIn, scanFrame, scanLoopSeconds, traceBeats } from '../lib/documentScanTimeline';
 import { cubicBezier, passLook, sampledTrack } from '../lib/previewMotion';
 import {
   comingIn,
@@ -147,6 +147,29 @@ describe('the document scan’s loop', () => {
     for (let at = 0; at < 3.15; at += 0.05) expect(scanFrame(false, at).angle).toBe(0);
   });
 
+  // The camera's hold line, drawn round the sample as it is read (2026-12-02).
+  it('runs the hold line round the document as it is read, closed while the tick shows', () => {
+    expect(scanFrame(false, 0).trace).toBe(0);
+    expect(scanFrame(false, 0.8).trace).toBeCloseTo(0.5, 5);
+    expect(scanFrame(false, 0.8).traceOpacity).toBe(1);
+    expect(scanFrame(false, 2).trace).toBe(1);
+    expect(scanFrame(false, 2).traceOpacity).toBe(1);
+    expect(scanFrame(false, 2.5).traceOpacity).toBe(0);
+    // Gone while a two-sided document turns, round again on its back.
+    expect(scanFrame(true, 3).traceOpacity).toBe(0);
+    expect(scanFrame(true, 4).traceOpacity).toBe(1);
+    // Played as plain eased timings, a gap outside the document, on no white
+    // rim or shadow (2026-12-02).
+    expect(traceBeats(false)).toEqual({ sides: 1, fadeIn: 0.18, draw: 1.6, hold: 0.8, gap: expect.any(Number) });
+    expect(traceBeats(false).gap).toBeCloseTo(0.75, 5);
+    expect(traceBeats(true).sides).toBe(2);
+    expect(traceBeats(true).gap).toBeCloseTo(1, 5);
+    const preview = read('screens/document/DocumentScanPreview.tsx');
+    expect(preview).toContain('strokeDashoffset={lineTrace.interpolate(');
+    expect(preview).toContain('ROOM_X - LINE_GAP');
+    expect(preview).not.toMatch(/shadowOpacity|elevation/);
+  });
+
   it('turns a two-sided document over, reads its back, and turns it back', () => {
     expect(scanLoopSeconds(true)).toBeCloseTo(6.8, 5);
     expect(frontShows(scanFrame(true, 1).angle)).toBe(true);
@@ -172,12 +195,12 @@ describe('the document scan’s loop', () => {
     expect(scanComingIn(0.5)).toEqual({ opacity: 1, scale: 1 });
   });
 
-  it('takes the room it has, between 180 and 340 wide, with the marks clear of it', () => {
+  it('takes the room it has, between 180 and 340 wide, with the marks and the line clear of it', () => {
     const preview = read('screens/document/DocumentScanPreview.tsx');
     expect(preview).toContain('const MIN_WIDTH = 180;');
     expect(preview).toContain('const MAX_WIDTH = 340;');
-    expect(preview).toContain('const ROOM_X = 20;');
-    expect(preview).toContain('const ROOM_Y = 22;');
+    expect(preview).toContain('const ROOM_X = 26;');
+    expect(preview).toContain('const ROOM_Y = 28;');
     expect(preview).toContain('borderColor: `${colors.primary}B3`');
   });
 });

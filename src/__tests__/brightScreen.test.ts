@@ -171,9 +171,9 @@ describe('the wiring', () => {
   const src = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
   it('the liveness step publishes its camera, cleared on unmount', () => {
-    expect(src('screens/LivenessStep.tsx')).toContain('useLivenessCameraOn(cameraOnScreen)');
+    expect(src('screens/LivenessStep.tsx')).toContain('useLivenessCameraOn(cameraOnScreen, checkingSelfie)');
     expect(src('screens/LivenessStep.tsx')).toContain('livenessCameraOnScreen({');
-    expect(src('screens/useLivenessCameraOn.ts')).toContain('latchBrightScreen(latched.current, cameraOnScreen)');
+    expect(src('screens/useLivenessCameraOn.ts')).toContain('latchBrightScreen(latched.current, cameraOnScreen, cameraDone)');
     expect(src('screens/useLivenessCameraOn.ts')).toMatch(/\(\) => \(\) => setOn\(false\)/);
   });
 
@@ -194,5 +194,21 @@ describe('the wiring', () => {
     expect(method).toContain('screenBrightness');
     expect(method).not.toContain('currentActivity');
     expect(method).not.toContain('Settings.System');
+  });
+});
+
+describe('"Checking your selfie" keeps the flow\'s own theme (2026-12-02)', () => {
+  it('drops the latch once the selfie is taken and being checked', () => {
+    expect(latchBrightScreen(true, false, true)).toBe(false);
+  });
+
+  it('a retake latches again', () => {
+    expect(latchBrightScreen(false, true)).toBe(true);
+  });
+
+  it('the step draws the screen and releases the light on one condition', () => {
+    const step = readFileSync(join(__dirname, '..', 'screens/LivenessStep.tsx'), 'utf8');
+    expect(step).toContain('useLivenessCameraOn(cameraOnScreen, checkingSelfie)');
+    expect(step).toMatch(/if \(checkingSelfie\) \{\s*return <SelfieChecking/);
   });
 });

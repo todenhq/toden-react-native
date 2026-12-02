@@ -1,6 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 
+import { radius } from '../../config/theme';
+
 import { UiText } from '../../components/Typography';
 import { useText } from '../../i18n/useText';
 
@@ -58,7 +60,7 @@ export function StreetViewChrome({
           left: f.left,
           width: f.width,
           height: f.height,
-          borderRadius: 16,
+          borderRadius: radius.sm, // never rounder than the workflow's corners
           borderWidth: 2,
           borderColor: 'rgba(255, 255, 255, 0.95)',
         }}

@@ -4,6 +4,7 @@ import { CountrySummarySelect } from '../components/CountrySummarySelect';
 import { useFlowState, useVerificationConfig, useVerificationStore } from '../components/runtime';
 import { useText } from '../i18n/useText';
 import { logChoice } from '../lib/click-log';
+import { recordCountryChoice } from '../lib/step-log';
 
 // ---------------------------------------------------------------------------
 // The country that issued the ID, at the top of the ID-type step: the
@@ -40,6 +41,9 @@ export function IdCountryField({ options }: { options: string[] }): React.ReactE
       onPick={(code) => {
         if (code !== store.getState().selectedCountry) {
           logChoice('country');
+          // The opening guess above is not the applicant's choice, so only
+          // this pick is recorded (lib/step-log.ts recordCountryChoice).
+          recordCountryChoice(store.getState().selectedCountry, code);
           store.getState().setCountry(code);
         }
       }}

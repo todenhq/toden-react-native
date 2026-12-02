@@ -16,6 +16,9 @@
 // helpers here MIRROR the server's lib/multi-id.ts exactly — the safe-options
 // rule is what keeps an applicant from ever being offered a pick that would
 // strand a later slot, and the server validates the same sequence.
+//
+// A country can opt out: `countries[].multiId === false` makes the run an
+// ordinary single-ID one in that country (absent or true follows the block).
 
 export interface MultiIdConfig {
   count: number;
@@ -27,6 +30,9 @@ export interface MultiIdCountry {
   idTypes?: string[];
   /** This country's per-verification ID allowlists. */
   multiIdSlots?: Array<{ idTypes?: string[] }>;
+  /** False runs a single-ID verification in this country; absent or true
+   *  follows the workflow's multiId block. */
+  multiId?: boolean;
 }
 
 interface MultiIdSourceConfig {
@@ -38,9 +44,11 @@ interface MultiIdSourceConfig {
   idTypes?: string[];
 }
 
-/** The workflow's multiId POLICY — null for ordinary flows and every KYB flow. */
+/** The workflow's multiId POLICY for the effective country — null for
+ *  ordinary flows, every KYB flow, and a country that switched it off. */
 export function multiIdConfigFrom(config: MultiIdSourceConfig): MultiIdConfig | null {
   if (config.subjectType === 'business') return null;
+  if (multiIdSwitchedOff(config)) return null;
   const block = config.multiId;
   if (!block || typeof block.count !== 'number') return null;
   const count = Math.trunc(block.count);
@@ -58,6 +66,12 @@ export function multiIdConfigFrom(config: MultiIdSourceConfig): MultiIdConfig | 
         ? Math.min(Math.max(block.minPassed, 1), count)
         : count,
   };
+}
+
+/** The effective country's entry switched multi-ID off: the run there is an
+ *  ordinary single-ID one, and its submission carries no idChecks. */
+export function multiIdSwitchedOff(config: MultiIdSourceConfig): boolean {
+  return multiIdCountryEntry(config)?.multiId === false;
 }
 
 /** The country entry the run walks: the EFFECTIVE country's, else the legacy

@@ -143,7 +143,8 @@ describe('close closes the flow', () => {
 describe('the scan is unchanged', () => {
   it('still shows the side badge and the scan glyph', () => {
     const overlay = code('components/viewfinder/ImmersiveOverlay.tsx');
-    expect(overlay).toMatch(/<TopBar[\s\S]*?side=\{p\.side\}\s*\/>/);
+    // The side, in the document pill, for a document with a back (2026-12-02).
+    expect(overlay).toMatch(/<TopBar[\s\S]*?side=\{p\.twoSided === false \? undefined : p\.side\}\s*\/>/);
     expect(overlay).not.toContain('onClose');
     expect(overlay).not.toContain('shutterIcon');
     expect(code('components/viewfinder/ImmersiveBottomBar.tsx')).toContain("shutterIcon = 'scan-line'");

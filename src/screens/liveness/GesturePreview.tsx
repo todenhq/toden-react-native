@@ -62,7 +62,9 @@ type Layer = keyof typeof TOON_PARTS;
 
 export function GesturePreview({
   passive = false,
-  width = 176,
+  // A little larger since the ready screen dropped its box (2026-12-02), as
+  // the document's picture is: the picture is what the screen is about.
+  width = 196,
 }: {
   /** A passive check: no gestures; the person holds still while the line closes. */
   passive?: boolean;
@@ -253,11 +255,6 @@ export function GesturePreview({
               justifyContent: 'center',
               opacity: motion.tickOpacity,
               transform: [{ scale: motion.tickScale }],
-              shadowColor: '#000000',
-              shadowOpacity: 0.2,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 6 },
-              elevation: 6,
             }}
           >
             <Svg width={28} height={28} viewBox="0 0 24 24">

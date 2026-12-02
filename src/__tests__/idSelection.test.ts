@@ -94,7 +94,10 @@ describe('retired ID types', () => {
     expect(keys(offeredIdTypeRows(served, { workflowId: 'wf_1' }))).not.toContain('bvn-premium');
     const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
     expect(read('config/idTypes.ts')).toContain("key: 'bvn-premium'");
-    expect(read('screens/useIdTypeOptions.ts')).toContain('isRetiredIdType(country, t.key)');
+    // The picker's list comes from the one rule it shares with the capture
+    // check's country switch.
+    expect(read('screens/useIdTypeOptions.ts')).toContain('availableIdTypes(country, config, serverConfig)');
+    expect(read('lib/available-id-types.ts')).toContain('isRetiredIdType(code, t.key)');
   });
 
   it('leaves a country whose only IDs are retired out of the country list', () => {

@@ -9,8 +9,10 @@
 // already does. Mirrors the web SDK's lib/capture-back.ts.
 
 import { resolveIdTypeDefinition } from '../config/idTypes';
+import { multiIdPlan } from '../lib/multi-id';
+import { offeredIdTypeRows } from '../lib/offered-id-types';
 import type { VerificationStep } from '../types/config';
-import { previousStepBefore } from './derive';
+import { effectiveCountry, previousStepBefore } from './derive';
 import type { VerificationState } from './state';
 
 /** The steps one ID's evidence is gathered on. */
@@ -66,4 +68,24 @@ export function multiIdJumpReopenStep(state: VerificationState, step: Verificati
 function evidenceStepOf(state: VerificationState, idType: string): VerificationStep {
   const def = resolveIdTypeDefinition(state.selectedCountry ?? state.config.country ?? '', idType);
   return def.requiresDocumentCapture === false ? 'id-input' : 'document-capture';
+}
+
+/**
+ * Whether Back from this multi-ID check's own screen (its number or its
+ * capture) should step into the check before it rather than onto its picker.
+ * A later check left with ONE possible ID skips its picker on the way in
+ * (IdTypeStep picks it), so Back onto that picker would only show a list of
+ * one (2026-12-02, BVN as the second ID). Mirrors the web SDK's
+ * lib/capture-back.ts backFromCheckAction.
+ */
+export function backSkipsSoleOptionPicker(state: VerificationState): boolean {
+  if (!ID_EVIDENCE_STEPS.has(state.currentStep) || state.multiIdSlots.length === 0) return false;
+  if (previousStepBefore(state.currentStep, state) !== 'id-type') return false;
+  const server = state.serverConfig;
+  const plan = multiIdPlan(
+    { ...state.config, country: effectiveCountry(state) },
+    { multiIdSlotIndex: state.multiIdSlotIndex, multiIdSlots: state.multiIdSlots },
+    server.status === 'ready' ? offeredIdTypeRows(server.idTypes, state.config) : [],
+  );
+  return plan != null && plan.index > 0 && plan.safeOptions.length <= 1;
 }

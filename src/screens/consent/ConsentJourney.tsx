@@ -1,6 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 
+import { radius } from '../../config/theme';
+
 import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
 import { Icon } from '../../components/Icon';
@@ -18,7 +20,7 @@ import type { ConsentProcessStep } from './model';
 export function ConsentJourney({ steps, heading }: { steps: ConsentProcessStep[]; heading: string }): React.ReactElement {
   const { colors, mode } = useTheme();
   return (
-    <View style={{ borderRadius: 16, backgroundColor: `${colors.backgroundSecondary}80`, padding: 6 }}>
+    <View style={{ borderRadius: radius.sm, backgroundColor: `${colors.backgroundSecondary}80`, padding: 6 }}>
       <UiText
         variant="bodySmall"
         color={colors.textSecondary}

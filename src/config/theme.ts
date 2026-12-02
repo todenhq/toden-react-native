@@ -10,6 +10,10 @@ import type { VerificationAppearance } from '../types/config';
 export interface UiColorScheme {
   background: string;
   backgroundSecondary: string;
+  /** The soft cards' fill (the chip intro's grouped card): the secondary
+   *  surface deepened with the brand colour on a light theme, so a card shows
+   *  on a white page (user, 2026-12-02). Derived in resolveColors. */
+  surfaceSoft: string;
   textDark: string;
   textSecondary: string;
   textMuted: string;
@@ -35,6 +39,7 @@ export interface UiColorScheme {
 export const LIGHT_COLORS: UiColorScheme = {
   background: '#FFFFFF',
   backgroundSecondary: '#F3F5F9',
+  surfaceSoft: '#EBECF9',
   textDark: '#121522',
   textSecondary: '#646C7D',
   // React's muted-foreground, exactly. The mobile SDKs had invented a THIRD,
@@ -65,6 +70,7 @@ export const LIGHT_COLORS: UiColorScheme = {
 export const DARK_COLORS: UiColorScheme = {
   background: '#080A12',
   backgroundSecondary: '#191E2E',
+  surfaceSoft: '#191E2E',
   textDark: '#F6F5FE',
   textSecondary: '#858B9F',
   textMuted: '#858B9F',
@@ -100,12 +106,13 @@ const DEFAULT_RADIUS = { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, full: 999 };
  * the resolved config before that flow renders. The alternative is a 43-site
  * refactor carrying far more risk.
  */
-export const radius = { ...DEFAULT_RADIUS };
+export const radius = { ...DEFAULT_RADIUS, md: DEFAULT_RADIUS.sm, lg: DEFAULT_RADIUS.sm, xl: DEFAULT_RADIUS.sm };
 
 /**
  * `sm` (12) is the base — what buttons, inputs and cards use — so it is the rung
- * a consumer is choosing when they say "our corners are 4px". The scale moves
- * proportionally, keeping a card rounder than an input at every setting.
+ * a consumer is choosing when they say "our corners are 4px". `xs` scales with
+ * it; `md`, `lg` and `xl` are capped at it, so nothing is rounder than the
+ * workflow asked for.
  *
  * `full` is deliberately untouched: it renders avatars and the camera circle,
  * and scaling it turns circles into squircles.
@@ -115,9 +122,13 @@ export function applyRadiusScale(base?: number): void {
   const ratio = b / DEFAULT_RADIUS.sm;
   radius.xs = DEFAULT_RADIUS.xs * ratio;
   radius.sm = DEFAULT_RADIUS.sm * ratio;
-  radius.md = DEFAULT_RADIUS.md * ratio;
-  radius.lg = DEFAULT_RADIUS.lg * ratio;
-  radius.xl = DEFAULT_RADIUS.xl * ratio;
+  // No corner rounder than the workflow's own (user, 2026-12-02): the larger
+  // rungs stop at its value. Circles (`full`) and the sheets' own corners
+  // (FloatingSheet's SHEET_RADIUS, the display's curve) are not corners of
+  // this kind and keep theirs.
+  radius.md = radius.sm;
+  radius.lg = radius.sm;
+  radius.xl = radius.sm;
   radius.full = DEFAULT_RADIUS.full;
 }
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
@@ -252,7 +263,24 @@ export function resolveColors(mode: ThemeMode, appearance?: VerificationAppearan
   // the theme toggle stopped working for any branded flow.
   const forMode =
     mode === 'dark' && appearance?.dark ? { ...appearance, ...appearance.dark } : appearance;
-  return applyAppearance(mode === 'dark' ? DARK_COLORS : LIGHT_COLORS, forMode);
+  const colors = applyAppearance(mode === 'dark' ? DARK_COLORS : LIGHT_COLORS, forMode);
+  return { ...colors, surfaceSoft: softSurface(mode, colors) };
+}
+
+/** How much of the brand colour deepens the soft cards on a light theme. */
+const SOFT_SURFACE_SHADE = 0.05;
+
+/**
+ * The soft cards' fill: on a light theme the secondary surface deepened with
+ * the brand colour, so a card reads on a white page as a darker shade of the
+ * flow's own colour, never a grey (user, 2026-12-02); on a dark one the
+ * secondary surface itself, which already stands off the background. A colour
+ * that is not hex keeps the surface.
+ */
+export function softSurface(mode: ThemeMode, colors: Pick<UiColorScheme, 'backgroundSecondary' | 'primary'>): string {
+  if (mode === 'dark') return colors.backgroundSecondary;
+  if (!parseHex(colors.backgroundSecondary) || !parseHex(colors.primary)) return colors.backgroundSecondary;
+  return alphaBlend(colors.primary, colors.backgroundSecondary, SOFT_SURFACE_SHADE);
 }
 
 /**

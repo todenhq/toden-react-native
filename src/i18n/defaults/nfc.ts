@@ -10,7 +10,7 @@ export const NFC_TEXTS: Record<string, string> = {
   'nfc.title': 'Scan Document Chip',
   'nfc.description': 'Hold your document flat against the back of your phone until it’s read.',
 
-  // The read (screens/nfc/NfcReadProgress.tsx, NfcReadActions.tsx, NfcMrzPrompt.tsx).
+  // The read (screens/nfc/NfcReadBody.tsx, NfcReadActions.tsx, NfcMrzPrompt.tsx).
   'nfc.waiting': 'Waiting for the chip',
   'nfc.skip': 'Continue without the chip',
 };

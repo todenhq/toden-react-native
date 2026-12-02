@@ -176,3 +176,30 @@ export function parseMrz(text: string, now: Date = new Date()): MrzScan | null {
   }
   return null;
 }
+
+/**
+ * The scan the chip step reads, built from an access key someone else read
+ * off the zone (the server's capture check): the dates as YYMMDD, the number
+ * without fillers. The centuries are inferred as {@link parseMrz} infers them;
+ * the chip key uses only YYMMDD, so they never change what unlocks it. Null
+ * when a date is not a real calendar date. No names: the key carries none, and
+ * the chip's own DG1 is shown after the read.
+ */
+export function mrzScanFromAccessKey(
+  key: { format: 'TD1' | 'TD3'; documentNumber: string; dateOfBirth: string; dateOfExpiry: string },
+  now: Date = new Date(),
+): MrzScan | null {
+  if (!key.documentNumber || !/^\d{6}$/.test(key.dateOfBirth) || !/^\d{6}$/.test(key.dateOfExpiry)) return null;
+  const birth = mrzDate(key.dateOfBirth, { expiry: false, now });
+  const expires = mrzDate(key.dateOfExpiry, { expiry: true, now });
+  if (!birth || !expires) return null;
+  // Date.UTC rolls 31 February over into March, which would change the key.
+  const sameDay = (d: Date, yymmdd: string) => iso(d).slice(5).replace('-', '') === yymmdd.slice(2);
+  if (!sameDay(birth, key.dateOfBirth) || !sameDay(expires, key.dateOfExpiry)) return null;
+  return {
+    format: key.format,
+    documentNumber: key.documentNumber,
+    dateOfBirth: iso(birth),
+    dateOfExpiry: iso(expires),
+  };
+}

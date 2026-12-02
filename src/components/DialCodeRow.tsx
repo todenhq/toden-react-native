@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { radius } from '../config/theme';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
-import { CountryFlag } from './CountryFlag';
+import { FlagMark } from './CountryFlag';
 import type { DialCodeOption } from './DialCodePicker';
 
 // ---------------------------------------------------------------------------
@@ -39,15 +39,15 @@ export function DialCodeRow({
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        minHeight: 44,
+        gap: 12,
+        minHeight: 56,
         paddingHorizontal: 10,
         paddingVertical: 8,
         borderRadius: radius.xs,
         backgroundColor: isSelected || pressed ? colors.backgroundSecondary : 'transparent',
       })}
     >
-      <CountryFlag country={option.code} size={20} />
+      <FlagMark country={option.code} size={44} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 }}>
         <UiText variant="body" numberOfLines={1} style={{ flexShrink: 1, fontWeight: isSelected ? '500' : '400' }}>
           {option.name}

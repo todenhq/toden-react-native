@@ -1,74 +1,107 @@
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
-import { Icon } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
 import type { MrzScan } from '../../mrz/parse';
 
 // ---------------------------------------------------------------------------
-// Scanned identity card.
+// The document's details, shown back for checking against the printed page:
+// before the read what the camera read, after it what the chip holds.
 //
-// What the MRZ scan read, shown back for confirmation — so the wrong document is
-// obvious BEFORE the chip read rather than after an opaque BAC failure.
+// Name and document number only, 1:1 with the Flutter SDK's NfcScannedSummary:
+// they are what a person checks; the dates were noise on a screen whose job is
+// "is this the right document, yes or no".
 //
-// NAME and DOCUMENT NUMBER only, 1:1 with the Flutter SDK's NfcScannedSummary.
-// Those two are what a user actually checks against the printed page; the dates
-// were noise on a screen whose job is "is this the right document, yes or no".
-//
-// Labels are uppercase, 10pt, 0.8 letter-spacing — the same treatment Flutter
-// gives them, so the two SDKs read as one product.
+// Drawn as the chip intro's grouped card (BackgroundAskParts AskReasons; user,
+// 2026-12-02): one soft card, a round tinted tile leading each row, a hairline
+// between rows, so the step's screens read as one. Each row says its label
+// above its value, and is one item to a screen reader ("Name, ...").
 // ---------------------------------------------------------------------------
 
-export function NfcScannedSummary({ scan }: { scan: MrzScan }): React.ReactElement {
+function Row({
+  icon,
+  label,
+  value,
+  first,
+  figures = false,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  first: boolean;
+  /** Evenly spaced figures, to check a number digit by digit. */
+  figures?: boolean;
+}): React.ReactElement {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      style={{
+        flexDirection: 'row',
+        gap: spacing.md,
+        alignItems: 'center',
+        padding: spacing.md,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: colors.border,
+      }}
+    >
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: radius.full,
+          backgroundColor: `${colors.primary}24`,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon name={icon} size={20} color={colors.primary} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <UiText variant="bodySmall" color={colors.textSecondary}>
+          {label}
+        </UiText>
+        <UiText
+          variant="heading3"
+          style={[{ marginTop: 2 }, figures ? { letterSpacing: 1, fontVariant: ['tabular-nums'] } : null]}
+        >
+          {value}
+        </UiText>
+      </View>
+    </View>
+  );
+}
+
+export function NfcScannedSummary({
+  scan,
+  source = 'camera',
+}: {
+  scan: MrzScan;
+  /** Where the details came from: the photo page before the read, the chip after. */
+  source?: 'camera' | 'chip';
+}): React.ReactElement {
   const { colors } = useTheme();
   const name = [scan.firstName, scan.lastName].filter(Boolean).join(' ');
-
-  const Label = ({ children }: { children: string }): React.ReactElement => (
-    <UiText
-      variant="bodySmall"
-      color={colors.textMuted}
-      style={{ fontSize: 10, fontWeight: '600', letterSpacing: 0.8 }}
-    >
-      {children.toUpperCase()}
-    </UiText>
-  );
-
+  const rows: Array<{ icon: IconName; label: string; value: string; figures?: boolean }> = [
+    ...(name ? [{ icon: 'user' as const, label: source === 'chip' ? 'Name on the chip' : 'Name', value: name }] : []),
+    { icon: 'id-card', label: 'Document number', value: scan.documentNumber, figures: true },
+  ];
   return (
     <View
       style={{
-        padding: spacing.md,
-        backgroundColor: colors.primary50,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: `${colors.primary}40`,
-        flexDirection: 'row',
-        alignItems: 'flex-start',
+        alignSelf: 'stretch',
+        borderRadius: radius.lg,
+        backgroundColor: colors.surfaceSoft,
+        overflow: 'hidden',
       }}
     >
-      {/* Optically aligned with the first line of text rather than the block's
-          centre, which drifts as the name wraps. */}
-      <View style={{ paddingTop: 2 }}>
-        <Icon name="badge-check" size={18} color={colors.primary} />
-      </View>
-      <View style={{ width: spacing.sm }} />
-      <View style={{ flex: 1 }}>
-        {name ? (
-          <View style={{ marginBottom: spacing.sm }}>
-            <Label>Name</Label>
-            <UiText variant="bodyMedium" color={colors.textDark} style={{ fontWeight: '600' }}>
-              {name}
-            </UiText>
-          </View>
-        ) : null}
-        <View>
-          <Label>Document number</Label>
-          <UiText variant="bodyMedium" color={colors.textDark} style={{ fontWeight: '600' }}>
-            {scan.documentNumber}
-          </UiText>
-        </View>
-      </View>
+      {rows.map((row, i) => (
+        <Row key={row.label} first={i === 0} {...row} />
+      ))}
     </View>
   );
 }

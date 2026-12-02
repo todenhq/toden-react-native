@@ -64,7 +64,8 @@ export function ImmersiveFrame({
 
   return (
     <View
-      style={{ flex: 1, backgroundColor: colors.background, overflow: 'hidden' }}
+      // Black under the camera, as the document camera's (2026-12-02).
+      style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden' }}
       onLayout={(e) => {
         const { width, height } = e.nativeEvent.layout;
         if (width === size.width && height === size.height) return;

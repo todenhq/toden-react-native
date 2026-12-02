@@ -25,6 +25,9 @@ export type IconName =
   | 'image'
   | 'chevron-left'
   | 'chevron-right'
+  | 'arrow-right'
+  // the wrong-country sheet's comparison, between the picked country and the document's
+  | 'swap-horizontal'
   | 'chevron-down'
   // a select's closed field, as the web SDK's (Hugeicons ArrowUpDown, its ChevronsUpDown)
   | 'chevrons-up-down'

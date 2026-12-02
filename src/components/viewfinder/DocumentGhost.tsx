@@ -31,7 +31,7 @@ const GHOST_TURN_MS = 800;
 
 /** When it starts to leave if nothing is framed: long enough to read it, find the
  *  document and bring it up to the camera. */
-const SPECIMEN_MS = 5000;
+const SPECIMEN_MS = 3500;
 /** A document in frame brings that forward, but never before it has been read. */
 const MIN_SPECIMEN_MS = 2000;
 /** Slow on purpose, so it melts away over the camera rather than blinking off
@@ -39,7 +39,7 @@ const MIN_SPECIMEN_MS = 2000;
 const FADE_OUT_MS = 1600;
 /** See-through, so the sample guides the person without hiding the camera:
  *  they have to see their own document arrive behind it. */
-const SPECIMEN_OPACITY = 0.6;
+const SPECIMEN_OPACITY = 0.38;
 
 const SANS = Platform.select({ ios: 'Helvetica Neue', default: 'sans-serif' });
 const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });

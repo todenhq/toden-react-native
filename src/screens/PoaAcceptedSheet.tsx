@@ -5,6 +5,7 @@ import { radius, spacing } from '../config/theme';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon } from '../components/Icon';
+import { SheetCard, SheetRow } from '../components/SheetParts';
 import { FloatingSheet } from '../components/glass/FloatingSheet';
 import { useText } from '../i18n/useText';
 import { acceptedSubtypes, poaKindDays, poaPeriodLabel, poaSubtypeKey } from '../lib/poa-subtypes';
@@ -50,76 +51,64 @@ export function PoaAcceptedSheet({
       title={t('proofOfAddress.accepted.title')}
       description={t('proofOfAddress.accepted.description')}
     >
-      <ScrollView
-        bounces={false}
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.sm + 4 }}
-      >
-        {kinds.map((kind) => {
-          const chosen = kind === selected;
-          const documents =
-            kind === 'other' && otherLabel
-              ? [otherLabel]
-              : acceptedSubtypes(kind, poa?.documentSubtypes).map((s) => t(poaSubtypeKey(s)));
-          return (
-            <View
-              key={kind}
-              accessibilityLabel={`${labelFor(kind)}: ${documents.join(', ')}`}
-              style={{
-                padding: 14,
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: chosen ? `${colors.primary}66` : colors.border,
-                backgroundColor: chosen ? `${colors.primary}0A` : colors.background,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: radius.xs,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: chosen ? colors.primary : colors.backgroundSecondary,
-                  }}
-                >
-                  <Icon name={POA_TYPE_ICONS[kind]} size={16} color={chosen ? colors.onPrimary : colors.textSecondary} />
-                </View>
-                <UiText variant="label" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
-                  {labelFor(kind)}
-                </UiText>
+      {/* One soft grouped card (the chip intro's language, 2026-12-02): each
+          kind's glyph in a round tinted tile, its period as a chip and its
+          documents ticked below; the kind picked on the step is tinted. */}
+      <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
+        <SheetCard accessibilityRole="list">
+          {kinds.map((kind, i) => {
+            const documents =
+              kind === 'other' && otherLabel
+                ? [otherLabel]
+                : acceptedSubtypes(kind, poa?.documentSubtypes).map((s) => t(poaSubtypeKey(s)));
+            const period = poaPeriodLabel(poaKindDays(poa, kind), t);
+            return (
+              <SheetRow
+                key={kind}
+                first={i === 0}
+                icon={POA_TYPE_ICONS[kind]}
+                title={labelFor(kind)}
+                selected={kind === selected}
+                accessibilityLabel={`${labelFor(kind)}, ${period}: ${documents.join(', ')}`}
+              >
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 4,
+                    alignSelf: 'flex-start',
+                    gap: 5,
+                    marginTop: 6,
                     paddingHorizontal: 8,
-                    paddingVertical: 2,
+                    paddingVertical: 3,
                     borderRadius: radius.full,
-                    backgroundColor: colors.backgroundSecondary,
+                    backgroundColor: `${colors.primary}1A`,
                   }}
                 >
-                  <Icon name="calendar" size={12} color={colors.textSecondary} />
-                  <UiText variant="bodySmall" color={colors.textSecondary} style={{ fontSize: 11, fontWeight: '500' }}>
-                    {poaPeriodLabel(poaKindDays(poa, kind), t)}
+                  <Icon name="calendar" size={12} color={colors.primary} />
+                  <UiText
+                    variant="bodySmall"
+                    color={colors.primary}
+                    style={{ fontSize: 12, lineHeight: 16, fontWeight: '600' }}
+                  >
+                    {period}
                   </UiText>
                 </View>
-              </View>
-              <View style={{ marginTop: 10, gap: 6 }}>
-                {documents.map((document) => (
-                  <View key={document} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-                    <View style={{ marginTop: 1 }}>
-                      <Icon name="check" size={14} color={colors.primary} />
+                <View style={{ marginTop: 10, gap: 6 }}>
+                  {documents.map((document) => (
+                    <View key={document} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                      <View style={{ marginTop: 2 }}>
+                        <Icon name="check" size={14} color={colors.primary} />
+                      </View>
+                      <UiText variant="bodySmall" color={colors.textDark} style={{ flex: 1 }}>
+                        {document}
+                      </UiText>
                     </View>
-                    <UiText variant="bodySmall" style={{ flex: 1, lineHeight: 16 }}>
-                      {document}
-                    </UiText>
-                  </View>
-                ))}
-              </View>
-            </View>
-          );
-        })}
+                  ))}
+                </View>
+              </SheetRow>
+            );
+          })}
+        </SheetCard>
       </ScrollView>
     </FloatingSheet>
   );

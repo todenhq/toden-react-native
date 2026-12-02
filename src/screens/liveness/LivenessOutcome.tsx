@@ -9,6 +9,7 @@ import { UiButton } from '../../components/UiButton';
 import { SelfiePreview } from './SelfiePreview';
 import type { SelfieUpload } from './useSelfieUpload';
 import type { LivenessFailureReason } from '../../liveness/types';
+import { SELFIE_CHECK_CHECKING, SELFIE_CHECK_RETAKE, selfieProblemMessage, type SelfieRetakeAdvice } from '../../lib/selfieCaptureCheck';
 
 // ---------------------------------------------------------------------------
 // How the liveness step ends, in the sheet.
@@ -32,6 +33,7 @@ export function LivenessComplete({
   soft: reportedSoft = false,
   upload,
   done = false,
+  check = { advice: null, pending: false },
   onRetake,
   onContinue,
 }: {
@@ -43,6 +45,8 @@ export function LivenessComplete({
   /** The still reads out of focus. A notice on the preview, never a gate. */
   soft?: boolean;
   upload: SelfieUpload;
+  /** The server's selfie check: what it asks for (null: nothing) and whether it is still answering. */
+  check?: { advice: SelfieRetakeAdvice | null; pending: boolean };
   onRetake: () => void;
   onContinue: () => void;
 }): React.ReactElement {
@@ -50,6 +54,8 @@ export function LivenessComplete({
   const t = useText();
   // A finished step offers no retake, so it gives no advice to take one.
   const soft = reportedSoft && !done;
+  const advice = done ? null : check.advice;
+  const continueHeld = check.pending || Boolean(advice && !advice.canContinue);
   const { uploading, uploadError, retryInfo, selfieIdRef, videoPathRef, uploadSelfieAndVideo } =
     upload;
   return (
@@ -70,6 +76,15 @@ export function LivenessComplete({
             {`Upload failed, retrying (${retryInfo.attempt}/${retryInfo.total})`}
           </UiText>
         ) : null}
+        {advice ? (
+          <UiText variant="bodySmall" color={colors.warning} style={{ textAlign: 'center', marginTop: spacing.sm }} accessibilityRole="alert">
+            {selfieProblemMessage(advice.problem)}
+          </UiText>
+        ) : check.pending && !done ? (
+          <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center', marginTop: spacing.sm }}>
+            {SELFIE_CHECK_CHECKING}
+          </UiText>
+        ) : null}
         <View style={{ height: spacing.md }} />
         {uploadError ? (
           // The error message itself is shown as a top toast; keep a retry action.
@@ -85,8 +100,8 @@ export function LivenessComplete({
             {done ? null : (
               <View style={{ flex: 1 }}>
                 <UiButton
-                  label={t('common.retake')}
-                  variant="outline"
+                  label={advice ? SELFIE_CHECK_RETAKE : t('common.retake')}
+                  variant={advice ? 'primary' : 'outline'}
                   leadingIcon="refresh"
                   disabled={uploading}
                   onPress={onRetake}
@@ -104,8 +119,9 @@ export function LivenessComplete({
                   disabled since. Disabled-and-quiet says "not yet"; a spinner
                   says "working on your request", which would be a lie. */}
               <UiButton
-                label={t('common.continue')}
-                disabled={uploading || !selfieIdRef.current}
+                label={advice ? t('common.continueAnyway') : t('common.continue')}
+                variant={advice ? 'outline' : 'primary'}
+                disabled={uploading || !selfieIdRef.current || continueHeld}
                 onPress={onContinue}
               />
             </View>

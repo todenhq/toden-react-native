@@ -27,6 +27,21 @@ export function scanLoopSeconds(twoSided: boolean): number {
   return twoSided ? SIDE * 2 : SCAN + PASS + REST * 3;
 }
 
+/** The hold line's beats, per side, in seconds: drawn round as the side is
+ *  read, held closed while its tick shows, then gone until the next read.
+ *  Played as a few plain eased timings (not a sampled track) so it runs
+ *  smoothly on the JS driver an SVG stroke needs (2026-12-02). */
+export function traceBeats(twoSided: boolean): {
+  sides: number;
+  fadeIn: number;
+  draw: number;
+  hold: number;
+  gap: number;
+} {
+  const side = twoSided ? SIDE : scanLoopSeconds(false);
+  return { sides: twoSided ? 2 : 1, fadeIn: BAND_FADE, draw: SCAN, hold: PASS, gap: side - SCAN - PASS };
+}
+
 export interface ScanFrame {
   /** The band of light: how much shows, and how far down the document it is (0 to 1). */
   bandOpacity: number;
@@ -40,6 +55,10 @@ export interface ScanFrame {
   glintOpacity: number;
   glintAt: number;
   pass: PassLook;
+  /** The hold line round the document, as the camera draws it before the
+   *  photo (2026-12-02): how far round it is (0 to 1), and how much shows. */
+  trace: number;
+  traceOpacity: number;
 }
 
 /** When the tick is up within a loop: [on, off). */
@@ -63,6 +82,9 @@ export function scanFrame(twoSided: boolean, at: number): ScanFrame {
     glintOpacity: 0.9 * lift,
     glintAt: 1.3 - 1.6 * turning,
     pass: passLook(passSpans(twoSided), at),
+    // Round the document as it is read, then held closed while the tick is up.
+    trace: reading ? ease(t / SCAN) : t < SCAN + PASS ? 1 : 0,
+    traceOpacity: reading ? Math.min(1, t / BAND_FADE) : t < SCAN + PASS ? 1 : 0,
   };
 }
 

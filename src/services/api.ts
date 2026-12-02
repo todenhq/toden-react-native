@@ -16,6 +16,8 @@ import type {
   ContactCheckResponse,
   DocumentCaptureCheckRequest,
   DocumentCaptureCheckResponse,
+  SelfieCaptureCheckRequest,
+  SelfieCaptureCheckResponse,
   NfcChallengeResponse,
   ContactSendResponse,
   DeviceChallengeResponse,
@@ -174,6 +176,32 @@ export interface VerificationApiOptions {
    * whichever call met it. Must not throw; a throw is ignored.
    */
   onRefusal?: (err: VerificationApiError) => void;
+  /**
+   * The attempt session every upload names as the form's `sessionId`, so the
+   * server can count a document's uploads in one attempt and pair an upload
+   * with the capture check run on it (as the web SDK sends it). Read at upload
+   * time, because the client is built before the session starts. Empty, over
+   * 64 characters or a throw sends none.
+   */
+  sessionId?: () => string | null | undefined;
+}
+
+/** The longest attempt session id an upload names (the web SDK's rule). */
+export const UPLOAD_SESSION_MAX = 64;
+
+/** Appends the attempt session to an upload form, when there is a usable one. */
+export function appendUploadSession(
+  form: FormData,
+  sessionId: VerificationApiOptions['sessionId'],
+): void {
+  let id: string | null | undefined;
+  try {
+    id = sessionId?.();
+  } catch {
+    // Best-effort: a session that cannot be read must never cost the upload.
+    return;
+  }
+  if (id && id.length <= UPLOAD_SESSION_MAX) form.append('sessionId', id);
 }
 
 /** The upload headers: the shared ones plus the device id, when known. */
@@ -267,6 +295,8 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
       }
       form.append('file', blob, name);
       form.append('type', type);
+      // The attempt session, so the server can count a document's retries.
+      appendUploadSession(form, options.sessionId);
 
       // Don't set Content-Type — the fetch impl adds the multipart boundary.
       const res = await send(`${base}/upload`, {
@@ -302,6 +332,22 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
       signal?: AbortSignal,
     ): Promise<DocumentCaptureCheckResponse> {
       return request<DocumentCaptureCheckResponse>('/document-capture/check', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
+      });
+    },
+
+    /**
+     * Ask whether the face comparison can read the selfie just uploaded.
+     * Best-effort by contract at the call site (screens/liveness/
+     * useSelfieUpload): a failure or a timeout asks nothing and never blocks.
+     */
+    async checkSelfieCapture(
+      body: SelfieCaptureCheckRequest,
+      signal?: AbortSignal,
+    ): Promise<SelfieCaptureCheckResponse> {
+      return request<SelfieCaptureCheckResponse>('/selfie-capture/check', {
         method: 'POST',
         body: JSON.stringify(body),
         ...(signal ? { signal } : {}),
@@ -485,6 +531,9 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
        *  in-progress row shows the device and SDK from the moment the SDK
        *  loads rather than after the applicant finishes (2026-09-08). */
       device?: Record<string, unknown>;
+      /** KYB without a workflow only: what the session verifies
+       *  (config/business.ts businessSessionConfig). Never sent otherwise. */
+      config?: Record<string, unknown>;
     }, extraHeaders: Record<string, string> = {}): Promise<SessionStartResponse> {
       // extraHeaders: the biometric user token of a face-scope mount
       // (services/mount-user-token.ts); none otherwise, so 4.4.0's request.

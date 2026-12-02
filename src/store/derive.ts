@@ -35,6 +35,7 @@ import { businessDocumentsPayload } from '../config/businessDocumentGroups';
 import { featuresFor } from './serverConfig';
 import { countryOnIdStep } from '../lib/id-selection-layout';
 import { offeredIdTypeRows } from '../lib/offered-id-types';
+import { availableIdTypes } from '../lib/available-id-types';
 import { poaCountryOf, poaOfferedCountries } from '../lib/poa-country-gate';
 import type { VerifyRequest } from '../services/api';
 import type { VerificationStep, SupportedCountry } from '../types/config';
@@ -151,6 +152,21 @@ export function countrySelectOptions(state: Pick<VerificationState, 'config' | '
 }
 
 /**
+ * Whether the ID-type picker would list `idType` in `country`: the server's
+ * rows, narrowed by the workflow's (or that country's pinned) `idTypes`
+ * (lib/available-id-types.ts). The capture check's "Switch to {country}" and
+ * the country hint that keeps the photos both ask this, so neither can land
+ * the applicant on an ID the picker does not offer.
+ */
+export function idTypeOfferedIn(
+  state: Pick<VerificationState, 'config' | 'serverConfig'>,
+  country: string,
+  idType: string,
+): boolean {
+  return availableIdTypes(country, state.config, state.serverConfig).some((t) => t.key === idType);
+}
+
+/**
  * Whether the ID-type step carries the country row: the combined layout on a
  * flow that offers more than one country, unless a KYB applicant already
  * named theirs, or a multi-ID run is past its first check (the country is
@@ -173,7 +189,7 @@ export function idCountryOnStep(
  * the flow has no picker to go back to: a single country (a workflow that
  * locks it included), a KYB applicant who already named theirs, a multi-ID run
  * past its first check, or a resubmission that leaves the step out. The
- * capture check's "Change country" is offered only when this is not null.
+ * capture check's "Choose another country" is offered only when this is not null.
  */
 export function countryPickerStep(state: VerificationState): VerificationStep | null {
   if (state.multiIdSlotIndex > 0) return null;

@@ -17,6 +17,7 @@ import { useVideoRecorder } from './useVideoRecorder';
 import { CardGuide } from './viewfinder/CardGuide';
 import { HintBanner, OverlayButton, Shutter } from './viewfinder/ViewfinderControls';
 import { ImmersiveOverlay } from './viewfinder/ImmersiveOverlay';
+import { CAPTURED_TICK_MS } from './viewfinder/CapturedTick';
 import { immersiveHintTone } from './viewfinder/immersiveGlass';
 import { Spinner } from './Spinner';
 import { useTorch } from './viewfinder/useTorch';
@@ -48,6 +49,8 @@ const DOCUMENT_ORIENTATION_SOURCE = Platform.OS === 'android' ? 'interface' : un
 export interface CameraViewfinderProps {
   active: boolean;
   side: 'front' | 'back';
+  /** The document has a back to scan: only then is the side named ("Passport" alone, "Driver's licence · Front"). */
+  twoSided?: boolean;
   documentLabel: string;
   /** Receives the captured still + a best-effort short document video (or null). */
   onCapture: (
@@ -100,6 +103,7 @@ export interface CameraViewfinderProps {
 export function CameraViewfinder({
   active,
   side,
+  twoSided = true,
   documentLabel,
   onCapture,
   guideAspect = 1.586,
@@ -207,6 +211,12 @@ export function CameraViewfinder({
   );
 
   const capturingRef = useRef(false);
+  // The side was just taken: its tick shows in the full-screen frame for a
+  // moment before the flow moves on (viewfinder/CapturedTick.tsx).
+  const [captured, setCaptured] = useState(false);
+  // Left during the tick (Back, the flow closing): the photo is not handed on.
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   // Read at press time: the corner gate's state can move between renders.
   const autoRef = useRef<AutoCaptureState | null>(null);
   const capture = useCallback(async () => {
@@ -243,19 +253,26 @@ export function CameraViewfinder({
             readTurn: autoRef.current?.readTurn() ?? null,
           }
         : null;
+      if (fill) {
+        setCaptured(true);
+        AccessibilityInfo.announceForAccessibility(side === 'back' ? 'Back captured' : 'Front captured');
+        await new Promise((resolve) => setTimeout(resolve, CAPTURED_TICK_MS));
+        if (!mountedRef.current) return;
+      }
       onCapture(`file://${file.filePath}`, videoPath, viewAr, framing, turn);
     } catch {
       /* a failed shutter is a no-op — the user can tap again */
     } finally {
       capturingRef.current = false;
+      setCaptured(false);
     }
-  }, [busy, ready, recorder, photoOutput, onCapture, guideAspect]);
+  }, [busy, ready, recorder, photoOutput, onCapture, guideAspect, fill, side]);
 
   // ── Auto-capture ──────────────────────────────────────────────────────────
   // Runs only with a document to check against; without one there is nothing to
   // identify the frame as, and firing on "some text" would shoot anything.
   const auto = useAutoCapture({
-    enabled: active && ready && !busy && !turning && !!country && !!idType,
+    enabled: active && ready && !busy && !turning && !captured && !!country && !!idType,
     // The photo waits for its recording; the frame is still read and guided.
     holdFire: !recordedEnough,
     country: country ?? '',
@@ -341,6 +358,7 @@ export function CameraViewfinder({
       {ready && active && fill && box.height > 0 ? (
         <ImmersiveOverlay
           side={side}
+          twoSided={twoSided}
           country={country ?? ''}
           documentLabel={shortDocumentLabel(idType ?? null, documentLabel)}
           guideAspect={screenAspect}
@@ -357,7 +375,7 @@ export function CameraViewfinder({
                 })
           }
           progress={auto.progress}
-          busy={busy || holdingShutter}
+          busy={busy || holdingShutter || captured}
           torch={torch}
           hasTorch={hasTorch}
           onToggleTorch={() => void toggleTorch()}
@@ -372,6 +390,7 @@ export function CameraViewfinder({
           framing={auto.guidance.framing}
           turnedOver={turnedOver}
           turning={turning}
+          captured={captured}
           subject={{
             idType: idType ?? null,
             title: specimenTitle(idType ?? null, documentLabel),

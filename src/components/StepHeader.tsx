@@ -6,7 +6,7 @@ import type { SupportedCountry } from '../types/config';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { GlassIconButton } from './GlassIconButton';
-import { CountryFlag } from './CountryFlag';
+import { FlagMark } from './CountryFlag';
 
 // Step title row — 1:1 with the Flutter SDK's StepHeader: optional back button,
 // title (heading2) + optional country flag, then an optional description below
@@ -70,7 +70,8 @@ export function StepHeader({ title, description, onBack, country }: StepHeaderPr
                 justifyContent: 'center',
               }}
             >
-              <CountryFlag country={country} size={18} />
+              {/* Ringed in the flag's own colour, as the country lists draw it (2026-12-01). */}
+              <FlagMark country={country} size={28} />
             </View>
           ) : null}
         </View>

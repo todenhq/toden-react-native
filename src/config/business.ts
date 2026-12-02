@@ -149,6 +149,23 @@ export function isBusinessFlow(config: {
   return config.subjectType === 'business' && !!config.business;
 }
 
+/**
+ * What a session started with no workflow tells the server it verifies, for
+ * KYB without a workflow: the business subject and its registry config, which
+ * the server classifies the session by and runs the business submission from.
+ * Undefined for a workflow mount (the server takes the published workflow)
+ * and for every individual mount, whose /session/start body is then unchanged.
+ */
+export function businessSessionConfig(config: {
+  workflowId?: string;
+  subjectType?: SubjectType;
+  business?: WorkflowBusinessConfig;
+  scope?: WorkflowScope | string;
+}): { subjectType: 'business'; business: WorkflowBusinessConfig } | undefined {
+  if (config.workflowId || !isBusinessFlow(config)) return undefined;
+  return { subjectType: 'business', business: config.business! };
+}
+
 /** All key-person roles — the in-scope set when `keyPeople.roles` is unset. */
 const KEY_PERSON_ROLES: KeyPersonRole[] = [
   'director',

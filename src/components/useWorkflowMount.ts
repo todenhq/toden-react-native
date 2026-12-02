@@ -4,7 +4,7 @@ import { VerificationError } from '../types/verification';
 import { applyAppCountry } from '../lib/app-country';
 import type { VerificationConfig, ResolvedVerificationConfig } from '../types/config';
 import type { ServerConfigState } from '../store/serverConfig';
-import { requireCountry, resolveWorkflow } from '../services/workflowGate';
+import { requireCountry, resolveWorkflow, type MountedWorkflow } from '../services/workflowGate';
 import { preloadFlowVoice } from '../liveness/voicePreload';
 
 // ---------------------------------------------------------------------------
@@ -30,6 +30,9 @@ export interface ResolvedMount {
   config: ResolvedVerificationConfig;
   /** Preloaded server config when a workflow supplied one; else undefined. */
   serverConfig?: ServerConfigState;
+  /** The workflow version resolved, so a session resumed on another version
+   *  can switch to its own (services/pinnedWorkflow.ts); else undefined. */
+  workflow?: MountedWorkflow;
 }
 
 export type MountState =

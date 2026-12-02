@@ -17,7 +17,7 @@ import { configScope, SCOPE_ID_TYPES } from '../lib/scope';
 import { collectDeviceMetadata } from '../services/deviceMetadata';
 import { generateRequestId } from '../utils/uuid';
 import { hasActiveQuestionnaire, questionnairePayload } from '../config/questionnaire';
-import { multiIdWireSlots } from '../lib/multi-id';
+import { multiIdSwitchedOff, multiIdWireSlots } from '../lib/multi-id';
 import { isBusinessFlow } from '../config/business';
 import { addressSubmission, withoutReusedPhoto } from './address-submission';
 import { silentCaptureSubmission } from '../lib/silentCapture';
@@ -82,7 +82,14 @@ export function buildVerifyRequest(
   // ONE verification the server judges by the workflow's pass policy. The FIRST
   // slot fills the single-ID fields, so anything reading a verification's own
   // idType/idNumber keeps one meaning.
-  const multiSlots = !business && state.multiIdSlots.length >= 2 ? state.multiIdSlots : null;
+  // A country that runs single-ID never sends idChecks, whatever slots a
+  // restored or abandoned multi-ID walk left behind.
+  const multiSlots =
+    !business &&
+    state.multiIdSlots.length >= 2 &&
+    !multiIdSwitchedOff({ ...state.config, country: effectiveCountry(state) })
+      ? state.multiIdSlots
+      : null;
   const primary = multiSlots?.[0];
   // Silent capture frames ride an individual submission (a KYB flow's frames
   // belong to the applicant's own leg, submitApplicant.ts).

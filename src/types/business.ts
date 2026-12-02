@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
 // Business (KYB) workflow types
 //
-// LIVE business verification is WORKFLOW-REQUIRED: the server only accepts a
-// business submission with a published KYB workflow (workflowId or hosted
-// link). `subjectType`/`business` also exist as public props for the dashboard
-// builder's live preview (`previewMode`, where all writes are mocked).
+// A business verification runs from a published KYB workflow (workflowId or
+// hosted link), or, without one, from the `subjectType`/`business` props, which
+// the session is started with. KYB without a workflow is a per-organisation
+// switch Toden turns on.
 // ---------------------------------------------------------------------------
 
 /** What a workflow verifies. Absent = 'individual' (classic KYC). */

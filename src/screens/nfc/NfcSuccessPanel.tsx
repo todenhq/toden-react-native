@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Image, View } from 'react-native';
 
-import { spacing } from '../../config/theme';
+import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
 import { UiButton } from '../../components/UiButton';
+import { StaggerIn } from '../../components/StaggerIn';
 import { Icon } from '../../components/Icon';
 import { useText } from '../../i18n/useText';
 import { useChipPortrait } from './useChipPortrait';
@@ -48,124 +49,151 @@ export function NfcSuccessPanel({
   // so a read that otherwise worked still shows something.
   const chip = useMemo(() => parseDg1(result.dg1), [result.dg1]);
   const holder = chip ?? mrz;
-  const name = [holder?.firstName, holder?.lastName].filter(Boolean).join(' ');
 
   return (
-    <View style={{ alignItems: 'center' }}>
-      <View style={{ height: spacing.lg }} />
-      {/* The chip's own portrait, circular, with the success mark tucked into
-          its lower-right — 1:1 with Flutter.
-          
-          Circular and large on purpose: this is the issuing government's photo
-          of the holder, and seeing it is a far stronger confirmation than a
-          tick. The tick rides ON the portrait rather than replacing it, so the
-          screen says "verified" and "this is who it says" at once. */}
-      <View style={{ width: PORTRAIT, height: PORTRAIT }}>
-        {portrait ? (
-          <Image
-            source={{ uri: portrait }}
-            style={{
-              width: PORTRAIT,
-              height: PORTRAIT,
-              borderRadius: PORTRAIT / 2,
-              backgroundColor: colors.backgroundSecondary,
-            }}
-            resizeMode="cover"
-            onError={() => {
-              if (__DEV__) console.log('[myaza] chip portrait: Image failed to render the URI');
-              setPortraitBroken(true);
-            }}
-          />
-        ) : (
-          // No renderable portrait — the generic mark, at the same size, so the
-          // layout does not jump between documents that carry one and those
-          // that do not.
+    // As the success screen is laid out (SubmittedSuccess): the confirmation
+    // at the top, the action at the foot of the sheet (redesign 2026-12-02).
+    <View style={{ flex: 1, justifyContent: 'space-between' }}>
+      <View style={{ alignItems: 'center', marginBottom: spacing.lg }}>
+        <View style={{ height: spacing.lg }} />
+        {/* The chip's own portrait: the issuing government's photo of the
+            holder, a far stronger confirmation than a tick. Ringed, with the
+            tick riding on it, so the screen says "read" and "this is who it
+            says" at once. */}
+        <StaggerIn>
           <View
             style={{
-              width: PORTRAIT,
-              height: PORTRAIT,
-              borderRadius: PORTRAIT / 2,
-              backgroundColor: `${colors.primary}1A`,
+              width: PORTRAIT + 2 * RING_GAP,
+              height: PORTRAIT + 2 * RING_GAP,
+              borderRadius: (PORTRAIT + 2 * RING_GAP) / 2,
+              borderWidth: 2,
+              borderColor: `${colors.success}66`,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Icon name="badge-check" size={56} color={colors.primary} />
+            {portrait ? (
+              <Image
+                source={{ uri: portrait }}
+                accessibilityLabel="Photo from the document's chip"
+                style={{
+                  width: PORTRAIT - 2 * RING_GAP,
+                  height: PORTRAIT - 2 * RING_GAP,
+                  borderRadius: (PORTRAIT - 2 * RING_GAP) / 2,
+                  backgroundColor: colors.backgroundSecondary,
+                }}
+                resizeMode="cover"
+                onError={() => {
+                  if (__DEV__) console.log('[myaza] chip portrait: Image failed to render the URI');
+                  setPortraitBroken(true);
+                }}
+              />
+            ) : (
+              // No renderable portrait (most chips store JPEG 2000): the chip's
+              // mark at the same size, so the layout does not jump.
+              <View
+                style={{
+                  width: PORTRAIT - 2 * RING_GAP,
+                  height: PORTRAIT - 2 * RING_GAP,
+                  borderRadius: (PORTRAIT - 2 * RING_GAP) / 2,
+                  backgroundColor: `${colors.primary}14`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="nfc" size={48} color={colors.primary} />
+              </View>
+            )}
+            <View
+              style={{
+                position: 'absolute',
+                right: 2,
+                bottom: 2,
+                width: BADGE,
+                height: BADGE,
+                borderRadius: BADGE / 2,
+                backgroundColor: colors.success,
+                alignItems: 'center',
+                justifyContent: 'center',
+                // Punched out of the portrait rather than floating over it.
+                borderWidth: 3,
+                borderColor: colors.background,
+              }}
+            >
+              <Icon name="check" size={18} color="#FFFFFF" />
+            </View>
           </View>
-        )}
-        <View
-          style={{
-            position: 'absolute',
-            right: 0,
-            bottom: 2,
-            width: BADGE,
-            height: BADGE,
-            borderRadius: BADGE / 2,
-            backgroundColor: colors.success,
-            alignItems: 'center',
-            justifyContent: 'center',
-            // Punched out of the portrait rather than floating over it.
-            borderWidth: 3,
-            borderColor: colors.background,
-          }}
-        >
-          <Icon name="check" size={20} color="#FFFFFF" />
-        </View>
-      </View>
+        </StaggerIn>
 
-      <View style={{ height: spacing.lg }} />
-      <UiText variant="heading2" style={{ textAlign: 'center' }}>
-        Chip read successfully
-      </UiText>
-      <View style={{ height: spacing.xs }} />
-      <UiText variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-        {name
-          ? `We read the secure chip in ${name}’s document.`
-          : 'The secure chip in your document was read and verified.'}
-      </UiText>
-
-      {/* Said plainly rather than hidden: without the signed security object
-          the server cannot verify the chip data against the issuer, so the read
-          is worth materially less — and the user is the only one who can
-          retry it. */}
-      {!result.sod ? (
-        <>
-          <View style={{ height: spacing.md }} />
-          <UiText variant="bodySmall" color={colors.textMuted} style={{ textAlign: 'center' }}>
-            The document&#8217;s security file could not be read, so the chip data
-            cannot be fully verified. You can try again or continue.
+        <View style={{ height: spacing.lg }} />
+        <StaggerIn delayMs={160}>
+          <UiText variant="heading1" accessibilityRole="header" style={{ textAlign: 'center' }}>
+            Chip read
           </UiText>
-        </>
-      ) : null}
+        </StaggerIn>
+        <View style={{ height: spacing.sm }} />
+        <StaggerIn delayMs={260}>
+          <UiText variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center' }}>
+            {holder ? 'These details come from your document’s secure chip.' : 'The secure chip in your document was read.'}
+          </UiText>
+        </StaggerIn>
 
-      {/* What was read, shown back — the same card the pre-read screen uses, so
-          the user checks the same two fields against the printed page. Before
-          the read that card can only show the camera's guess; here it shows the
-          chip's own values, which is both correct and a stronger check. */}
-      {holder ? (
-        <>
-          <View style={{ height: spacing.lg }} />
-          <View style={{ alignSelf: 'stretch' }}>
-            <NfcScannedSummary scan={holder} />
-          </View>
-        </>
-      ) : null}
-
-      <View style={{ height: spacing.lg }} />
-      <View style={{ alignSelf: 'stretch' }}>
-        <UiButton label={t('common.continue')} onPress={onContinue} />
+        {/* Said plainly rather than hidden: without the signed security object
+            the server cannot verify the chip data against the issuer, so the
+            read is worth materially less, and only the person can retry it. */}
         {!result.sod ? (
-          <>
-            <View style={{ height: spacing.sm }} />
-            <UiButton label="Scan again" variant="ghost" onPress={onRescan} />
-          </>
+          <StaggerIn delayMs={320}>
+            <View
+              accessible
+              accessibilityRole="alert"
+              style={{
+                marginTop: spacing.md,
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: spacing.sm,
+                padding: spacing.md,
+                borderRadius: radius.md,
+                backgroundColor: colors.warningBg,
+              }}
+            >
+              <Icon name="alert" size={18} color={colors.warning} />
+              <UiText variant="bodySmall" color={colors.textDark} style={{ flex: 1 }}>
+                The document&#8217;s security file could not be read, so the chip data cannot be fully verified. You can
+                scan again or continue.
+              </UiText>
+            </View>
+          </StaggerIn>
+        ) : null}
+
+        {/* What was read, shown back: the same card the screen before the read
+            shows, now with the chip's own values, a stronger check. */}
+        {holder ? (
+          <StaggerIn delayMs={380} stretch>
+            <View style={{ marginTop: spacing.xl }}>
+              <NfcScannedSummary scan={holder} source={chip ? 'chip' : 'camera'} />
+            </View>
+          </StaggerIn>
         ) : null}
       </View>
+
+      <StaggerIn delayMs={520} stretch>
+        <View>
+          <UiButton label={t('common.continue')} onPress={onContinue} />
+          {!result.sod ? (
+            <>
+              <View style={{ height: spacing.sm }} />
+              <UiButton label="Scan again" variant="ghost" onPress={onRescan} />
+            </>
+          ) : null}
+        </View>
+      </StaggerIn>
     </View>
   );
 }
 
-/** Portrait diameter. Large enough to read a face at arm's length. */
-const PORTRAIT = 132;
+/** Portrait ring's diameter. Large enough to read a face at arm's length. */
+const PORTRAIT = 140;
+/** The space between the ring and the photo. */
+const RING_GAP = 4;
 /** The success mark overlapping its lower-right corner. */
-const BADGE = 40;
+const BADGE = 36;

@@ -67,12 +67,30 @@ export interface DocumentCaptureCheckRequest {
   workflowId?: string;
   /** The attempt session from /session/start, when the flow has one. */
   sessionId?: string;
+  /**
+   * The back side's check only: the mediaId the front was uploaded as, so the
+   * server reads both sides of the document together (the front uploads first).
+   */
+  frontMediaId?: string;
 }
 
 /**
  * `false` = looked and found nothing (ask for a retake); `true` = fine;
  * `null` = not applicable, or the server could not look (treat as fine).
  */
+/** Body of `POST /api/v1/selfie-capture/check`: the selfie just uploaded. */
+export interface SelfieCaptureCheckRequest {
+  mediaId: string;
+  sessionId?: string;
+}
+
+/** Whether the face comparison can read the selfie: `false` asks for a retake, `null` was not checked. */
+export interface SelfieCaptureCheckResponse {
+  face: boolean | null;
+  usable: boolean | null;
+  problem: 'no_face' | 'blurry' | 'dark' | 'small' | null;
+}
+
 export interface DocumentCaptureCheckResponse {
   side: DocumentCaptureSide;
   face: boolean | null;
@@ -82,10 +100,32 @@ export interface DocumentCaptureCheckResponse {
   /**
    * `false` = the document's machine-readable zone, read with every check
    * digit valid, names another issuing country than the one picked (the
-   * verification would decline it). Never says which country. `true` / `null`
-   * = fine / could not tell. Absent from servers before 2026-11-27.
+   * verification would decline it). `true` / `null` = fine / could not tell.
+   * Absent from servers before 2026-11-27.
    */
   country?: boolean | null;
+  /**
+   * The ISO-2 country the document names as its issuer, sent ONLY with
+   * `country: false` (servers from 2026-12-01). The server keeps the reading,
+   * so a switch to this country reuses it at no cost and needs no re-scan.
+   */
+  issuingCountry?: string | null;
+  /**
+   * What unlocks the document's chip, read from its zone with every check
+   * digit valid (servers from 2026-12-01): the number without '<' fillers and
+   * the dates as YYMMDD. Sent only for a chip-capable ID on a workflow whose
+   * chip step is on, so the chip step need not ask for the photo page again.
+   */
+  chipAccess?: DocumentChipAccess | null;
+}
+
+/** The chip's access key as the document's zone prints it. Personal data: never logged or saved. */
+export interface DocumentChipAccess {
+  documentNumber: string;
+  /** YYMMDD. */
+  dateOfBirth: string;
+  /** YYMMDD. */
+  dateOfExpiry: string;
 }
 
 export interface KeyPersonInvite {
@@ -422,6 +462,17 @@ export interface SessionStartResponse {
     mediaIds?: Record<string, string>;
     data?: Record<string, unknown>;
   };
+  /**
+   * The config the session is pinned to, shaped exactly like `config` from
+   * `GET /workflows/:id`. Core judges the submission by this, not by the
+   * workflow's current version. Older servers leave it out.
+   */
+  configSnapshot?: WorkflowConfigPayload;
+  /** The published version `configSnapshot` is; null for a prop-configured
+   *  mount or a session from before versions were recorded. */
+  workflowVersion?: number | null;
+  /** The applicant workflow pinned to the session; null means none. */
+  applicantWorkflow?: ApplicantWorkflowPayload | null;
 }
 
 /** One person a submitted KYB application is still waiting on (the server's

@@ -69,7 +69,8 @@ export function SectionHeading({ children }: { children: React.ReactNode }): Rea
     <UiText
       variant="bodySmall"
       color={colors.textSecondary}
-      style={{ fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11, marginBottom: spacing.sm }}
+      // Sentence case, as the chip intro's labels (2026-12-02).
+      style={{ fontWeight: '600', fontSize: 13, marginBottom: spacing.sm }}
     >
       {children}
     </UiText>

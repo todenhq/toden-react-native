@@ -288,8 +288,11 @@ describe('DocumentCaptureStep', () => {
   });
 
   it('moves on from a restored review without uploading again', () => {
-    expect(handleContinue).toMatch(/if \(restored\) \{\s*advance\(\);\s*return;\s*\}/);
-    expect(handleContinue.indexOf('if (restored)')).toBeLessThan(handleContinue.indexOf('setUploading(true)'));
+    // Unless the review came back from the country hint, which is checked again.
+    expect(handleContinue).toMatch(/if \(restored && !recheckRestored\) \{\s*advance\(\);\s*return;\s*\}/);
+    expect(handleContinue.indexOf('if (restored && !recheckRestored)')).toBeLessThan(
+      handleContinue.indexOf('setUploading(true)'),
+    );
   });
 
   it('ends the restored review on any retake', () => {

@@ -118,8 +118,9 @@ describe('the line round the window', () => {
 });
 
 describe('the camera round the window', () => {
-  it('lies under the web’s light tint', () => {
-    expect(LIVENESS_TINT).toBe(0.08);
+  // Dark, as the document camera's surround (user, 2026-12-02).
+  it('lies under the document camera’s dark scrim', () => {
+    expect(LIVENESS_TINT).toBe(0.5);
   });
 });
 

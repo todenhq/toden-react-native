@@ -6,6 +6,7 @@ import { mergeWorkflowConfig, overlayApplicantWorkflow } from '../config/workflo
 import { VerificationError } from '../types/verification';
 import type { VerificationConfig, ResolvedVerificationConfig } from '../types/config';
 import type { ServerConfigState } from '../store/serverConfig';
+import type { ApplicantWorkflowPayload, WorkflowConfigPayload } from './api-types';
 
 // ---------------------------------------------------------------------------
 // Resolve-before-mount.
@@ -34,6 +35,31 @@ export interface WorkflowGateResult {
   config: ResolvedVerificationConfig;
   /** Preloaded server config, so the flow skips its own `/config` fetch. */
   serverConfig: ServerConfigState;
+  /** The published version this config is, and what it was merged over. */
+  workflow: MountedWorkflow;
+}
+
+/**
+ * A served workflow: `GET /workflows/:id`, or the config a session was pinned
+ * to (`/session/start` configSnapshot). Core serves both in the same shape.
+ */
+export interface ServedWorkflow {
+  config: WorkflowConfigPayload;
+  applicantWorkflow?: ApplicantWorkflowPayload | null;
+}
+
+/**
+ * The version a workflow mount resolved, with the inputs its config was merged
+ * from. Core pins every session to the version it was started with and judges
+ * the submission by it, so a session resumed across a republish must run its
+ * own version: these are what merge that version exactly as this one was
+ * (services/pinnedWorkflow.ts).
+ */
+export interface MountedWorkflow {
+  version: number;
+  props: VerificationConfig;
+  baseUrl: string;
+  applicantWorkflow: ApplicantWorkflowPayload | null | undefined;
 }
 
 /** Distinguishes "we gave up waiting" from "the server said no". */
@@ -93,22 +119,13 @@ export async function resolveWorkflow(
   try {
     const res = await api.workflow(config.workflowId!, controller.signal);
     return {
-      // KYB: the mapped applicant workflow's capture template overlays the
-      // merged config (and its id is recorded for stamping) — see
-      // overlayApplicantWorkflow.
-      // The merge lets the workflow's country replace the app's, so the app's
-      // own `country` is applied last, onto the countries the workflow offers
-      // (lib/app-country.ts).
-      config: applyAppCountry(
-        overlayApplicantWorkflow(
-          res.applicantWorkflow,
-          mergeWorkflowConfig(
-            normalizeAppearanceUrls(res.config, baseUrl),
-            config as unknown as Record<string, unknown>,
-          ),
-        ) as unknown as ResolvedVerificationConfig,
-        config.country,
-      ),
+      config: mergeServedWorkflow(config, res, baseUrl),
+      workflow: {
+        version: res.workflow.version,
+        props: config,
+        baseUrl,
+        applicantWorkflow: res.applicantWorkflow,
+      },
       serverConfig: {
         status: 'ready',
         idTypes: res.idTypes,
@@ -138,6 +155,34 @@ export async function resolveWorkflow(
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
   }
+}
+
+/**
+ * A served workflow merged over the props: the flow wins on every key it
+ * defines and the props fill the gaps. One function for the resolved workflow
+ * and a session's pinned snapshot, so a resumed session's flow is built exactly
+ * as a freshly resolved one is.
+ */
+export function mergeServedWorkflow(
+  props: VerificationConfig,
+  served: ServedWorkflow,
+  baseUrl: string,
+): ResolvedVerificationConfig {
+  // KYB: the mapped applicant workflow's capture template overlays the merged
+  // config (and its id is recorded for stamping), see overlayApplicantWorkflow.
+  // The merge lets the workflow's country replace the app's, so the app's own
+  // `country` is applied last, onto the countries the workflow offers
+  // (lib/app-country.ts).
+  return applyAppCountry(
+    overlayApplicantWorkflow(
+      served.applicantWorkflow,
+      mergeWorkflowConfig(
+        normalizeAppearanceUrls(served.config, baseUrl),
+        props as unknown as Record<string, unknown>,
+      ),
+    ) as unknown as ResolvedVerificationConfig,
+    props.country,
+  );
 }
 
 /**

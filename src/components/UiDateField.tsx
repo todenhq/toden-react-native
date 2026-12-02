@@ -2,14 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
-import {
-  MONTH_NAMES,
-  WEEKDAY_INITIALS,
-  addMonth,
-  monthMatrix,
-  parseIsoDate,
-  toIsoDate,
-} from '../lib/calendar';
+import { MONTH_NAMES, WEEKDAY_INITIALS, addMonth, monthMatrix, parseIsoDate, toIsoDate } from '../lib/calendar';
 import { Icon } from './Icon';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
@@ -125,108 +118,114 @@ function DatePickerSheet({
 
   return (
     <FloatingSheet visible onClose={onClose} closeLabel="Close date picker" title={title}>
-          <View style={{ padding: spacing.md, paddingTop: spacing.sm }}>
-          {/* Month header: step, or tap the title to jump years. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
-            <Pressable
-              onPress={() => setCursor((c) => addMonth(c.year, c.month0, -1))}
-              hitSlop={8}
-              accessibilityLabel="Previous month"
-              style={{ padding: spacing.sm }}
-            >
-              <Icon name="chevron-left" size={20} color={colors.textSecondary} />
-            </Pressable>
-            <Pressable
-              onPress={() => setPickingYear((v) => !v)}
-              accessibilityLabel="Choose year"
-              style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}
-            >
-              <UiText variant="label">{`${MONTH_NAMES[cursor.month0]} ${cursor.year}`}</UiText>
-              <Icon name="chevron-down" size={16} color={colors.textSecondary} />
-            </Pressable>
-            <Pressable
-              onPress={() => setCursor((c) => addMonth(c.year, c.month0, 1))}
-              hitSlop={8}
-              accessibilityLabel="Next month"
-              style={{ padding: spacing.sm }}
-            >
-              <Icon name="chevron-right" size={20} color={colors.textSecondary} />
-            </Pressable>
-          </View>
+      {/* The calendar on the chip intro's soft card (2026-12-02). */}
+      <View
+        style={{
+          marginHorizontal: spacing.lg,
+          marginBottom: spacing.lg,
+          padding: spacing.sm + 4,
+          borderRadius: radius.lg,
+          backgroundColor: colors.surfaceSoft,
+        }}
+      >
+        {/* Month header: step, or tap the title to jump years. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
+          <Pressable
+            onPress={() => setCursor((c) => addMonth(c.year, c.month0, -1))}
+            hitSlop={8}
+            accessibilityLabel="Previous month"
+            style={{ padding: spacing.sm }}
+          >
+            <Icon name="chevron-left" size={20} color={colors.textSecondary} />
+          </Pressable>
+          <Pressable
+            onPress={() => setPickingYear((v) => !v)}
+            accessibilityLabel="Choose year"
+            style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}
+          >
+            <UiText variant="label">{`${MONTH_NAMES[cursor.month0]} ${cursor.year}`}</UiText>
+            <Icon name="chevron-down" size={16} color={colors.textSecondary} />
+          </Pressable>
+          <Pressable
+            onPress={() => setCursor((c) => addMonth(c.year, c.month0, 1))}
+            hitSlop={8}
+            accessibilityLabel="Next month"
+            style={{ padding: spacing.sm }}
+          >
+            <Icon name="chevron-right" size={20} color={colors.textSecondary} />
+          </Pressable>
+        </View>
 
-          {pickingYear ? (
-            <ScrollView style={{ height: 280 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                {Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MAX_YEAR - i).map((y) => (
-                  <Pressable
-                    key={y}
-                    onPress={() => {
-                      setCursor((c) => ({ ...c, year: y }));
-                      setPickingYear(false);
-                    }}
-                    style={{ width: '25%', paddingVertical: spacing.sm, alignItems: 'center' }}
-                  >
-                    <UiText
-                      variant="body"
-                      color={y === cursor.year ? colors.primary : undefined}
-                      style={y === cursor.year ? { fontWeight: '600' } : undefined}
-                    >
-                      {String(y)}
-                    </UiText>
-                  </Pressable>
-                ))}
-              </View>
-            </ScrollView>
-          ) : (
-            <>
-              <View style={{ flexDirection: 'row' }}>
-                {WEEKDAY_INITIALS.map((w, i) => (
+        {pickingYear ? (
+          <ScrollView style={{ height: 280 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MAX_YEAR - i).map((y) => (
+                <Pressable
+                  key={y}
+                  onPress={() => {
+                    setCursor((c) => ({ ...c, year: y }));
+                    setPickingYear(false);
+                  }}
+                  style={{ width: '25%', paddingVertical: spacing.sm, alignItems: 'center' }}
+                >
                   <UiText
-                    key={`${w}${i}`}
-                    variant="bodySmall"
-                    color={colors.textMuted}
-                    style={{ flex: 1, textAlign: 'center' }}
+                    variant="body"
+                    color={y === cursor.year ? colors.primary : undefined}
+                    style={y === cursor.year ? { fontWeight: '600' } : undefined}
                   >
-                    {w}
+                    {String(y)}
                   </UiText>
-                ))}
-              </View>
-              {weeks.map((week, wi) => (
-                <View key={wi} style={{ flexDirection: 'row' }}>
-                  {week.map((day, di) =>
-                    day == null ? (
-                      <View key={di} style={{ flex: 1, aspectRatio: 1 }} />
-                    ) : (
-                      <Pressable
-                        key={di}
-                        onPress={() => onPick(toIsoDate({ year: cursor.year, month0: cursor.month0, day }))}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${day} ${MONTH_NAMES[cursor.month0]} ${cursor.year}`}
-                        style={{
-                          flex: 1,
-                          aspectRatio: 1,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: radius.full,
-                          backgroundColor: isSelected(day) ? colors.primary : undefined,
-                          borderWidth: isToday(day) && !isSelected(day) ? 1 : 0,
-                          borderColor: colors.primary,
-                        }}
-                      >
-                        <UiText
-                          variant="body"
-                          color={isSelected(day) ? colors.onPrimary : undefined}
-                        >
-                          {String(day)}
-                        </UiText>
-                      </Pressable>
-                    ),
-                  )}
-                </View>
+                </Pressable>
               ))}
-            </>
-          )}
-          </View>
+            </View>
+          </ScrollView>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row' }}>
+              {WEEKDAY_INITIALS.map((w, i) => (
+                <UiText
+                  key={`${w}${i}`}
+                  variant="bodySmall"
+                  color={colors.textMuted}
+                  style={{ flex: 1, textAlign: 'center' }}
+                >
+                  {w}
+                </UiText>
+              ))}
+            </View>
+            {weeks.map((week, wi) => (
+              <View key={wi} style={{ flexDirection: 'row' }}>
+                {week.map((day, di) =>
+                  day == null ? (
+                    <View key={di} style={{ flex: 1, aspectRatio: 1 }} />
+                  ) : (
+                    <Pressable
+                      key={di}
+                      onPress={() => onPick(toIsoDate({ year: cursor.year, month0: cursor.month0, day }))}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${day} ${MONTH_NAMES[cursor.month0]} ${cursor.year}`}
+                      style={{
+                        flex: 1,
+                        aspectRatio: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: radius.full,
+                        backgroundColor: isSelected(day) ? colors.primary : undefined,
+                        borderWidth: isToday(day) && !isSelected(day) ? 1 : 0,
+                        borderColor: colors.primary,
+                      }}
+                    >
+                      <UiText variant="body" color={isSelected(day) ? colors.onPrimary : undefined}>
+                        {String(day)}
+                      </UiText>
+                    </Pressable>
+                  ),
+                )}
+              </View>
+            ))}
+          </>
+        )}
+      </View>
     </FloatingSheet>
   );
 }

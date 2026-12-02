@@ -31,7 +31,7 @@ const ICONS: Record<AlertVariant, IconName> = {
 };
 
 /** `#rrggbb` at the given alpha, as `#rrggbbaa`; anything else unchanged. */
-function withAlpha(colour: string, alpha: number): string {
+export function withAlpha(colour: string, alpha: number): string {
   if (!/^#[0-9a-f]{6}$/i.test(colour)) return colour;
   return `${colour}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
 }

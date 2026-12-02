@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
@@ -7,11 +7,12 @@ import { UiText } from '../../components/Typography';
 import { Icon, type IconName } from '../../components/Icon';
 import { savedAddressLine, type SavedAddress } from '../../lib/address-book';
 import { useText } from '../../i18n/useText';
+import { SheetIntro, SheetNote } from '../../components/SheetParts';
 
 // The saved address sheets' pieces, shared with the address book step.
 // A MIRROR of the web SDK's steps/address/AddressBookParts.tsx.
 
-/** A sheet's opening: its icon, title and one line of why, centred. */
+/** A sheet's opening and its note: the shared sheet pieces (components/SheetParts). */
 export function SheetHeading({
   icon,
   title,
@@ -21,33 +22,12 @@ export function SheetHeading({
   title: string;
   description: string;
 }): React.ReactElement {
-  const { colors } = useTheme();
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <View
-        style={{
-          width: 52,
-          height: 52,
-          borderRadius: radius.full,
-          backgroundColor: `${colors.primary}1A`,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: spacing.sm + 4,
-        }}
-      >
-        <Icon name={icon} size={24} color={colors.primary} />
-      </View>
-      <UiText variant="heading3" color={colors.textDark} accessibilityRole="header" style={{ textAlign: 'center' }}>
-        {title}
-      </UiText>
-      <UiText variant="bodyMedium" color={colors.textDark} style={{ textAlign: 'center', marginTop: spacing.xs }}>
-        {description}
-      </UiText>
-    </View>
-  );
+  return <SheetIntro icon={icon} title={title} description={description} />;
 }
+export { SheetNote };
 
-/** The saved addresses as a single-choice list. */
+/** The saved addresses as a single-choice list: the chip intro's soft
+ *  grouped card, a round tinted tile leading each row, a hairline between. */
 export function SavedAddressList({
   addresses,
   selected,
@@ -60,8 +40,12 @@ export function SavedAddressList({
   const { colors } = useTheme();
   const t = useText();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('address.book.pick.title')}>
-      {addresses.map((a) => {
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('address.book.pick.title')}
+      style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}
+    >
+      {addresses.map((a, i) => {
         const on = a.entryId === selected;
         const line = savedAddressLine(a) || a.countryCode || '';
         return (
@@ -71,23 +55,30 @@ export function SavedAddressList({
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             accessibilityLabel={line}
-            style={{
+            style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
-              minHeight: 56,
-              gap: 12,
-              paddingHorizontal: spacing.md,
-              paddingVertical: 12,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: on ? colors.primary : colors.border,
-              backgroundColor: on ? `${colors.primary}0F` : colors.background,
-              marginBottom: spacing.sm,
-            }}
+              gap: spacing.md,
+              padding: spacing.md,
+              borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
+              borderTopColor: colors.border,
+              backgroundColor: on || pressed ? `${colors.primary}14` : 'transparent',
+            })}
           >
-            <Icon name="map-pin" size={20} color={on ? colors.primary : colors.textDark} />
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: radius.full,
+                backgroundColor: `${colors.primary}24`,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="map-pin" size={20} color={colors.primary} />
+            </View>
             <View style={{ flex: 1 }}>
-              <UiText variant="label" color={colors.textDark} numberOfLines={1}>
+              <UiText variant="heading3" color={colors.textDark} numberOfLines={2}>
                 {line}
               </UiText>
               {a.presenceStatus === 'verified' ? (
@@ -99,7 +90,19 @@ export function SavedAddressList({
                 </View>
               ) : null}
             </View>
-            {on ? <Icon name="circle-check" size={20} color={colors.primary} /> : null}
+            <View
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                borderWidth: 2,
+                borderColor: on ? colors.primary : colors.gray400,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} /> : null}
+            </View>
           </Pressable>
         );
       })}
@@ -135,7 +138,11 @@ export function ChosenAddress({ label, area }: { label: string | null; area: str
         }}
       >
         <Icon name="book-user" size={12} color={colors.primary} />
-        <UiText variant="bodySmall" color={colors.primary} style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.8 }}>
+        <UiText
+          variant="bodySmall"
+          color={colors.primary}
+          style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.8 }}
+        >
           {t('address.book.chosen.badge').toUpperCase()}
         </UiText>
       </View>

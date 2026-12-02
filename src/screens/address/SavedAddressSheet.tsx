@@ -6,14 +6,13 @@ import { useTheme, useVerificationConfig } from '../../components/runtime';
 import { offerTitleKey } from '../../lib/address-book';
 import { UiText } from '../../components/Typography';
 import { UiButton } from '../../components/UiButton';
-import { Icon } from '../../components/Icon';
 import { ContactCodeEntry } from '../../components/ContactCodeEntry';
 import { FloatingSheet } from '../../components/glass/FloatingSheet';
 import { useReduceMotion } from '../../components/StaggerIn';
 import { useText } from '../../i18n/useText';
 import { useAddressFlow } from './use-address-flow';
 import { ADDRESS_BOOK_CODE_LENGTH, useAddressBook } from './use-address-book';
-import { SavedAddressList, SheetHeading } from './AddressBookParts';
+import { SavedAddressList, SheetHeading, SheetNote } from './AddressBookParts';
 
 /**
  * The offer of a saved address, over the first address step. It appears only
@@ -22,7 +21,10 @@ import { SavedAddressList, SheetHeading } from './AddressBookParts';
  * code to that email, then a pick) or enter a new one.
  * The company receives the address only once the verification passes and the
  * person is confirmed as the book's owner (kyc-core address-book/reuse). A
- * MIRROR of the web SDK's steps/address/SavedAddressSheet.tsx.
+ * MIRROR of the web SDK's steps/address/SavedAddressSheet.tsx. Drawn as the
+ * chip intro is since 2026-12-02 (RN first): the hero in soft rings, the title
+ * and line beside it left-aligned, the email in a tinted note, the addresses
+ * as one soft grouped card.
  */
 export function SavedAddressSheet(): React.ReactElement {
   const t = useText();
@@ -47,25 +49,32 @@ export function SavedAddressSheet(): React.ReactElement {
       color={colors.error}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={{ textAlign: 'center', marginTop: spacing.sm + 4 }}
+      style={{ marginTop: spacing.sm + 4 }}
     >
       {book.error}
     </UiText>
   ) : null;
   const enterNew = (
-    <UiButton label={t('address.book.offer.new')} variant="ghost" labelColor={colors.textDark} disabled={book.busy} onPress={book.close} />
+    <UiButton
+      label={t('address.book.offer.new')}
+      variant="ghost"
+      labelColor={colors.textDark}
+      disabled={book.busy}
+      onPress={book.close}
+    />
   );
 
   let body: React.ReactElement | null = null;
   if (book.phase === 'offer') {
     body = (
       <View>
-        <SheetHeading icon="book-user" title={t(offerTitleKey(firstName))} description={t('address.book.offer.description')} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: spacing.md }}>
-          <Icon name="mail" size={16} color={colors.textDark} />
-          <UiText variant="bodySmall" color={colors.textDark} style={{ flexShrink: 1, textAlign: 'center' }}>
-            {t('address.book.offer.email', { email: book.email ?? '' })}
-          </UiText>
+        <SheetHeading
+          icon="book-user"
+          title={t(offerTitleKey(firstName))}
+          description={t('address.book.offer.description')}
+        />
+        <View style={{ marginTop: spacing.lg }}>
+          <SheetNote icon="mail" text={t('address.book.offer.email', { email: book.email ?? '' })} />
         </View>
         {errorLine}
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
@@ -105,30 +114,40 @@ export function SavedAddressSheet(): React.ReactElement {
             disabled={book.code.length !== ADDRESS_BOOK_CODE_LENGTH}
             onPress={() => void book.checkCode()}
           />
-          <UiButton label={t('address.book.code.resend')} variant="ghost" labelColor={colors.textDark} disabled={book.busy} onPress={() => void book.sendCode()} />
+          <UiButton
+            label={t('address.book.code.resend')}
+            variant="ghost"
+            labelColor={colors.textDark}
+            disabled={book.busy}
+            onPress={() => void book.sendCode()}
+          />
         </View>
       </View>
     );
   } else if (book.phase === 'pick') {
     body = (
       <View>
-        <SheetHeading icon="map-pin" title={t('address.book.pick.title')} description={t('address.book.pick.description')} />
-        <View style={{ marginTop: spacing.md }}>
+        <SheetHeading
+          icon="map-pin"
+          title={t('address.book.pick.title')}
+          description={t('address.book.pick.description')}
+        />
+        <View style={{ marginTop: spacing.lg }}>
           {book.addresses.length > 0 ? (
             <SavedAddressList addresses={book.addresses} selected={selected ?? only} onSelect={setSelected} />
           ) : (
-            <UiText variant="bodyMedium" color={colors.textDark} style={{ textAlign: 'center' }}>
+            <UiText variant="bodyMedium" color={colors.textSecondary}>
               {t('address.book.pick.none')}
             </UiText>
           )}
           {book.hidden > 0 ? (
-            <UiText variant="bodySmall" color={colors.textDark} style={{ textAlign: 'center', marginTop: spacing.sm }}>
+            <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: spacing.sm }}>
               {t('address.book.pick.stale')}
             </UiText>
           ) : null}
         </View>
         {errorLine}
-        <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+        <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
           {book.addresses.length > 0 ? (
             <UiButton
               label={t('address.book.pick.use')}
@@ -148,7 +167,12 @@ export function SavedAddressSheet(): React.ReactElement {
   }
 
   return (
-    <FloatingSheet visible={visible} onClose={book.close} bottomOffset={keyboard} closeLabel={t('address.book.offer.new')}>
+    <FloatingSheet
+      visible={visible}
+      onClose={book.close}
+      bottomOffset={keyboard}
+      closeLabel={t('address.book.offer.new')}
+    >
       <PhaseFade phase={book.phase}>
         <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg }}>{body}</View>
       </PhaseFade>
@@ -180,7 +204,9 @@ function useKeyboardHeight(): number {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
       setHeight(e.endCoordinates.height),
     );
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setHeight(0));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setHeight(0),
+    );
     return () => {
       show.remove();
       hide.remove();

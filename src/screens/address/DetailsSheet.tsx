@@ -101,7 +101,7 @@ export function DetailsSheet({
       <ScrollView
         bounces={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
       >
         {showStreetSection ? <SectionHeading>Street and building</SectionHeading> : null}
         {on('propertyNumber') || on('street') ? (
@@ -151,7 +151,7 @@ export function DetailsSheet({
           of the screen edge by 8, so 16 here lands the button the same
           distance off the home indicator as the web drawer sits off the
           bottom of the window. */}
-      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.md }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg }}>
         <UiButton label={t('common.done')} onPress={onClose} />
       </View>
     </FloatingSheet>

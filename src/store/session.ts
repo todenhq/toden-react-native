@@ -1,4 +1,5 @@
 import type { VerificationState, VerificationStore } from './state';
+import { multiIdWireSlots } from '../lib/multi-id';
 import { withoutRestoredSelfie } from '../lib/livenessResume';
 import { stillOffered } from '../lib/app-country';
 import { collectDeviceMetadata } from '../services/deviceMetadata';
@@ -8,14 +9,18 @@ import { journeyClient } from '../services/deviceMetadata';
 import { emptyKeyPerson, type KeyPersonEntry } from '../config/keyPeople';
 import { restoredBusinessDocuments } from '../config/businessDocumentGroups';
 import type { SessionStartResponse } from '../services/api-types';
+import type { ResolvedVerificationConfig } from '../types/config';
+import type { MountedWorkflow } from '../services/workflowGate';
+import { pinnedWorkflowConfig } from '../services/pinnedWorkflow';
 import { persistentDeviceId } from '../services/fingerprint-sources';
 import { openingStep } from './derive';
 import { cancelledRefusalOf, shouldStopOnSessionStartFailure } from '../lib/session-cancelled';
 import { repeatRefusalOf } from '../lib/repeat-refusal';
 import { startWithMountToken } from '../services/mount-user-token';
 import { VerificationApiError } from '../services/api';
-import { isBusinessFlow } from '../config/business';
+import { businessSessionConfig, isBusinessFlow } from '../config/business';
 import { hasApplicantVerification } from '../config/businessSteps';
+import { bankAccountProgress, bankAccountResumeStep, restoredBankAccount } from '../lib/bankAccountResume';
 
 // ---------------------------------------------------------------------------
 // The attempt SESSION: minting at launch, and progress writes as the user moves.
@@ -68,12 +73,22 @@ function startOnce(s: ReturnType<VerificationStore['getState']>): Promise<Sessio
   return start;
 }
 
-/** Mint (or resume) the attempt session and remember its id. Fire-and-forget. */
-export function startAttemptSession(store: VerificationStore): void {
+/**
+ * Mint (or resume) the attempt session and remember its id. Fire-and-forget.
+ *
+ * `workflow` is the version a workflow mount resolved. A session resumed on
+ * another version runs its own (services/pinnedWorkflow.ts), because that is
+ * the version Core judges the submission by.
+ */
+export function startAttemptSession(store: VerificationStore, workflow?: MountedWorkflow): void {
   const s = store.getState();
   if (s.sessionId) return;
   void startOnce(s)
     .then((res) => {
+      // Switched BEFORE the restore, so the saved position, bank account and
+      // country are checked against the steps of the version they were saved on.
+      const pinned = workflow ? pinnedWorkflowConfig(workflow, res) : null;
+      if (pinned) adoptPinnedConfig(store, pinned);
       store.getState().setSessionId(res.sessionId, res.url ?? null);
       // Resuming: put the user back where they were, exactly as web does.
       // Media references are pruned server-side of anything expired, so a
@@ -93,6 +108,21 @@ export function startAttemptSession(store: VerificationStore): void {
         if (repeat) store.getState().markRepeatRefused(repeat);
       }
     });
+}
+
+/**
+ * Run the flow on a resumed session's pinned config. The store keeps its
+ * session, entries and server config; only the flow's shape changes. A flow
+ * still on its opening screen moves to the pinned version's opening screen,
+ * which differs when one version shows consent and the other does not.
+ */
+export function adoptPinnedConfig(store: VerificationStore, config: ResolvedVerificationConfig): void {
+  const before = store.getState();
+  const onOpening = before.currentStep === openingStep(before);
+  store.setState({ config });
+  if (!onOpening) return;
+  const opening = openingStep(store.getState());
+  if (opening !== store.getState().currentStep) store.setState({ currentStep: opening });
 }
 
 /** What the person reads when a submission cannot go ahead without a session. */
@@ -139,6 +169,7 @@ function mintSession(
   externalUserId: string | undefined,
   options: { anyScope?: boolean } = {},
 ): Promise<SessionStartResponse> {
+  const businessConfig = businessSessionConfig(s.config);
   return persistentDeviceId().then((deviceRef) =>
     startWithMountToken(s.config, externalUserId, (headers) =>
       s.api.startSession(
@@ -151,6 +182,8 @@ function mintSession(
           // What this phone is, sent up front: the dashboard's in-progress row
           // shows Device and Source from the moment the SDK loads.
           device: collectDeviceMetadata() as unknown as Record<string, unknown>,
+          // KYB without a workflow: the session is started as a business one.
+          ...(businessConfig ? { config: businessConfig } : {}),
         },
         headers,
       ),
@@ -212,21 +245,29 @@ export function restoreAttemptProgress(
           typeof (doc as { mediaId?: unknown }).mediaId === 'string',
       )
     : null;
+  const restoredSlots = restoredMultiIdSlots(d['multiIdSlots']);
   const app = d['businessApplication'] as
     | (Partial<VerificationState['businessApplication']> & { keyPeople?: Array<Record<string, unknown>> })
     | undefined;
+  // The bank account restores only while this flow's step still offers its
+  // country and it still passes the step's checks; one that cannot sends a
+  // person past the step back to it (lib/bankAccountResume.ts).
+  const bankAccount = restoredBankAccount(d['bankAccount'], s.config.bankAccount);
+  // The terminal step is a RESULT, not a position. A submission that FAILED
+  // still writes `submitted` as the last step reached, so resuming there
+  // submits again, fails the same way and writes it again: closing the app
+  // and reopening lands straight back on the error with no way forward.
+  // A resumed session already runs the workflow version it was pinned to
+  // (services/pinnedWorkflow.ts), so the steps restored here are the ones Core
+  // judges the submission by.
+  const resumeStep = bankAccountResumeStep(
+    typeof capture.step === 'string' && capture.step !== 'submitted' ? capture.step : undefined,
+    { saved: d['bankAccount'], restored: bankAccount, block: s.config.bankAccount, business: isBusinessFlow(s.config) },
+  );
 
   store.setState({
-    // The terminal step is a RESULT, not a position. A submission that FAILED
-    // still writes `submitted` as the last step reached, so resuming there
-    // submits again, fails the same way and writes it again: closing the app
-    // and reopening lands straight back on the error with no way forward.
-    // Starting the flow again also re-resolves the workflow, so an applicant
-    // caught mid-flight across a republish walks the CURRENT steps rather than
-    // submitting against rules they were never shown.
-    ...(typeof capture.step === 'string' && capture.step !== 'submitted'
-      ? { currentStep: capture.step as VerificationState['currentStep'] }
-      : {}),
+    ...(resumeStep ? { currentStep: resumeStep as VerificationState['currentStep'] } : {}),
+    ...(bankAccount ? { bankAccount } : {}),
     ...(capture.mediaIds ? { mediaIds: { ...s.mediaIds, ...capture.mediaIds } } : {}),
     ...(typeof d['selectedCountry'] === 'string'
       ? { selectedCountry: d['selectedCountry'] as string }
@@ -235,6 +276,12 @@ export function restoreAttemptProgress(
       ? { selectedIdType: d['selectedIdType'] as VerificationState['selectedIdType'] }
       : {}),
     ...(typeof d['idNumber'] === 'string' ? { idNumber: d['idNumber'] as string } : {}),
+    // Multi-ID: the committed IDs and the check the attempt was on, so a run
+    // resumed past its IDs still submits them (validate-and-drop, like the rest).
+    ...(restoredSlots ? { multiIdSlots: restoredSlots } : {}),
+    ...(restoredSlots && typeof d['multiIdSlotIndex'] === 'number' && d['multiIdSlotIndex'] > 0
+      ? { multiIdSlotIndex: Math.trunc(d['multiIdSlotIndex'] as number) }
+      : {}),
     ...(d['business'] && typeof d['business'] === 'object'
       ? { business: { ...s.business, ...(d['business'] as object) } }
       : {}),
@@ -306,6 +353,12 @@ export function progressFromState(s: ReturnType<VerificationStore['getState']>):
     data: {
       selectedCountry: s.selectedCountry ?? undefined,
       selectedIdType: s.selectedIdType ?? undefined,
+      // Multi-ID: which check the attempt was on and the IDs already committed,
+      // as the web SDK saves them. Without these a run resumed after the app
+      // closed lost every committed ID and submitted an empty ID type
+      // (2026-12-01, resumed at the selfie after a reload).
+      multiIdSlotIndex: (s.multiIdSlotIndex ?? 0) > 0 ? s.multiIdSlotIndex : undefined,
+      multiIdSlots: s.multiIdSlots?.length ? multiIdWireSlots(s.multiIdSlots) : undefined,
       idNumber: s.idNumber || undefined,
       business: s.business,
       businessApplication: s.businessApplication,
@@ -322,6 +375,9 @@ export function progressFromState(s: ReturnType<VerificationStore['getState']>):
       contact: s.contact,
       questionnaireAnswers: s.questionnaireAnswers,
       address: s.address ?? undefined,
+      // The bank account step's entry: what the submission needs, saved like
+      // the ID number is (lib/bankAccountResume.ts).
+      bankAccount: bankAccountProgress(s.bankAccount),
     },
   };
 }
@@ -397,3 +453,22 @@ export function watchSessionProgress(store: VerificationStore): () => void {
 }
 
 let stopPreviousJourneyListener: (() => void) | null = null;
+
+/** Saved multi-ID slots that still read as slots, or null. Anything without an
+ *  ID type is dropped: a snapshot from an older build restores less, never breaks. */
+function restoredMultiIdSlots(raw: unknown): VerificationState['multiIdSlots'] | null {
+  if (!Array.isArray(raw)) return null;
+  const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+  const slots = raw
+    .filter((slot): slot is Record<string, unknown> => !!slot && typeof slot === 'object' && typeof (slot as { idType?: unknown }).idType === 'string')
+    .map((slot) => ({
+      idType: slot['idType'] as VerificationState['multiIdSlots'][number]['idType'],
+      ...(text(slot['idNumber']) ? { idNumber: text(slot['idNumber']) } : {}),
+      ...(text(slot['documentFront']) ? { documentFront: text(slot['documentFront']) } : {}),
+      ...(text(slot['documentBack']) ? { documentBack: text(slot['documentBack']) } : {}),
+      ...(text(slot['documentFrontVideo']) ? { documentFrontVideo: text(slot['documentFrontVideo']) } : {}),
+      ...(text(slot['documentBackVideo']) ? { documentBackVideo: text(slot['documentBackVideo']) } : {}),
+    }));
+  return slots.length > 0 ? slots : null;
+}
+

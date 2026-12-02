@@ -83,6 +83,15 @@ export function BankAccountStep(): React.ReactElement | null {
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
+  // Checked as they type, as the ID number is: a field with something in it
+  // shows its problem at once, so 16 digits for a 10-digit account is said
+  // before Continue rather than after it (2026-12-01).
+  const liveErrors = validateBankAccount(fields, { bankCode, values }, t);
+  const fieldError = (key: string): string | undefined =>
+    (errors as Record<string, string | undefined>)[key] ??
+    (values[key as keyof typeof values] ? (liveErrors as Record<string, string | undefined>)[key] : undefined);
+  const ready = fields.length > 0 && Object.keys(liveErrors).length === 0;
+
   const handleContinue = (): void => {
     const found = validateBankAccount(fields, { bankCode, values }, t);
     setErrors(found);
@@ -147,7 +156,7 @@ export function BankAccountStep(): React.ReactElement | null {
           <BankAccountFieldInput
             field={field}
             value={values[field.key] ?? ''}
-            error={errors[field.key]}
+            error={fieldError(field.key)}
             onChange={(value) => setValue(field.key, value)}
           />
         </View>
@@ -165,7 +174,7 @@ export function BankAccountStep(): React.ReactElement | null {
       ) : null}
 
       <View style={{ height: spacing.lg }} />
-      <UiButton label={t('common.continue')} onPress={handleContinue} />
+      <UiButton label={t('common.continue')} onPress={handleContinue} disabled={!ready} />
       {!step.required ? (
         <>
           <View style={{ height: spacing.sm }} />

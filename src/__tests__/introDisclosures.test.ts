@@ -97,10 +97,12 @@ describe('an open disclosure shows its body', () => {
   });
 });
 
-describeInMonorepo('the eyebrow pill wears the same mark everywhere', () => {
+// The intro shows the mark as its hero, in the chip intro's soft rings, on
+// all three SDKs (2026-12-02).
+describeInMonorepo('the intro wears the same mark everywhere', () => {
   it.each([
-    ['web', GATES.web, /<MapPinCheck className=/],
-    ['rn', GATES.rn, /name="map-pin-check"/],
+    ['web', GATES.web, /<SheetHero icon={MapPinCheck}/],
+    ['rn', GATES.rn, /icon="map-pin-check"/],
     ['flutter', GATES.flutter, /UiIcons\.mapPinCheck/],
   ])('%s', (_name, rel, pattern) => {
     expect(read(rel as string)).toMatch(pattern as RegExp);

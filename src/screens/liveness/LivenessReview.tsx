@@ -18,6 +18,7 @@ import { ReviewScene } from './ReviewScene';
 import type { SelfieUpload } from './useSelfieUpload';
 import { windowOutline } from '../../lib/livenessCutout';
 import type { SelfieScene } from '../../lib/selfie-review';
+import { SELFIE_CHECK_CHECKING, SELFIE_CHECK_RETAKE, selfieProblemMessage, type SelfieRetakeAdvice } from '../../lib/selfieCaptureCheck';
 
 // ---------------------------------------------------------------------------
 // The review, full screen: the photo where the camera was, in the same
@@ -45,6 +46,7 @@ export function LivenessReview({
   soft: reportedSoft = false,
   upload,
   done = false,
+  check = { advice: null, pending: false },
   onRetake,
   onContinue,
 }: {
@@ -56,6 +58,8 @@ export function LivenessReview({
   upload: SelfieUpload;
   /** Taken on an earlier visit: shown as finished, with Continue and no Retake. */
   done?: boolean;
+  /** The server's selfie check: what it asks for (null: nothing) and whether it is still answering. */
+  check?: { advice: SelfieRetakeAdvice | null; pending: boolean };
   onRetake: () => void;
   onContinue: () => void;
 }): React.ReactElement {
@@ -66,11 +70,19 @@ export function LivenessReview({
   const busy = uploading && !uploadError;
 
   const title = busy ? 'Saving your selfie…' : done ? SELFIE_DONE_TITLE : 'Selfie captured';
+  const advice = done ? null : check.advice;
+  const warn = Boolean(advice) || (soft && !check.pending);
   const note = done
     ? SELFIE_DONE_BODY
-    : soft
-      ? 'This photo looks blurry. For the best chance of a match, retake it holding the phone steady until your face is sharp.'
-      : null;
+    : advice
+      ? selfieProblemMessage(advice.problem)
+      : check.pending
+        ? SELFIE_CHECK_CHECKING
+        : soft
+          ? 'This photo looks blurry. For the best chance of a match, retake it holding the phone steady until your face is sharp.'
+          : null;
+  // Continue waits for the check, and stays back when it asks for a retake that cannot be skipped.
+  const continueHeld = check.pending || Boolean(advice && !advice.canContinue);
 
   return (
     <ImmersiveFrame
@@ -145,8 +157,8 @@ export function LivenessReview({
             </UiText>
           ) : note ? (
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm }}>
-              {soft ? <Icon name="alert" size={16} color={colors.textDark} /> : null}
-              <UiText variant="bodySmall" style={{ textAlign: soft ? 'left' : 'center', flex: 1 }}>
+              {warn ? <Icon name="alert" size={16} color={colors.textDark} /> : null}
+              <UiText variant="bodySmall" style={{ textAlign: warn ? 'left' : 'center', flex: 1 }}>
                 {note}
               </UiText>
             </View>
@@ -162,8 +174,8 @@ export function LivenessReview({
               {done ? null : (
                 <View style={{ flex: 1 }}>
                   <UiButton
-                    label={t('common.retake')}
-                    variant="outline"
+                    label={advice ? SELFIE_CHECK_RETAKE : t('common.retake')}
+                    variant={advice ? 'primary' : 'outline'}
                     leadingIcon="refresh"
                     disabled={uploading}
                     onPress={onRetake}
@@ -174,8 +186,9 @@ export function LivenessReview({
                 {/* Disabled and quiet while the photo uploads, never spinning:
                     the one progress mark is in the window, where the work is. */}
                 <UiButton
-                  label={t('common.continue')}
-                  disabled={uploading || !selfieIdRef.current}
+                  label={advice ? t('common.continueAnyway') : t('common.continue')}
+                  variant={advice ? 'outline' : 'primary'}
+                  disabled={uploading || !selfieIdRef.current || continueHeld}
                   onPress={onContinue}
                 />
               </View>

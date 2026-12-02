@@ -1,7 +1,7 @@
 import React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { radius } from '../config/theme';
+import { radius, spacing } from '../config/theme';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon, type IconName } from '../components/Icon';
@@ -10,7 +10,8 @@ import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // Proof of Address after the upload: the person's own document as a page,
-// tilted and ticked, with what it is, where it is from, and Replace / Remove.
+// tilted and ticked, with what it is, where it is from, and Replace / Remove
+// as the card's foot (the chip intro's soft card, 2026-12-02).
 // Mirrors the web SDK's steps/PoaUploadedCard.tsx. The picked file's local URI
 // is kept for the thumbnail (the only way to catch "wrong photo from the
 // camera roll"); after a remount it is gone and a page glyph stands in.
@@ -65,7 +66,7 @@ function UploadedPage({ preview }: { preview: { uri: string; isPdf: boolean } | 
           height: 28,
           borderRadius: 14,
           borderWidth: 3,
-          borderColor: colors.background,
+          borderColor: colors.surfaceSoft,
           backgroundColor: colors.success,
           alignItems: 'center',
           justifyContent: 'center',
@@ -77,47 +78,39 @@ function UploadedPage({ preview }: { preview: { uri: string; isPdf: boolean } | 
   );
 }
 
+/** One of the card's two actions: half its foot, a glyph and a word. */
 function Action({
   icon,
   label,
-  bordered,
+  danger = false,
   onPress,
 }: {
   icon: IconName;
   label: string;
-  bordered: boolean;
+  danger?: boolean;
   onPress: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const tint = danger ? colors.error : colors.primary;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={6}
       style={({ pressed }) => ({
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
-        height: 32,
-        paddingHorizontal: 12,
-        borderRadius: radius.full,
-        borderWidth: bordered ? 1 : 0,
-        borderColor: colors.border,
-        backgroundColor: pressed ? (bordered ? colors.backgroundSecondary : colors.errorBg) : 'transparent',
+        justifyContent: 'center',
+        gap: 8,
+        minHeight: 52,
+        backgroundColor: pressed ? (danger ? colors.errorBg : `${colors.primary}14`) : 'transparent',
       })}
     >
-      {({ pressed }) => {
-        const tint = bordered ? colors.textDark : pressed ? colors.error : colors.textSecondary;
-        return (
-          <>
-            <Icon name={icon} size={14} color={tint} />
-            <UiText variant="bodySmall" color={tint} style={{ fontWeight: '500' }}>
-              {label}
-            </UiText>
-          </>
-        );
-      }}
+      <Icon name={icon} size={16} color={tint} />
+      <UiText variant="bodyMedium" color={tint} style={{ fontWeight: '600' }}>
+        {label}
+      </UiText>
     </Pressable>
   );
 }
@@ -140,38 +133,41 @@ export function PoaUploadedCard({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  // Drawn as the chip intro's cards are (BackgroundAskParts; user,
+  // 2026-12-02): one soft card, the document and what it is above a hairline,
+  // and its two actions as the card's foot.
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 20,
-        paddingHorizontal: 16,
-        paddingVertical: 20,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.background,
-      }}
-    >
-      <UploadedPage preview={preview} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <UiText variant="bodySmall" color={colors.success} style={{ fontWeight: '600' }}>
-          {t('proofOfAddress.uploaded')}
-        </UiText>
-        <UiText variant="label" numberOfLines={1} style={{ fontWeight: '600', marginTop: 4 }}>
-          {fileName || typeLabel}
-        </UiText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-          {country ? <CountryFlag country={country} size={16} /> : null}
-          <UiText variant="bodySmall" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {typeLabel}
+    <View style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, padding: spacing.md, paddingVertical: 20 }}>
+        <UploadedPage preview={preview} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="badge-check" size={16} color={colors.success} />
+            <UiText variant="bodySmall" color={colors.success} style={{ fontWeight: '600' }}>
+              {t('proofOfAddress.uploaded')}
+            </UiText>
+          </View>
+          <UiText variant="heading3" numberOfLines={2} style={{ marginTop: 6 }}>
+            {fileName || typeLabel}
           </UiText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            {country ? <CountryFlag country={country} size={16} /> : null}
+            <UiText variant="bodySmall" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
+              {typeLabel}
+            </UiText>
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
-          <Action icon="refresh-ccw" label={t('proofOfAddress.replace')} bordered onPress={onReplace} />
-          <Action icon="x" label={t('proofOfAddress.remove')} bordered={false} onPress={onRemove} />
-        </View>
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.border,
+        }}
+      >
+        <Action icon="refresh-ccw" label={t('proofOfAddress.replace')} onPress={onReplace} />
+        <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
+        <Action icon="x" label={t('proofOfAddress.remove')} danger onPress={onRemove} />
       </View>
     </View>
   );

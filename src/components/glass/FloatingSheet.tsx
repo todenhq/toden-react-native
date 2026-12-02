@@ -17,6 +17,7 @@ import { sheetMaxHeight } from '../../lib/sheet-height';
 import { sheetBorderColor, spacing } from '../../config/theme';
 import { displayCornerRadius } from '../../lib/screen-corners';
 import { useTheme } from '../runtime';
+import { useReduceMotion } from '../StaggerIn';
 import { GlassIconButton } from '../GlassIconButton';
 import { UiText } from '../Typography';
 
@@ -93,6 +94,9 @@ export interface FloatingSheetProps {
    */
   title?: string;
   description?: string;
+  /** The header as it was before the 2026-12-02 redesign: the select keeps
+   *  its own style (user). */
+  classicHeader?: boolean;
   /**
    * Fires once the modal has finished going away (iOS only, from `Modal`).
    *
@@ -114,8 +118,14 @@ export function FloatingSheet({
   onDismiss,
   title,
   description,
+  classicHeader = false,
 }: FloatingSheetProps): React.ReactElement {
   const { colors, mode } = useTheme();
+  // Reduced motion: the sheet fades in and out where it would slide, and the
+  // close button, backdrop and Android's back close it at once.
+  const reduceMotion = useReduceMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
   // Each opening slides on a value of its OWN.
   //
   // One value kept for the sheet's whole life left a reopened sheet stuck off
@@ -156,6 +166,10 @@ export function FloatingSheet({
   const dismiss = (): void => {
     if (closingRef.current) return;
     closingRef.current = true;
+    if (reduceMotionRef.current) {
+      onCloseRef.current();
+      return;
+    }
     Animated.timing(translateRef.current, {
       toValue: 700,
       duration: 200,
@@ -220,7 +234,7 @@ export function FloatingSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reduceMotion ? 'fade' : 'slide'}
       onRequestClose={dismiss}
       onDismiss={onDismiss}
     >
@@ -258,9 +272,8 @@ export function FloatingSheet({
             {/* The drag lives on the header, NOT the whole panel: bodies here
                 scroll, and a panel-wide responder fights the list for every
                 downward swipe. */}
-            {title ? (
-              // The titled header: the handle on top, then the title (and
-              // its line) beside the close button, one row.
+            {title && classicHeader ? (
+              // The header as it was, for the select (user, 2026-12-02).
               <View {...pan.panHandlers} style={{ paddingLeft: spacing.md + 4, paddingRight: CLOSE_INSET, paddingBottom: spacing.sm }}>
                 <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 2.5, marginTop: 8, backgroundColor: colors.border }} />
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 6 }}>
@@ -270,6 +283,27 @@ export function FloatingSheet({
                     </UiText>
                     {description ? (
                       <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
+                        {description}
+                      </UiText>
+                    ) : null}
+                  </View>
+                  <GlassIconButton icon="close" onPress={dismiss} size={32} iconSize={18} accessibilityLabel={closeLabel} />
+                </View>
+              </View>
+            ) : title ? (
+              // The titled header: the handle on top, then the title (and
+              // its line) beside the close button, one row.
+              // Drawn as the chip intro's title is (2026-12-02): the larger
+              // heading and its line in the softer text, with room under them.
+              <View {...pan.panHandlers} style={{ paddingLeft: spacing.lg, paddingRight: CLOSE_INSET, paddingBottom: spacing.md }}>
+                <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 2.5, marginTop: 8, backgroundColor: colors.border }} />
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 10 }}>
+                  <View style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
+                    <UiText variant="heading2" accessibilityRole="header">
+                      {title}
+                    </UiText>
+                    {description ? (
+                      <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>
                         {description}
                       </UiText>
                     ) : null}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
@@ -23,10 +23,7 @@ import type { TextFn } from '../../i18n/types';
 // the web and Flutter SDKs.
 // ---------------------------------------------------------------------------
 
-const disclosuresFor = (
-  background: boolean,
-  t: TextFn,
-): Array<{ icon: IconName; title: string; body: string }> => [
+const disclosuresFor = (background: boolean, t: TextFn): Array<{ icon: IconName; title: string; body: string }> => [
   {
     icon: 'circle-help',
     title: t('address.intro.howItWorks.title'),
@@ -47,14 +44,9 @@ export function IntroDisclosures({
   const [openIdx, setOpenIdx] = useState<number | null>(null);
   const DISCLOSURES = disclosuresFor(background, t);
   return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: radius.md,
-        overflow: 'hidden',
-      }}
-    >
+    // The chip intro's soft grouped card (BackgroundAskParts AskReasons;
+    // 2026-12-02): no border, a hairline between rows, a round tinted tile.
+    <View style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}>
       {DISCLOSURES.map((d, i) => (
         <DisclosureRow
           key={d.title}
@@ -105,7 +97,9 @@ function DisclosureRow({
   }, [open, progress, reduceMotion]);
 
   return (
-    <View style={divider ? { borderBottomWidth: 1, borderBottomColor: colors.border } : undefined}>
+    <View
+      style={divider ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : undefined}
+    >
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
@@ -114,25 +108,24 @@ function DisclosureRow({
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
-          gap: spacing.sm,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.md - 2,
-          backgroundColor: pressed ? colors.backgroundSecondary : 'transparent',
+          gap: spacing.md,
+          padding: spacing.md,
+          backgroundColor: pressed ? `${colors.primary}0F` : 'transparent',
         })}
       >
         <View
           style={{
-            width: 28,
-            height: 28,
-            borderRadius: radius.xs,
+            width: 40,
+            height: 40,
+            borderRadius: radius.full,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: open ? colors.primary100 : colors.backgroundSecondary,
+            backgroundColor: `${colors.primary}24`,
           }}
         >
-          <Icon name={icon} size={15} color={open ? colors.primary : colors.textSecondary} />
+          <Icon name={icon} size={20} color={colors.primary} />
         </View>
-        <UiText variant="bodyMedium" style={{ flex: 1, fontWeight: '500' }}>
+        <UiText variant="heading3" style={{ flex: 1 }}>
           {title}
         </UiText>
         <Animated.View
@@ -181,16 +174,12 @@ function DisclosureRow({
             left: 0,
             right: 0,
             top: 0,
-            paddingLeft: spacing.md + 28 + spacing.sm,
+            paddingLeft: spacing.md + 40 + spacing.md,
             paddingRight: spacing.md,
             paddingBottom: spacing.md,
           }}
         >
-          <UiText
-            variant="bodyMedium"
-            color={colors.textSecondary}
-            style={{ lineHeight: 21 }}
-          >
+          <UiText variant="bodyMedium" color={colors.textSecondary} style={{ lineHeight: 21 }}>
             {body}
           </UiText>
         </View>

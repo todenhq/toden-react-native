@@ -8,6 +8,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
+import { IMMERSIVE_GLASS } from '../../components/viewfinder/immersiveGlass';
 import { useTheme } from '../../components/runtime';
 import { useReduceMotion } from '../../components/StaggerIn';
 import { UiText } from '../../components/Typography';
@@ -171,7 +172,7 @@ export function InstructionPill({
   const row = (line: Line, onLayout?: (e: LayoutChangeEvent) => void) => {
     const mark =
       line.tone === 'warning' ? (
-        <Icon name="triangle-alert" size={20} color={colors.error} />
+        <Icon name="triangle-alert" size={20} color={colors.warning} />
       ) : line.tone === 'done' ? (
         <Icon name="circle-check" size={20} color={colors.success} />
       ) : (
@@ -188,12 +189,12 @@ export function InstructionPill({
         }}
       >
         {mark ? <View style={{ marginRight: 8 }}>{mark}</View> : null}
-        {/* The green of a finished step does not reach 4.5:1 on a light
-            surface, so the tick carries it and the words stay the text
-            colour. */}
+        {/* White on the document camera's dark glass (2026-12-02); the mark
+            carries the tone (amber for a warning, green for a finished step),
+            as the document camera's instruction does. */}
         <UiText
           variant="heading3"
-          color={line.tone === 'warning' ? colors.error : colors.textDark}
+          color={IMMERSIVE_GLASS.text}
           style={{ textAlign: 'center', flexShrink: 1 }}
         >
           {line.text}

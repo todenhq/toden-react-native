@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
 
 import { UiText } from './Typography';
-import { MilestoneTrack, type Milestone } from './MilestoneTrack';
+import { AskReasons, type AskReason } from '../screens/BackgroundAskParts';
 import { useReduceMotion } from './StaggerIn';
 import { radius, spacing } from '../config/theme';
 import { useTheme } from './theme-provider';
@@ -26,27 +26,26 @@ import type { BackgroundOutcome } from '../presence/use-background-ask';
 // was one more place for the consent wording to drift.
 // ---------------------------------------------------------------------------
 
-const milestones = (t: TextFn): readonly Milestone[] => [
+const steps = (t: TextFn): AskReason[] => [
   {
     icon: 'map-pin-check',
     stage: t('address.presence.step1.stage'),
     title: t('address.presence.step1.title'),
     caption: t('address.presence.step1.caption'),
-    state: 'active',
+    // It has begun: the pin is saved.
+    done: true,
   },
   {
     icon: 'radar',
     stage: t('address.presence.step2.stage'),
     title: t('address.presence.step2.title'),
     caption: t('address.presence.step2.caption'),
-    state: 'ahead',
   },
   {
     icon: 'bell-ring',
     stage: t('address.presence.step3.stage'),
     title: t('address.presence.step3.title'),
     caption: t('address.presence.step3.caption'),
-    state: 'ahead',
   },
 ];
 
@@ -70,66 +69,30 @@ export function PresenceExpectations({
     : background === 'on'
       ? 'Automatic checks are on. Nothing else for you to do.'
       : t('address.presence.description');
+  // Drawn as the chip intro is (BackgroundAskParts; user, 2026-12-02): the
+  // live line, a title and its sentence on the page, then the three steps as
+  // one soft grouped card, the first already done.
   return (
-    <View
-      style={{
-        alignSelf: 'stretch',
-        marginTop: spacing.lg,
-        borderWidth: 1,
-        borderColor: `${colors.primary}26`,
-        borderRadius: radius.md,
-        overflow: 'hidden',
-      }}
-    >
-      <View
-        style={{
-          backgroundColor: `${colors.primary}0F`,
-          paddingHorizontal: spacing.md,
-          paddingTop: spacing.md,
-          paddingBottom: spacing.sm + 4,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            alignSelf: 'flex-start',
-            gap: spacing.sm,
-            paddingHorizontal: spacing.sm + 2,
-            paddingVertical: 4,
-            borderRadius: radius.full,
-            backgroundColor: `${colors.primary}1A`,
-          }}
-        >
-          <LiveDot />
-          <UiText
-            variant="bodySmall"
-            color={colors.primary}
-            style={{
-              fontSize: 11,
-              fontWeight: '600',
-              letterSpacing: 0.6,
-              textTransform: 'uppercase',
-            }}
-          >
-            {t('address.presence.badge')}
-          </UiText>
-        </View>
-        <UiText variant="bodyMedium" style={{ fontWeight: '600', marginTop: spacing.sm }}>
-          {title}
+    <View style={{ alignSelf: 'stretch', marginTop: spacing.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <LiveDot />
+        <UiText variant="bodySmall" color={colors.primary} style={{ fontSize: 13, fontWeight: '600' }}>
+          {t('address.presence.badge')}
         </UiText>
-        <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-          {description}
-        </UiText>
-        {off && onTurnOn ? (
-          <View style={{ marginTop: spacing.sm + 4 }}>
-            <UiButton variant="outline" label={t('address.background.allow')} onPress={onTurnOn} />
-          </View>
-        ) : null}
       </View>
-
-      {/* Web's h-8 nodes here, against the primer's h-10. */}
-      <MilestoneTrack milestones={milestones(t)} nodeSize={32} />
+      <UiText variant="heading3" style={{ marginTop: spacing.sm }}>
+        {title}
+      </UiText>
+      <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: 2 }}>
+        {description}
+      </UiText>
+      {off && onTurnOn ? (
+        <View style={{ marginTop: spacing.md }}>
+          <UiButton variant="outline" label={t('address.background.allow')} onPress={onTurnOn} />
+        </View>
+      ) : null}
+      <View style={{ height: spacing.md }} />
+      <AskReasons reasons={steps(t)} />
     </View>
   );
 }
@@ -163,9 +126,7 @@ function LiveDot(): React.ReactElement {
             borderRadius: radius.full,
             backgroundColor: colors.primary,
             opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }),
-            transform: [
-              { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.2] }) },
-            ],
+            transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.2] }) }],
           }}
         />
       )}

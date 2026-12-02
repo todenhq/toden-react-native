@@ -15,10 +15,11 @@ import { useText } from '../i18n/useText';
 // the same three into supporting_document_parts.dart, for the same reason.
 // ---------------------------------------------------------------------------
 
-const MARKER = 28;
+const MARKER = 40;
 
-/** A count while the document is outstanding, and a state anybody can read once
- *  it is not. One document needs no number, so it wears a document glyph. */
+/** The chip intro's round tinted tile (2026-12-02): a document glyph, its
+ *  place on a small badge when there are several, and a green check once it
+ *  is provided, so the state reads without the number. */
 export function DocumentMarker({
   done,
   position,
@@ -29,6 +30,7 @@ export function DocumentMarker({
   total: number;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const tint = done ? colors.success : colors.primary;
   return (
     <View
       style={{
@@ -37,18 +39,35 @@ export function DocumentMarker({
         borderRadius: radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: done ? colors.primary : colors.primary100,
+        backgroundColor: `${tint}24`,
       }}
     >
-      {done ? (
-        <Icon name="check" size={16} color={colors.onPrimary} />
-      ) : total > 1 ? (
-        <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '700' }}>
-          {String(position)}
-        </UiText>
-      ) : (
-        <Icon name="file-text" size={14} color={colors.primary} />
-      )}
+      <Icon name={done ? 'badge-check' : 'file-text'} size={20} color={tint} />
+      {!done && total > 1 ? (
+        <View
+          style={{
+            position: 'absolute',
+            right: -5,
+            top: -5,
+            width: 20,
+            height: 20,
+            borderRadius: radius.full,
+            borderWidth: 2,
+            borderColor: colors.surfaceSoft,
+            backgroundColor: colors.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <UiText
+            variant="bodySmall"
+            color={colors.onPrimary}
+            style={{ fontSize: 10, lineHeight: 12, fontWeight: '700', fontVariant: ['tabular-nums'] }}
+          >
+            {String(position)}
+          </UiText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -66,11 +85,7 @@ export function DocumentStatePill({ required }: { required: boolean }): React.Re
         backgroundColor: required ? colors.errorBg : colors.background,
       }}
     >
-      <UiText
-        variant="bodySmall"
-        color={required ? colors.error : colors.textSecondary}
-        style={{ fontWeight: '600' }}
-      >
+      <UiText variant="bodySmall" color={required ? colors.error : colors.textSecondary} style={{ fontWeight: '600' }}>
         {t(required ? 'supportingDocuments.card.required' : 'supportingDocuments.card.optional')}
       </UiText>
     </View>
@@ -85,15 +100,12 @@ export function DocumentReads({ reads }: { reads: readonly string[] }): React.Re
     <View
       style={{
         padding: spacing.sm + 4,
-        borderRadius: radius.sm,
+        borderRadius: radius.md,
         backgroundColor: colors.background,
       }}
     >
-      <UiText
-        variant="bodySmall"
-        color={colors.textSecondary}
-        style={{ fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' }}
-      >
+      {/* Sentence case, as the chip intro's labels (2026-12-02). */}
+      <UiText variant="bodySmall" color={colors.textSecondary} style={{ fontWeight: '600' }}>
         {t('supportingDocuments.card.reads')}
       </UiText>
       <View
@@ -110,17 +122,17 @@ export function DocumentReads({ reads }: { reads: readonly string[] }): React.Re
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: spacing.sm,
+              paddingHorizontal: spacing.sm + 2,
               paddingVertical: 4,
               borderRadius: radius.full,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.backgroundSecondary,
+              backgroundColor: `${colors.primary}1A`,
             }}
           >
             <Icon name="check" size={12} color={colors.primary} />
             <View style={{ width: 4 }} />
-            <UiText variant="bodySmall">{read}</UiText>
+            <UiText variant="bodySmall" color={colors.textDark} style={{ fontWeight: '500' }}>
+              {read}
+            </UiText>
           </View>
         ))}
       </View>

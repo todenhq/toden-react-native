@@ -43,12 +43,14 @@ export function aboveHeight(room: number): number {
 }
 
 /**
- * How much of the flow's background colour lies over the blurred camera
- * around the window, in a well-lit room. A real blur under a thin tint: the
- * blur moves the eye to the window, the tint only evens the background out.
- * The web SDK's value (lib/liveness-cutout.ts, halved from 0.16 on 2026-11-17).
+ * How dark the surround is over the camera around the window, in a well-lit
+ * room: black, as the document camera's (ImmersiveGuide SCRIM.open; user,
+ * 2026-12-02, "it does not look like the document capture"). It was 8% of the
+ * flow's background colour, so on a light theme the camera sat under white.
  */
-export const LIVENESS_TINT = 0.08;
+export const LIVENESS_TINT = 0.5;
+/** The surround's colour in a lit room: the document camera's black. */
+export const LIVENESS_SCRIM = '#000000';
 
 /**
  * The blur round the window, in points (dp on Android): the web's blur(2px),
@@ -61,16 +63,18 @@ export const LIVENESS_BLUR = 2;
 
 /**
  * The tint in a dark room. The step is lit so the SCREEN lights the face, and
- * a thin tint over a dark room is a dark screen: this hands most of the
- * display back to the light background.
+ * a dark surround in a dark room is a dark screen: this hands most of the
+ * display back to the light background. The one time the surround is not the
+ * document camera's black: here it is doing a job, lighting the face.
  */
 export const LIVENESS_DIM_ROOM_TINT = 0.66;
 
 /**
  * The tint where the phone cannot blur (Android before 12). With nothing
- * softening the room behind it, the tint has to do the quietening alone.
+ * softening the room behind it, the tint has to do the quietening alone: the
+ * document camera's darker scrim.
  */
-export const LIVENESS_FLAT_TINT = 0.74;
+export const LIVENESS_FLAT_TINT = 0.62;
 
 export interface Size {
   width: number;

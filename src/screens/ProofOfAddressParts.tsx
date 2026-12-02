@@ -7,6 +7,7 @@ import { UiText } from '../components/Typography';
 import { Icon, type IconName } from '../components/Icon';
 import { Spinner } from '../components/Spinner';
 import { useText } from '../i18n/useText';
+import { tapHaptic } from '../services/haptics';
 
 // ---------------------------------------------------------------------------
 // Proof of Address: how the document comes in, as the workflow's
@@ -19,6 +20,9 @@ import { useText } from '../i18n/useText';
 
 export type PoaCapture = 'both' | 'camera' | 'file';
 
+/** One way in, as a tile: the camera in the brand's colour, the file on the
+ *  soft surface of the chip intro's cards (BackgroundAskParts; user,
+ *  2026-12-02), each with its glyph in a round tile and a title over a hint. */
 function Tile({
   icon,
   title,
@@ -31,7 +35,7 @@ function Tile({
   title: string;
   hint: string;
   primary: boolean;
-  /** Laid out as a row: the file tile alone, the full width. */
+  /** The file tile alone, the full width: laid out as a row. */
   row: boolean;
   onPress: () => void;
 }): React.ReactElement {
@@ -39,7 +43,10 @@ function Tile({
   const fg = primary ? colors.onPrimary : colors.textDark;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        tapHaptic();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${hint}`}
       style={({ pressed }) => ({
@@ -47,36 +54,35 @@ function Tile({
         flexDirection: row ? 'row' : 'column',
         alignItems: row ? 'center' : 'flex-start',
         justifyContent: row ? 'flex-start' : 'space-between',
-        gap: 12,
-        minHeight: row ? 0 : 88,
-        padding: 14,
-        borderRadius: radius.md,
-        borderWidth: primary ? 0 : 1,
-        borderColor: colors.border,
-        backgroundColor: primary ? colors.primary : pressed ? colors.backgroundSecondary : colors.background,
-        transform: [{ scale: pressed ? 0.98 : 1 }],
+        gap: spacing.md,
+        minHeight: row ? 0 : 132,
+        padding: spacing.md,
+        borderRadius: radius.lg,
+        backgroundColor: primary ? colors.primary : colors.surfaceSoft,
+        opacity: pressed ? 0.9 : 1,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
       <View
         style={{
-          width: 36,
-          height: 36,
+          width: 40,
+          height: 40,
           borderRadius: radius.full,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: primary ? 'rgba(255,255,255,0.15)' : `${colors.primary}1A`,
+          backgroundColor: primary ? 'rgba(255,255,255,0.22)' : `${colors.primary}24`,
         }}
       >
-        <Icon name={icon} size={18} color={primary ? colors.onPrimary : colors.primary} />
+        <Icon name={icon} size={20} color={primary ? colors.onPrimary : colors.primary} />
       </View>
       <View style={{ flexShrink: 1 }}>
-        <UiText variant="label" color={fg} style={{ fontWeight: '600' }}>
+        <UiText variant="heading3" color={fg}>
           {title}
         </UiText>
         <UiText
           variant="bodySmall"
           color={primary ? colors.onPrimary : colors.textSecondary}
-          style={primary ? { opacity: 0.8 } : undefined}
+          style={[{ marginTop: 2 }, primary ? { opacity: 0.8 } : null]}
         >
           {hint}
         </UiText>
@@ -110,21 +116,20 @@ export function PoaUploadActions({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 12,
-          padding: 14,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: colors.border,
+          gap: spacing.md,
+          padding: spacing.md,
+          borderRadius: radius.lg,
+          backgroundColor: colors.surfaceSoft,
         }}
       >
         <View
           style={{
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
             borderRadius: radius.full,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: `${colors.primary}1A`,
+            backgroundColor: `${colors.primary}24`,
           }}
         >
           <Spinner size={16} color={colors.primary} />
@@ -134,8 +139,10 @@ export function PoaUploadActions({
     );
   }
 
+  // Two tiles side by side (user, 2026-12-02, after a card of rows): taking
+  // a photo is the way most people will go, so it is the filled one.
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm + 2 }}>
+    <View style={{ flexDirection: 'row', gap: spacing.sm + 4 }}>
       {capture !== 'file' ? (
         <Tile
           icon="camera"

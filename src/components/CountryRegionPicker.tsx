@@ -6,7 +6,7 @@ import { groupCountriesByRegion, pinGeoRow, regionCountryName } from '../config/
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { UiInput } from './UiInput';
-import { CountryFlag } from './CountryFlag';
+import { FlagMark } from './CountryFlag';
 import { Icon } from './Icon';
 import { GeoBadge } from './GeoBadge';
 
@@ -176,7 +176,8 @@ export function CountryRow({
         marginBottom: spacing.sm,
       }}
     >
-      <CountryFlag country={code} size={40} />
+      {/* Ringed in the flag's own colour, as the country lists draw it (2026-12-01). */}
+      <FlagMark country={code} size={44} />
       <View style={{ width: spacing.md }} />
       <UiText variant="body" style={{ flex: 1, fontWeight: '500' }}>
         {name}

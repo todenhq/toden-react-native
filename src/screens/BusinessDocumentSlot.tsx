@@ -6,7 +6,6 @@ import { documentUploadHint } from '../services/documentPicker';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon } from '../components/Icon';
-import { DashedBorder } from '../components/DashedBorder';
 import { Spinner } from '../components/Spinner';
 
 // ---------------------------------------------------------------------------
@@ -111,10 +110,10 @@ export function BusinessDocumentSlot({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: radius.sm,
-          backgroundColor: colors.backgroundSecondary,
+          // The chip intro's soft surface (2026-12-02): the page colour inside
+          // a card (compact), the soft card colour on the page.
+          borderRadius: radius.md,
+          backgroundColor: compact ? colors.background : colors.surfaceSoft,
           padding: spacing.md,
           marginBottom: compact ? 0 : spacing.sm + 4,
         }}
@@ -137,12 +136,7 @@ export function BusinessDocumentSlot({
           </UiText>
         </Pressable>
         <View style={{ width: spacing.sm + 4 }} />
-        <Pressable
-          onPress={onRemove}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${label}`}
-        >
+        <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${label}`}>
           <Icon name="close" size={16} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -154,41 +148,50 @@ export function BusinessDocumentSlot({
       onPress={uploading ? undefined : onPick}
       accessibilityRole="button"
       accessibilityState={{ disabled: uploading }}
-      style={{
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: radius.sm,
+        // No dashed outline (2026-12-02): a soft surface, the upload glyph in
+        // the chip intro's round tinted tile.
+        borderRadius: radius.md,
         padding: spacing.md,
         marginBottom: compact ? 0 : spacing.sm + 4,
+        backgroundColor: pressed ? `${colors.primary}14` : compact ? colors.background : colors.surfaceSoft,
         opacity: uploading ? 0.7 : 1,
-      }}
+      })}
     >
-      <DashedBorder color={colors.border} radius={radius.sm} />
-      {uploading ? (
-        <Spinner size="small" color={colors.primary} />
-      ) : (
-        <Icon name="upload" size={20} color={colors.textMuted} />
-      )}
-      <View style={{ width: spacing.sm + 4 }} />
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: radius.full,
+          backgroundColor: `${colors.primary}24`,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {uploading ? (
+          <Spinner size="small" color={colors.primary} />
+        ) : (
+          <Icon name="upload" size={20} color={colors.primary} />
+        )}
+      </View>
+      <View style={{ width: spacing.md }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <UiText variant="label" style={{ fontWeight: '600' }} numberOfLines={2}>
+        <UiText variant="heading3" numberOfLines={2}>
           {compact ? `Upload ${label.toLowerCase()}` : label}
           {required && !compact ? (
-            <UiText variant="label" color={colors.error} style={{ fontWeight: '600' }}>
+            <UiText variant="heading3" color={colors.error}>
               {' *'}
             </UiText>
           ) : null}
         </UiText>
         {description && !uploading && !compact ? (
-          <UiText
-            variant="bodySmall"
-            color={colors.textDark}
-            style={{ marginTop: 2, opacity: 0.75 }}
-          >
+          <UiText variant="bodySmall" color={colors.textDark} style={{ marginTop: 2, opacity: 0.75 }}>
             {description}
           </UiText>
         ) : null}
-        <UiText variant="bodySmall" color={colors.textMuted}>
+        <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
           {uploading ? 'Uploading…' : documentUploadHint()}
         </UiText>
       </View>

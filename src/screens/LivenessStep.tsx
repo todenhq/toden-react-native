@@ -65,6 +65,7 @@ import { faceWindowFor } from '../lib/faceWindow';
 import { useSheetInsets } from '../components/sheetInsets';
 import { livenessCutout, type Size, windowDrop } from '../lib/livenessCutout';
 import { successHaptic, tapHaptic } from '../services/haptics';
+import { selfieRetakeAdvice } from '../lib/selfieCaptureCheck';
 import { showsSelfieReview } from '../config/biometricOptions';
 import { useLiveness, type SelfieChoice } from '../liveness/useLiveness';
 import type { SelfieShot } from '../lib/selfie-candidates';
@@ -76,6 +77,7 @@ import { lightingOf } from '../liveness/light-level';
 import { depthSelfieCamera, enablePhotoDepth } from '../liveness/depthFrame';
 import { gestureGuideEnabled, narratedGesture } from '../liveness/narratorPose';
 import { recordJourneyEvent } from '../lib/step-log';
+import { SelfieChecking } from './liveness/SelfieChecking';
 
 // Liveness — the RN mirror of the Flutter/web liveness flow. A front-camera
 // VisionCamera preview drives a frame processor that calls the native face
@@ -221,8 +223,13 @@ export function LivenessStep(): React.ReactElement {
     selfieIdRef,
     videoPathRef,
     depthPathRef,
+    selfieCheck,
+    checkRetakes,
     uploadSelfieAndVideo,
   } = upload;
+  // What the selfie check asks for, if anything, and whether it is still answering (lib/selfieCaptureCheck).
+  const checkAdvice = selfieRetakeAdvice(selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck, checkRetakes);
+  const checkPending = selfieCheck === 'checking';
 
   // The still the review should flag as soft, held BY URI, so a measurement
   // that lands after a retake can never flag the next photo. A notice only,
@@ -418,7 +425,12 @@ export function LivenessStep(): React.ReactElement {
   const arrivedDone = useRef(Boolean(selfieUri) || Boolean(selfieIdRef.current)).current;
   useSelfieAutoAdvance({
     enabled: !selfieReview && !arrivedDone,
-    ready: (!!selfieUri || !!selfieIdRef.current) && !holdingForClose && !uploadError,
+    // A fresh capture waits for its selfie check and stops for a retake it asks
+    // for; a restored selfie (no local file) was checked when it was taken.
+    ready:
+      (selfieUri ? selfieCheck !== 'idle' && !checkPending && !checkAdvice : !!selfieIdRef.current) &&
+      !holdingForClose &&
+      !uploadError,
     onAdvance: nextStep,
   });
   // The live camera is what this render shows: past the "I'm ready" primer,
@@ -435,7 +447,18 @@ export function LivenessStep(): React.ReactElement {
   // screen (components/BrightScreen: the light theme and full brightness).
   // Latched from the camera to the end of the step (the review stays lit);
   // the primers before it keep the organisation's normal theme.
-  useLivenessCameraOn(cameraOnScreen);
+  // "Checking your selfie" (the same condition the screen below is drawn on):
+  // the camera is done, so the flow goes back to its own theme, header and
+  // footer included, and a dark flow stays dark (user, 2026-12-02).
+  const checkingSelfie =
+    !!selfieUri &&
+    !holdingForClose &&
+    !selfieReview &&
+    !uploadError &&
+    !arrivedDone &&
+    !checkAdvice &&
+    (checkPending || selfieCheck === 'idle');
+  useLivenessCameraOn(cameraOnScreen, checkingSelfie);
 
   // ── Taking the whole sheet ─────────────────────────────────────────────────
   // The live camera has it, and so does the review that follows while there is
@@ -444,7 +467,7 @@ export function LivenessStep(): React.ReactElement {
   // this step (the primers, the errors, the hand-over, a restored selfie with
   // no photo) is an ordinary sheet screen.
   const reviewing = !!(selfieIdRef.current || (selfieUri && !holdingForClose));
-  const handingOver = reviewing && !selfieReview && !uploadError && !arrivedDone;
+  const handingOver = reviewing && !selfieReview && !uploadError && !arrivedDone && !checkAdvice;
   const liveCamera =
     !reviewing &&
     !cameraUnavailable &&
@@ -616,14 +639,21 @@ export function LivenessStep(): React.ReactElement {
     // Review hidden: the hook above advances on this render; the view is the
     // submitted step's own loading screen, so the hand-over is invisible. A
     // FAILED upload still gets the review, for its retry.
-    if (!selfieReview && !uploadError && !arrivedDone) {
+    if (!selfieReview && !uploadError && !arrivedDone && !checkAdvice) {
+      // A fresh selfie is still being uploaded or checked: said so, as the
+      // document step says while its photo is checked. Then the hand-over.
+      if (checkingSelfie) {
+        return <SelfieChecking retryInfo={upload.retryInfo} />;
+      }
       return <LivenessHandover />;
     }
     const review = {
       soft: !!selfieUri && softSelfieUri === selfieUri,
       upload,
       done: arrivedDone && !selfieReview,
+      check: { advice: checkAdvice, pending: checkPending },
       onRetake: () => {
+        upload.noteRetake();
         setSelfieUri(null);
         setCloseSeen(false);
         setUploadError(null);

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, View, type ViewStyle } from 'react-native';
 
 import { radius, spacing } from '../../config/theme';
+import { IMMERSIVE_GLASS } from '../../components/viewfinder/immersiveGlass';
 import { useTheme } from '../../components/runtime';
 import { useReduceMotion } from '../../components/StaggerIn';
 import { UiText } from '../../components/Typography';
@@ -33,8 +34,9 @@ export function Pill({
         {
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: colors.background,
-          borderColor: colors.border,
+          // The document camera's dark glass (IMMERSIVE_GLASS, 2026-12-02).
+          backgroundColor: IMMERSIVE_GLASS.fill,
+          borderColor: IMMERSIVE_GLASS.border,
           borderWidth: 1,
           borderRadius: PILL_RADIUS,
           paddingHorizontal: 18,
@@ -93,9 +95,9 @@ export function Reassurance({ visible = true }: { visible?: boolean }): React.Re
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
     >
       <Pill>
-        <Icon name="lock" size={13} color={colors.textSecondary} />
+        <Icon name="lock" size={13} color={IMMERSIVE_GLASS.caption} />
         <View style={{ width: 6 }} />
-        <UiText variant="bodySmall" color={colors.textSecondary} style={{ flexShrink: 1 }}>
+        <UiText variant="bodySmall" color={IMMERSIVE_GLASS.caption} style={{ flexShrink: 1 }}>
           Your selfie is sent over a secure connection
         </UiText>
       </Pill>
@@ -131,7 +133,7 @@ export function StepCount({
   return (
     <View style={{ alignItems: 'center' }}>
       <Pill>
-        <UiText variant="bodySmall" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+        <UiText variant="bodySmall" color={IMMERSIVE_GLASS.text} style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>
           {`Step ${step} of ${total}`}
         </UiText>
       </Pill>

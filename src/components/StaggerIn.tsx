@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, View } from 'react-native';
 
 /**
  * Whether the OS asks for reduced motion. Shared by the entrance/skeleton
@@ -29,9 +29,12 @@ export function useReduceMotion(): boolean {
  */
 export function StaggerIn({
   delayMs = 0,
+  stretch = false,
   children,
 }: {
   delayMs?: number;
+  /** Fill the width of a centring parent, as a full-width card or button must. */
+  stretch?: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
   const reduceMotion = useReduceMotion();
@@ -46,11 +49,12 @@ export function StaggerIn({
     }).start();
   }, [progress, delayMs]);
 
-  if (reduceMotion) return <>{children}</>;
+  if (reduceMotion) return stretch ? <View style={{ alignSelf: 'stretch' }}>{children}</View> : <>{children}</>;
 
   return (
     <Animated.View
       style={{
+        ...(stretch ? { alignSelf: 'stretch' as const } : {}),
         opacity: progress,
         transform: [
           { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },

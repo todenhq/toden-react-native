@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { useTheme } from '../../components/runtime';
@@ -14,6 +14,12 @@ import { useTheme } from '../../components/runtime';
  *
  * Exactly ONE element is `primary`: the field. Everything else is neutral
  * theme tokens, so it inherits an org's palette and works in both modes.
+ *
+ * Animated here first (2026-12-02; the web follows when it is ported): the
+ * document and the phone slide together, the field switches on once they
+ * meet, and the phone leans in with each pulse. Simplified the same day: no
+ * glow rings behind the arcs, three arcs not four, finer lines, a calmer
+ * tilt, and the phone without its buttons and caption bars.
  */
 
 /** Where the field originates: on the phone's edge, at antenna height. */
@@ -24,7 +30,6 @@ const WAVES = [
   { r: 16, opacity: 0.9, delay: 0 },
   { r: 28, opacity: 0.65, delay: 150 },
   { r: 40, opacity: 0.42, delay: 300 },
-  { r: 50, opacity: 0.25, delay: 450 },
 ] as const;
 
 /** Half-angle of the fan, in degrees. */
@@ -51,7 +56,6 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const A10 = '1A';
 const A20 = '33';
 const A25 = '40';
-const A40 = '66';
 const A50 = '80';
 const A70 = 'B3';
 
@@ -108,126 +112,170 @@ export function NfcScanIllustration(): React.ReactElement {
     return () => runs.forEach((r) => r.stop());
   }, [pulses, reduceMotion]);
 
+  // The picture plays the action out (2026-12-02): the document and the phone
+  // come together, the field switches on once they meet, and the phone leans
+  // in a little with each pulse. Transforms and opacity only, on the native
+  // driver; with reduced motion everything simply stands in place.
+  const arrive = useRef(new Animated.Value(0)).current;
+  const fieldIn = useRef(new Animated.Value(0)).current;
+  const lean = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      arrive.setValue(1);
+      fieldIn.setValue(1);
+      lean.setValue(0);
+      return undefined;
+    }
+    const intro = Animated.parallel([
+      Animated.timing(arrive, { toValue: 1, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(fieldIn, { toValue: 1, duration: 400, delay: 450, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    ]);
+    const breathe = Animated.sequence([
+      Animated.delay(700),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(lean, { toValue: 1, duration: RISE_MS, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+          Animated.timing(lean, { toValue: 0, duration: PERIOD_MS - RISE_MS, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        ]),
+      ),
+    ]);
+    intro.start();
+    breathe.start();
+    return () => {
+      intro.stop();
+      breathe.stop();
+    };
+  }, [arrive, fieldIn, lean, reduceMotion]);
+
   return (
     // Same footprint as the web: full width up to 384 (`max-w-sm`), 320:240.
-    <View style={{ width: '100%', maxWidth: 384, aspectRatio: 320 / 240, alignSelf: 'center' }}>
-      <Svg width="100%" height="100%" viewBox="0 0 320 240">
-        {/* ── The document, tucked BEHIND the phone: portrait, chip, MRZ. ── */}
-        <G rotation={7} origin="212, 112">
-          <Rect
-            x={154}
-            y={30}
-            width={114}
-            height={164}
-            rx={10}
-            fill={`${colors.backgroundSecondary}${A50}`}
-            stroke={colors.border}
-            strokeWidth={2}
-          />
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="A phone held close to the chip in your document"
+      style={{ width: '100%', maxWidth: 384, aspectRatio: 320 / 240, alignSelf: 'center' }}
+    >
+      {/* The document: slides in from the right as the flow opens. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: arrive, transform: [{ translateX: arrive.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }]}>
+        <Svg width="100%" height="100%" viewBox="0 0 320 240">
+            {/* ── The document, tucked BEHIND the phone: portrait, chip, MRZ. ── */}
+            <G rotation={4} origin="212, 112">
+              <Rect
+                x={154}
+                y={30}
+                width={114}
+                height={164}
+                rx={12}
+                fill={colors.backgroundSecondary}
+                stroke={colors.border}
+                strokeWidth={1.5}
+              />
 
-          {/* Portrait, top-right — an outline glyph floating in its frame. */}
-          <Rect
-            x={224}
-            y={46}
-            width={32}
-            height={42}
-            rx={6}
-            fill={`${colors.textDark}${A10}`}
-            stroke={colors.border}
-            strokeWidth={1.5}
-          />
-          <G
-            stroke={`${colors.textSecondary}${A50}`}
-            strokeWidth={2}
-            strokeLinecap="round"
-            fill="none"
-          >
-            <Circle cx={240} cy={61} r={5.5} />
-            <Path d="M231.5 77.5a8.5 8.5 0 0 1 17 0" />
-          </G>
+              {/* Portrait, top-right — an outline glyph floating in its frame. */}
+              <Rect
+                x={224}
+                y={46}
+                width={32}
+                height={42}
+                rx={6}
+                fill={`${colors.textDark}${A10}`}
+                stroke={colors.border}
+                strokeWidth={1.5}
+              />
+              <G
+                stroke={`${colors.textSecondary}${A50}`}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                fill="none"
+              >
+                <Circle cx={240} cy={61} r={5.5} />
+                <Path d="M231.5 77.5a8.5 8.5 0 0 1 17 0" />
+              </G>
 
-          {/* The chip — the familiar card contact pad, centred on the card,
-              below the fan's lowest reach so the arcs can never touch it. */}
-          <G stroke={`${colors.textSecondary}${A70}`} strokeWidth={1.5} fill="none">
-            <Rect
-              x={200.5}
-              y={133}
-              width={21}
-              height={16}
-              rx={3}
-              fill={`${colors.textDark}${A10}`}
-            />
-            <Path d="M200.5 138.3h21M200.5 143.7h21M211 138.3v5.4" />
-          </G>
+              {/* The chip — the familiar card contact pad, centred on the card,
+                  below the fan's lowest reach so the arcs can never touch it. */}
+              <G stroke={`${colors.textSecondary}${A70}`} strokeWidth={1.5} fill="none">
+                <Rect
+                  x={200.5}
+                  y={133}
+                  width={21}
+                  height={16}
+                  rx={3}
+                  fill={`${colors.textDark}${A10}`}
+                />
+                <Path d="M200.5 138.3h21M200.5 143.7h21M211 138.3v5.4" />
+              </G>
 
-          {/* The MRZ, low on the card, running edge to edge behind the phone.
-              Border tone: background texture, not an icon. */}
-          <G stroke={colors.border} strokeWidth={3} strokeLinecap="round" fill="none">
-            <Path d="M170 174h84" strokeDasharray="6 4" />
-            <Path d="M166 184h88" strokeDasharray="4 5" strokeOpacity={0.7} />
-          </G>
-        </G>
+              {/* The MRZ, low on the card, running edge to edge behind the phone.
+                  Border tone: background texture, not an icon. */}
+              <G stroke={colors.border} strokeWidth={2.5} strokeLinecap="round" fill="none">
+                <Path d="M170 178h84" strokeDasharray="6 4" />
+              </G>
+            </G>
 
-        {/* ── The phone, in front, screen toward us — pressed in close. ── */}
-        <G x={12}>
-          <G rotation={-5} origin="112, 126">
-            {/* Volume buttons, on the side away from the field. */}
-            <Rect x={57} y={84} width={3} height={14} rx={1.5} fill={`${colors.textDark}${A25}`} />
-            <Rect x={57} y={103} width={3} height={14} rx={1.5} fill={`${colors.textDark}${A25}`} />
+        </Svg>
+      </Animated.View>
+      {/* The phone: comes in from the left to meet it, then leans in with
+          each pulse of the field, as a phone held to a chip does. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            opacity: arrive,
+            transform: [
+              { translateX: arrive.interpolate({ inputRange: [0, 1], outputRange: [-28, 0] }) },
+              { translateX: lean.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) },
+            ],
+          },
+        ]}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 320 240">
+            {/* ── The phone, in front, screen toward us — pressed in close. ── */}
+            <G x={12}>
+              <G rotation={-3} origin="112, 126">
+                {/* One opaque body, so the card never ghosts through the glass. */}
+                <Rect
+                  x={60}
+                  y={30}
+                  width={104}
+                  height={192}
+                  rx={24}
+                  fill={colors.background}
+                  stroke={`${colors.textDark}${A25}`}
+                  strokeWidth={1.75}
+                />
+                <Rect x={99} y={46} width={26} height={8} rx={4} fill={`${colors.textDark}${A20}`} />
 
-            {/* Opaque base + tint: the tint token alone is an alpha fill and
-                let the card ghost THROUGH the glass. */}
-            <Rect x={60} y={30} width={104} height={192} rx={24} fill={colors.background} />
-            <Rect
-              x={60}
-              y={30}
-              width={104}
-              height={192}
-              rx={24}
-              fill={`${colors.backgroundSecondary}${A40}`}
-              stroke={`${colors.textDark}${A25}`}
-              strokeWidth={2}
-            />
-            <Rect x={99} y={46} width={26} height={8} rx={4} fill={`${colors.textDark}${A25}`} />
+                {/* Home indicator — the strongest "this is the front" cue. */}
+                <Rect x={97} y={205} width={30} height={3.5} rx={1.75} fill={`${colors.textDark}${A20}`} />
+              </G>
+            </G>
 
-            {/* Ghost caption bars where the instruction copy sits in the app. */}
-            <Rect x={87} y={170} width={50} height={5} rx={2.5} fill={colors.border} />
-            <Rect
-              x={96}
-              y={181}
-              width={32}
-              height={4}
-              rx={2}
-              fill={colors.border}
-              opacity={0.6}
-            />
-
-            {/* Home indicator — the strongest "this is the front" cue. */}
-            <Rect x={97} y={205} width={30} height={3.5} rx={1.75} fill={`${colors.textDark}${A20}`} />
-          </G>
-        </G>
-
-        {/* ── The field, over both objects. ── */}
-        {/* The field falls off with distance — the reason the document has to
-            be held CLOSE. Flat concentric steps (no gradients in the flow,
-            house rule 2026-08-29). */}
-        <Circle cx={COUPLING.x} cy={COUPLING.y} r={90} fill={colors.primary} fillOpacity={0.04} />
-        <Circle cx={COUPLING.x} cy={COUPLING.y} r={56} fill={colors.primary} fillOpacity={0.07} />
-        <Circle cx={COUPLING.x} cy={COUPLING.y} r={28} fill={colors.primary} fillOpacity={0.12} />
-        <Circle cx={COUPLING.x} cy={COUPLING.y} r={4.5} fill={colors.primary} />
-        {WAVES.map((w, i) => (
-          <AnimatedPath
-            key={w.r}
-            d={wavePath(w.r)}
-            stroke={colors.primary}
-            strokeWidth={3.25}
-            strokeLinecap="round"
-            fill="none"
-            strokeOpacity={w.opacity}
-            opacity={pulses[i]!}
-          />
-        ))}
-      </Svg>
+        </Svg>
+      </Animated.View>
+      {/* The field, once the two have met. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fieldIn }]}>
+        <Svg width="100%" height="100%" viewBox="0 0 320 240">
+            {/* ── The field, over both objects. ── */}
+            {/* The field falls off with distance — the reason the document has to
+                be held CLOSE. Flat concentric steps (no gradients in the flow,
+                house rule 2026-08-29). */}
+            <Circle cx={COUPLING.x} cy={COUPLING.y} r={4} fill={colors.primary} />
+            {WAVES.map((w, i) => (
+              <AnimatedPath
+                key={w.r}
+                d={wavePath(w.r)}
+                stroke={colors.primary}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                fill="none"
+                strokeOpacity={w.opacity}
+                opacity={pulses[i]!}
+              />
+            ))}
+        </Svg>
+      </Animated.View>
     </View>
   );
 }

@@ -121,6 +121,9 @@ export function livenessCameraOnScreen(input: {
  * theme on the frame the selfie appears. A review reopened from an earlier
  * visit, with no camera this time, never latches.
  */
-export function latchBrightScreen(latched: boolean, cameraOnScreen: boolean): boolean {
+export function latchBrightScreen(latched: boolean, cameraOnScreen: boolean, cameraDone = false): boolean {
+  // The selfie taken and being checked: no face is left to light, so the flow
+  // goes back to its own theme (user, 2026-12-02). A retake latches again.
+  if (cameraDone) return false;
   return latched || cameraOnScreen;
 }

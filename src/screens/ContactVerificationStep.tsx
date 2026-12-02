@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { seededPhone } from '../config/contact-prefill';
 import { View } from 'react-native';
 
 import { spacing } from '../config/theme';
@@ -62,11 +63,13 @@ export function ContactVerificationStep({
 
   const alreadyVerified = isEmail ? contact.emailToken != null : contact.phoneToken != null;
 
-  const [destination, setDestination] = useState(contact.emailAddress ?? '');
+  // Both open on what the organisation passed when it started the session
+  // (`userData.email`, `userData.phone`, 2026-11-30); the person can change them.
+  const [destination, setDestination] = useState(contact.emailAddress ?? config.userData?.email ?? '');
   // The phone field emits E.164 + validity from libphonenumber, so the step no
   // longer guesses either from raw text.
-  const [phone, setPhone] = useState<{ e164: string; isValid: boolean }>(
-    { e164: contact.phoneNumber ?? '', isValid: false },
+  const [phone, setPhone] = useState<{ e164: string; isValid: boolean }>(() =>
+    seededPhone(contact.phoneNumber ?? config.userData?.phone),
   );
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
@@ -219,6 +222,7 @@ export function ContactVerificationStep({
           email={destination}
           onEmailChange={setDestination}
           onPhoneChange={setPhone}
+          phoneValue={phone.e164 || undefined}
           defaultCountry={config.phoneVerification?.defaultCountry ?? country ?? serverConfig.geoCountry ?? undefined}
           geoCountry={serverConfig.geoCountry}
           error={error}

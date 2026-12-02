@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
@@ -18,6 +18,8 @@ import { countrySelectOptions, idCountryOnStep } from '../store/derive';
 import { IdCountryField } from './IdCountryField';
 import { useIdTypeOptions } from './useIdTypeOptions';
 import { logChoice } from '../lib/click-log';
+import { recordIdTypeChoice } from '../lib/step-log';
+import { tapHaptic } from '../services/haptics';
 
 // ID-type picker — 1:1 with the web SDK's IdTypeStep and Flutter's
 // IdTypeScreen: a list of cards (icon + label) that ADVANCE ON TAP. On the
@@ -29,7 +31,9 @@ import { logChoice } from '../lib/click-log';
 // so a second list that behaved differently taught users one rule then broke
 // it. A mis-tap costs one Back. No radio, then — it would imply a
 // select-then-confirm this flow does not have — and no chevron either, as the
-// web card has none.
+// web card has none. Kept as separate cards with big glyphs (user, 2026-12-02,
+// after trying one card of rows with chevrons), on the chip intro's soft
+// surface; a tap is felt as a haptic.
 //
 // The advance reads the TAPPED value through the store, never the
 // `selectedIdType` bound at render: that closure is a step behind inside the
@@ -78,13 +82,41 @@ export function IdTypeStep(): React.ReactElement {
   // routes off the value just written — a document ID to document-capture, a
   // number-only ID to id-input.
   const pick = (key: IdType): void => {
+    // A light tap as the ID is chosen (user, 2026-12-02): the screen changes
+    // at once, so the hand feels the choice land.
+    tapHaptic();
     logChoice('idType');
+    const held = store.getState().selectedIdType;
+    recordIdTypeChoice(plan?.index ?? 0, { country, idType: key }, held ? { country, idType: held } : null);
     store.getState().setIdType(key);
     store.getState().nextStep();
   };
 
   // What this country offers, after every narrowing (screens/useIdTypeOptions.ts).
   const visible = useIdTypeOptions(country, plan);
+
+  // ONE ID to offer (a single-ID flow, or a multi-ID check narrowed to one) is
+  // no choice: it is picked and the flow goes straight to its number or
+  // capture, so the list is never shown, as the web SDK does (user,
+  // 2026-12-02). Arrived at by Back from that screen, it steps on back past
+  // itself instead, so it never bounces forward; a later multi-ID check's Back
+  // skips it outright (store/multi-id-back.ts backSkipsSoleOptionPicker). Not
+  // when the country is picked on this screen: that is still a choice. Not
+  // recorded on the journey, as it is no choice.
+  const navDirection = useFlowState((s) => s.navDirection);
+  const soleOption =
+    serverConfig.status === 'ready' && visible.length === 1 && !countryHere ? visible[0]!.key : null;
+  useEffect(() => {
+    if (!soleOption) return;
+    if (navDirection === 'back') {
+      store.getState().previousStep();
+      return;
+    }
+    store.getState().setIdType(soleOption);
+    store.getState().nextStep();
+    // Once per arrival: the direction it arrived in decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soleOption, store]);
 
   const countryField = countryHere ? (
     <View style={{ marginBottom: spacing.lg }}>
@@ -135,28 +167,27 @@ export function IdTypeStep(): React.ReactElement {
             onPress={() => pick(t.key)}
             accessibilityRole="button"
             accessibilityLabel={t.label}
-            style={{
-              // The web card: gap-3 between cards, rounded-xl, p-4, a 1px
-              // border that turns primary when chosen.
+            accessibilityState={{ selected }}
+            style={({ pressed }) => ({
+              // The chip intro's soft surface (BackgroundAskParts; user,
+              // 2026-12-02): no border or shadow, rounder, the cards apart.
+              // The one picked before (arrived at by Back) is tinted and
+              // ringed in the brand's colour.
               marginBottom: 12,
-              borderRadius: radius.sm,
-              backgroundColor: selected ? colors.primary50 : colors.background,
-              borderWidth: 1,
-              borderColor: selected ? colors.primary : colors.border,
+              borderRadius: radius.lg,
+              backgroundColor: selected || pressed ? `${colors.primary}14` : colors.surfaceSoft,
+              borderWidth: 1.5,
+              borderColor: selected ? colors.primary : 'transparent',
               padding: spacing.md,
               flexDirection: 'row',
               alignItems: 'center',
-              shadowColor: colors.textDark,
-              shadowOpacity: 0.05,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 1,
-            }}
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
           >
-            {/* The glyph alone, no tile behind it: the card is the frame. */}
-            <Icon name={ICON_FOR[t.key] ?? 'file-text'} size={40} color={selected ? colors.primary : colors.textSecondary} />
-            <View style={{ width: 12 }} />
-            <UiText variant="label" style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '500' }}>
+            {/* The glyph alone at its size, in the brand's colour. */}
+            <Icon name={ICON_FOR[t.key] ?? 'file-text'} size={40} color={colors.primary} />
+            <View style={{ width: spacing.md }} />
+            <UiText variant="heading3" style={{ flex: 1 }}>
               {t.label}
             </UiText>
           </Pressable>

@@ -21,6 +21,8 @@ import type { DocumentFraming } from '../../capture';
  */
 export function ImmersiveOverlay(p: {
   side: 'front' | 'back';
+  /** Only a document with a back has its side named in the top bar. */
+  twoSided?: boolean;
   country: string;
   documentLabel: string;
   guideAspect: number;
@@ -54,6 +56,8 @@ export function ImmersiveOverlay(p: {
    * with that reason (`blockedHint`). The camera keeps running throughout.
    */
   turning: boolean;
+  /** The side was just taken: its tick shows in the frame. */
+  captured?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
   // An upright guide (a turned NIN slip) keeps clear of the controls.
@@ -70,9 +74,11 @@ export function ImmersiveOverlay(p: {
         width={p.width}
         height={p.height}
         framing={p.framing}
+        progress={p.progress}
         subject={p.subject}
         turnFrom={p.turnedOver ? 'front' : null}
         holding={p.turning}
+        captured={p.captured}
         band={band}
       />
       <TopBar
@@ -81,7 +87,7 @@ export function ImmersiveOverlay(p: {
         onBack={p.onBack}
         country={p.country}
         documentLabel={p.documentLabel}
-        side={p.side}
+        side={p.twoSided === false ? undefined : p.side}
       />
       {/* The instruction, under the top bar; beside a turned guide instead. */}
       {!turnedHint ? (
@@ -118,6 +124,8 @@ export function ImmersiveOverlay(p: {
         ready
         blockedHint={p.blockedHint}
         progress={p.progress}
+        // The dwell is drawn round the frame, where the person is looking.
+        showProgress={false}
         hasTorch={p.hasTorch}
         torch={p.torch}
         onToggleTorch={p.onToggleTorch}

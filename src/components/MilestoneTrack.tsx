@@ -50,7 +50,11 @@ export function MilestoneTrack({
         return (
           <View
             key={m.title}
-            style={{ flexDirection: 'row', gap: spacing.md, paddingBottom: last ? 0 : spacing.md }}
+            style={{
+              flexDirection: 'row',
+              gap: spacing.md,
+              paddingBottom: last ? 0 : spacing.md,
+            }}
           >
             {!last ? (
               <View
@@ -122,28 +126,19 @@ export function MilestoneTrack({
             </View>
 
             <View style={{ flex: 1, paddingTop: 2 }}>
-              {/* Uppercased by STYLE, not by the string: a screen reader
-                  should hear the words, not shouted initials. */}
+              {/* Sentence case since 2026-12-02: the capitals shouted over the
+                  title they introduce. */}
               <UiText
                 variant="bodySmall"
                 color={active ? colors.primary : colors.textSecondary}
-                style={{
-                  fontSize: 10,
-                  fontWeight: '600',
-                  letterSpacing: 0.8,
-                  textTransform: 'uppercase',
-                }}
+                style={{ fontSize: 12, lineHeight: 16, fontWeight: '600' }}
               >
                 {m.stage}
               </UiText>
               <UiText variant="bodyMedium" style={{ fontWeight: '600', marginTop: 1 }}>
                 {m.title}
               </UiText>
-              <UiText
-                variant="bodySmall"
-                color={colors.textSecondary}
-                style={{ marginTop: 2 }}
-              >
+              <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
                 {m.caption}
               </UiText>
             </View>

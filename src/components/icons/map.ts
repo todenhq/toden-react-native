@@ -3,6 +3,8 @@ import type { IconSvgElement } from '@hugeicons/react-native';
 import Add01Icon from '@hugeicons/core-free-icons/Add01Icon';
 import Alert01Icon from '@hugeicons/core-free-icons/Alert01Icon';
 import AlertCircleIcon from '@hugeicons/core-free-icons/AlertCircleIcon';
+import ArrowDataTransferHorizontalIcon from '@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
 import ArrowUpDownIcon from '@hugeicons/core-free-icons/ArrowUpDownIcon';
 import BadgeCheckIcon from '@hugeicons/core-free-icons/BadgeCheckIcon';
 import BellRingIcon from '@hugeicons/core-free-icons/BellRingIcon';
@@ -113,6 +115,11 @@ export const ICONS: Record<IconName, IconSvgElement> = {
   image: Image01Icon,
   'chevron-left': ChevronLeftIcon,
   'chevron-right': ChevronRightIcon,
+  // The web SDK's ArrowRight and Flutter's UiIcons.arrowRight, the same glyph.
+  'arrow-right': ArrowRight01Icon,
+  // The wrong-country sheet's comparison: the web SDK's SwapHorizontal and
+  // Flutter's UiIcons.swapHorizontal, the same glyph.
+  'swap-horizontal': ArrowDataTransferHorizontalIcon,
   'chevron-down': ChevronDownIcon,
   'chevrons-up-down': ArrowUpDownIcon,
   shield: SecurityCheckIcon,

@@ -9,6 +9,7 @@ import { declinedRefusalOf } from '../../lib/session-declined';
 import { useFlowState, useVerificationConfig } from '../../components/runtime';
 import { useToast } from '../../components/toast';
 import { recordUploadFailure } from '../../lib/step-log';
+import { SELFIE_CHECK_TIMEOUT_MS, selfieRetakeAdvice, type SelfieCaptureCheckResult } from '../../lib/selfieCaptureCheck';
 
 // ---------------------------------------------------------------------------
 // The selfie and its liveness video, uploaded as soon as they exist.
@@ -45,6 +46,16 @@ export interface SelfieUpload {
    * web, a phone without a Face ID camera.
    */
   depthPathRef: React.MutableRefObject<string | null>;
+  /**
+   * The server's selfie check (lib/selfieCaptureCheck): 'idle' before the
+   * selfie lands, 'checking' while it answers, then its answer (null: unknown,
+   * which asks nothing).
+   */
+  selfieCheck: 'idle' | 'checking' | SelfieCaptureCheckResult | null;
+  /** Retakes the check asked for, so Continue anyway is offered after a few. */
+  checkRetakes: number;
+  /** A retake begins: counted when the check asked for it, and the check starts over. */
+  noteRetake: () => void;
   /** `recorderFailure`: why the recorder produced no file, when it did not. */
   uploadSelfieAndVideo: (
     selfie: string,
@@ -84,6 +95,9 @@ export function useSelfieUpload(): SelfieUpload {
   const [uploading, setUploading] = useState(false);
   const [retryInfo, setRetryInfo] = useState<{ attempt: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [selfieCheck, setSelfieCheck] = useState<'idle' | 'checking' | SelfieCaptureCheckResult | null>('idle');
+  const [checkRetakes, setCheckRetakes] = useState(0);
+  const sessionId = useFlowState((s) => s.sessionId);
   const selfieIdRef = useRef<string | null>(storedSelfieId ?? null);
   const videoPathRef = useRef<string | null>(null);
   const depthPathRef = useRef<string | null>(null);
@@ -125,6 +139,23 @@ export function useSelfieUpload(): SelfieUpload {
         await recordHash(selfieId, selfieHash);
         selfieIdRef.current = selfieId;
         setMediaId('selfie', selfieId);
+        // Can the face comparison read it? Asked now, beside the video upload,
+        // so a selfie it cannot read is taken again before the verification
+        // is charged and held or declined. Never holds the flow up: a failure
+        // or a timeout answers null, which asks nothing.
+        setSelfieCheck('checking');
+        void (async () => {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), SELFIE_CHECK_TIMEOUT_MS);
+          try {
+            const answer = await api.checkSelfieCapture({ mediaId: selfieId, ...(sessionId ? { sessionId } : {}) }, controller.signal);
+            if (selfieIdRef.current === selfieId) setSelfieCheck(answer);
+          } catch {
+            if (selfieIdRef.current === selfieId) setSelfieCheck(null);
+          } finally {
+            clearTimeout(timer);
+          }
+        })();
         // The depth frame is evidence Core records, never a gate: a failure
         // here is swallowed and the submission simply goes without it. It is
         // a few hundred KB, so it goes before the much larger video. It
@@ -186,8 +217,15 @@ export function useSelfieUpload(): SelfieUpload {
         safeReportError(config.onError, verificationError);
       }
     },
-    [api, setMediaId, clearMediaIds, setUploadSha256, setSelfieUpload, setLivenessVideoReport, config.onError, toast],
+    [api, sessionId, setMediaId, clearMediaIds, setUploadSha256, setSelfieUpload, setLivenessVideoReport, config.onError, toast],
   );
+
+  const noteRetake = useCallback(() => {
+    if (selfieRetakeAdvice(selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck, checkRetakes)) {
+      setCheckRetakes((n) => n + 1);
+    }
+    setSelfieCheck('idle');
+  }, [selfieCheck, checkRetakes]);
 
   return {
     selfieUri,
@@ -199,6 +237,9 @@ export function useSelfieUpload(): SelfieUpload {
     selfieIdRef,
     videoPathRef,
     depthPathRef,
+    selfieCheck,
+    checkRetakes,
+    noteRetake,
     uploadSelfieAndVideo,
   };
 }

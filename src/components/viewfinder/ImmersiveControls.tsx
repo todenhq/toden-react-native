@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 
 import { radius } from '../../config/theme';
-import { useTheme } from '../runtime';
 import { UiText } from '../Typography';
 import { Icon } from '../Icon';
 import { CountryFlag } from '../CountryFlag';
-import { IMMERSIVE_GLASS, primaryOnDark } from './immersiveGlass';
+import { IMMERSIVE_GLASS } from './immersiveGlass';
 import { SIDE_MARGIN, TOP_BAR_GAP, TOP_BAR_HEIGHT, topBarTop } from '../../capture/immersiveLayout';
 
 // ---------------------------------------------------------------------------
@@ -26,10 +25,8 @@ export const GLASS_SURFACE: ViewStyle = {
   alignItems: 'center',
 };
 
-/** A guess at the side badge's width until it has been measured. */
-const BADGE_WIDTH_GUESS = 96;
 
-function BackButton({ onPress }: { onPress: () => void }): React.ReactElement {
+export function BackButton({ onPress }: { onPress: () => void }): React.ReactElement {
   return (
     <Pressable
       onPress={onPress}
@@ -69,37 +66,27 @@ export function CloseButton({ onPress }: { onPress: () => void }): React.ReactEl
   );
 }
 
-/** "FRONT" / "BACK": which face of the document is expected right now. */
-export function SideBadge({ side }: { side: 'front' | 'back' }): React.ReactElement {
-  const { colors } = useTheme();
-  const label = side === 'back' ? 'BACK' : 'FRONT';
-  return (
-    <View
-      accessible
-      accessibilityRole="text"
-      accessibilityLabel={side === 'back' ? 'Back of the document' : 'Front of the document'}
-      style={{ ...GLASS_SURFACE, paddingHorizontal: 14, gap: 8 }}
-    >
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: primaryOnDark(colors.primary) }} />
-      <UiText variant="label" color={IMMERSIVE_GLASS.text} style={{ fontSize: 14, fontWeight: '600', letterSpacing: 0.8 }}>
-        {label}
-      </UiText>
-    </View>
-  );
-}
-
 /** Flag + document name, so the person can see WHICH document is expected. */
 export function DocumentPill({
   country,
   label,
   maxWidth,
+  side,
 }: {
   country: string;
   label: string;
   maxWidth: number;
+  /** The side being scanned, said in the same pill ("Passport · Front"). */
+  side?: 'front' | 'back';
 }): React.ReactElement {
+  const sideWord = side === 'back' ? 'Back' : side === 'front' ? 'Front' : null;
   return (
-    <View style={{ ...GLASS_SURFACE, paddingHorizontal: 14, gap: 8, maxWidth }}>
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={sideWord ? `${label}, ${side === 'back' ? 'back of the document' : 'front of the document'}` : label}
+      style={{ ...GLASS_SURFACE, paddingHorizontal: 14, gap: 8, maxWidth }}
+    >
       {/* The flag carries the country on its own: a name beside it is the
           same fact twice, and it reads faster at a glance than text. */}
       {country ? <CountryFlag country={country} size={20} /> : null}
@@ -111,6 +98,11 @@ export function DocumentPill({
       >
         {label}
       </UiText>
+      {sideWord ? (
+        <UiText variant="label" color={IMMERSIVE_GLASS.caption} numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>
+          {`· ${sideWord}`}
+        </UiText>
+      ) : null}
     </View>
   );
 }
@@ -141,9 +133,9 @@ export function TopBar({
   /** Photo mode: close the whole flow. Drawn in place of the side badge. */
   onClose?: (() => void) | null;
 }): React.ReactElement {
-  const [badgeWidth, setBadgeWidth] = useState(BADGE_WIDTH_GUESS);
-  // Without the badge, both sides are one 44 button wide.
-  const sideWidth = side && !onClose ? Math.max(TOP_BAR_HEIGHT, badgeWidth) : TOP_BAR_HEIGHT;
+  // One pill says the document and its side (redesign 2026-12-02: the side
+  // had a badge of its own), so both sides of the bar are one 44 button wide.
+  const sideWidth = TOP_BAR_HEIGHT;
   const pillMax = Math.max(TOP_BAR_HEIGHT, width - 2 * (SIDE_MARGIN + sideWidth + TOP_BAR_GAP));
   return (
     <View
@@ -162,22 +154,11 @@ export function TopBar({
         </View>
       ) : null}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' }}>
-        <DocumentPill country={country} label={documentLabel} maxWidth={pillMax} />
+        <DocumentPill country={country} label={documentLabel} maxWidth={pillMax} side={onClose ? undefined : side} />
       </View>
       {onClose ? (
         <View style={{ position: 'absolute', right: SIDE_MARGIN, top: 0 }}>
           <CloseButton onPress={onClose} />
-        </View>
-      ) : side ? (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', right: SIDE_MARGIN, top: 0 }}
-          onLayout={(e) => {
-            const w = Math.ceil(e.nativeEvent.layout.width);
-            if (w > 0 && w !== badgeWidth) setBadgeWidth(w);
-          }}
-        >
-          <SideBadge side={side} />
         </View>
       ) : null}
     </View>

@@ -16,6 +16,9 @@ export interface AskReason {
   caption: string;
   /** Already done: a check in place of the icon (the chip intro's photo page). */
   done?: boolean;
+  /** When it happens, small above the title ("Today", "Then"): the success
+   *  screen's address check, where the steps are a timeline. */
+  stage?: string;
 }
 
 /**
@@ -52,15 +55,23 @@ export function AskHero({ icon = 'radar' }: { icon?: IconName } = {}): React.Rea
 }
 
 /** The reasons as one grouped card, so they read as a single answer. */
-export function AskReasons({ reasons }: { reasons: AskReason[] }): React.ReactElement {
+export function AskReasons({
+  reasons,
+  numbered = false,
+}: {
+  reasons: AskReason[];
+  /** Wear each row's place on its tile: the order is the point (the address
+   *  intro's three steps; user, 2026-12-02). */
+  numbered?: boolean;
+}): React.ReactElement {
   const { colors } = useTheme();
   return (
-    <View style={{ borderRadius: radius.lg, backgroundColor: colors.backgroundSecondary, overflow: 'hidden' }}>
+    <View style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}>
       {reasons.map((r, i) => (
         <View
           key={r.title}
           accessible
-          accessibilityLabel={`${r.title}. ${r.caption}${r.done ? ' Done.' : ''}`}
+          accessibilityLabel={`${numbered ? `${i + 1}. ` : ''}${r.stage ? `${r.stage}, ` : ''}${r.title}. ${r.caption}${r.done ? ' Done.' : ''}`}
           style={{
             flexDirection: 'row',
             gap: spacing.md,
@@ -80,13 +91,44 @@ export function AskReasons({ reasons }: { reasons: AskReason[] }): React.ReactEl
               justifyContent: 'center',
             }}
           >
-            <Icon
-              name={r.done ? 'badge-check' : r.icon}
-              size={20}
-              color={r.done ? colors.success : colors.primary}
-            />
+            <Icon name={r.done ? 'badge-check' : r.icon} size={20} color={r.done ? colors.success : colors.primary} />
+            {numbered ? (
+              <View
+                importantForAccessibility="no"
+                style={{
+                  position: 'absolute',
+                  right: -5,
+                  top: -5,
+                  width: 20,
+                  height: 20,
+                  borderRadius: radius.full,
+                  borderWidth: 2,
+                  borderColor: colors.surfaceSoft,
+                  backgroundColor: colors.primary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <UiText
+                  variant="bodySmall"
+                  color={colors.onPrimary}
+                  style={{ fontSize: 10, lineHeight: 12, fontWeight: '700', fontVariant: ['tabular-nums'] }}
+                >
+                  {i + 1}
+                </UiText>
+              </View>
+            ) : null}
           </View>
           <View style={{ flex: 1 }}>
+            {r.stage ? (
+              <UiText
+                variant="bodySmall"
+                color={r.done ? colors.success : colors.textSecondary}
+                style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', marginBottom: 1 }}
+              >
+                {r.stage}
+              </UiText>
+            ) : null}
             <UiText variant="heading3">{r.title}</UiText>
             <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
               {r.caption}
@@ -132,8 +174,12 @@ export function AskNextStep({ steps }: { steps: AllowSteps }): React.ReactElemen
         <Icon name="smartphone" size={20} color={colors.primary} />
       </View>
       <View style={{ flex: 1 }}>
-        <UiText variant="bodySmall" color={colors.textSecondary}>{steps.lead}</UiText>
-        <UiText variant="heading3" style={{ marginTop: 2 }}>{steps.tap}</UiText>
+        <UiText variant="bodySmall" color={colors.textSecondary}>
+          {steps.lead}
+        </UiText>
+        <UiText variant="heading3" style={{ marginTop: 2 }}>
+          {steps.tap}
+        </UiText>
       </View>
     </View>
   );

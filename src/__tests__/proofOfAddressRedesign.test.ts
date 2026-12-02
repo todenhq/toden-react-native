@@ -134,6 +134,27 @@ describe('the step', () => {
     expect(read('screens/ProofOfAddressStep.tsx')).toContain("const capture = poa?.capture ?? 'both'");
   });
 
+  // Redrawn 2026-12-02 in the chip intro's language: the kinds as one soft
+  // grouped card with round tinted tiles; the two ways in as tiles, the
+  // camera filled, the file on the soft surface.
+  it("draws the kinds as the chip intro's grouped card and the ways in as two tiles", () => {
+    const kinds = read('screens/PoaAcceptedDocuments.tsx');
+    expect(kinds).toContain('backgroundColor: colors.surfaceSoft');
+    expect(kinds).toContain('StyleSheet.hairlineWidth');
+    expect(kinds).toContain('POA_TYPE_ICONS[kind]');
+    const parts = read('screens/ProofOfAddressParts.tsx');
+    expect(parts).toContain("backgroundColor: primary ? colors.primary : colors.surfaceSoft");
+    expect(parts).toContain('tapHaptic();');
+    expect(read('screens/PoaUploadedCard.tsx')).toContain('borderTopWidth: StyleSheet.hairlineWidth');
+  });
+
+  // On every row, as a small tinted chip (user, 2026-12-02).
+  it("shows every kind's period", () => {
+    const list = read('screens/PoaAcceptedDocuments.tsx');
+    expect(list).toContain('const period = poaPeriodLabel(poaKindDays(poa, kind), t);');
+    expect(list).not.toContain('{period ? (');
+  });
+
   it('shows no requirement chips: the header already says name, address and date', () => {
     expect(read('screens/PoaRequirements.tsx')).not.toMatch(/requirement\./);
   });

@@ -1,9 +1,6 @@
 import { useMemo } from 'react';
 
-import { ID_TYPES, resolveIdTypeDefinition } from '../config/idTypes';
-import { isRetiredIdType } from '../lib/retired-id-types';
-import { withoutNinBesideSlip } from '../lib/nin-slip';
-import { offeredIdTypeRows } from '../lib/offered-id-types';
+import { availableIdTypes } from '../lib/available-id-types';
 import type { MultiIdPlan } from '../lib/multi-id';
 import type { IdTypeDefinition, SupportedCountry } from '../types/config';
 import { useFlowState, useVerificationConfig } from '../components/runtime';
@@ -19,48 +16,11 @@ export function useIdTypeOptions(country: SupportedCountry, plan: MultiIdPlan | 
   const config = useVerificationConfig();
   const serverConfig = useFlowState((s) => s.serverConfig);
 
-  const available = useMemo<IdTypeDefinition[]>(() => {
-    // In a multi-region flow the PICKED country's own `idTypes` narrow the
-    // list; otherwise the top-level prop applies. Absent or empty means every
-    // granted type, which is the server's own "unset = all" semantic.
-    const perCountry = (config.countries ?? []).find(
-      (e) => e.country.toUpperCase() === country.toUpperCase(),
-    )?.idTypes;
-    const keys = (perCountry?.length ? perCountry : config.idTypes) as
-      | readonly string[]
-      | undefined;
-    const allowed = (key: string): boolean => !keys?.length || keys.includes(key);
-
-    // Built from the SERVER rows, not the curated table. The curated table only
-    // knows the five gov-DB countries; a Global-Documents flow offers ~240, and
-    // filtering against the table rendered an empty list — "no ID types are
-    // enabled" — for every country outside it. The row carries the label and
-    // capture shape, so an uncurated country renders correctly from it.
-    // Never a retired type, and on a workflow mount never a chosen-only ID the
-    // workflow does not list (lib/offered-id-types.ts).
-    if (serverConfig.status === 'ready') {
-      return offeredIdTypeRows(serverConfig.idTypes, config)
-        .filter((row) => row.country === country && allowed(row.idType))
-        .map((row) =>
-          resolveIdTypeDefinition(country, row.idType, {
-            label: row.label,
-            requiresDocumentCapture: row.requiresDocumentCapture,
-            scanSides: row.scanSides,
-            supportsNfc: row.supportsNfc,
-          }),
-        );
-    }
-    if (serverConfig.status === 'loading') return [];
-    // Config failed to load: fall back to the curated list. The server still
-    // rejects anything actually disabled, so this is permissive, not unsafe.
-    const table = ID_TYPES as Record<string, readonly IdTypeDefinition[] | undefined>;
-    // A retired type (BVN Premium, now BVN's premium option) is never offered,
-    // even from this local list.
-    return withoutNinBesideSlip(
-      country,
-      (table[country.toUpperCase()] ?? []).filter((t) => allowed(t.key) && !isRetiredIdType(country, t.key)),
-    );
-  }, [country, config, serverConfig]);
+  // One rule with the capture check's country switch (lib/available-id-types.ts).
+  const available = useMemo<IdTypeDefinition[]>(
+    () => availableIdTypes(country, config, serverConfig),
+    [country, config, serverConfig],
+  );
 
   // Document Intelligence off ⇒ number-only IDs only (there is no document
   // capture step), so drop every document-scanned ID from the picker. This is

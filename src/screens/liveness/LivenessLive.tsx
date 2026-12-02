@@ -122,6 +122,7 @@ export function LivenessLive({
           phase={phase}
           warning={warning && !loading}
           loading={loading}
+          searching={phase === 'positioning' && !liveness.faceDetected}
           getRingTarget={getRingTarget}
           // Positioning, each step, the capture: livenessProgress's own parts.
           segments={liveness.totalCount + 2}

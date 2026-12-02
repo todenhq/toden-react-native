@@ -58,7 +58,11 @@ export type JourneyEventCode =
   | 'app_backgrounded'
   | 'app_foregrounded'
   | 'flow_closed'
-  | 'error_shown';
+  | 'error_shown'
+  | 'country_selected'
+  | 'country_changed'
+  | 'id_type_selected'
+  | 'id_type_changed';
 
 /** One thing that got in the way, on the step it happened on. `detail` is a closed code too, never text. */
 export interface JourneyEvent {
@@ -98,6 +102,21 @@ const BLIP_MS = 1000;
 /** A detail is a short closed code; anything else is dropped rather than sent. */
 const DETAIL = /^[a-z_]{1,32}$/;
 
+const COUNTRY = '[A-Z]{2}';
+const ID_PICK = `${COUNTRY}:[a-z0-9][a-z0-9_-]{0,39}`;
+/**
+ * The country and ID choices carry what was picked, in a fixed shape shared
+ * with kyc-core and the other SDKs: `NG`, `NG>KE`, `NG:passport`,
+ * `NG:nin>KE:passport`. Only an ISO country code and the SDK's own ID key can
+ * fit, so it is never free text; a detail that does not fit drops the event.
+ */
+const CHOICE_DETAIL: Partial<Record<JourneyEventCode, RegExp>> = {
+  country_selected: new RegExp(`^${COUNTRY}$`),
+  country_changed: new RegExp(`^${COUNTRY}>${COUNTRY}$`),
+  id_type_selected: new RegExp(`^${ID_PICK}$`),
+  id_type_changed: new RegExp(`^${ID_PICK}>${ID_PICK}$`),
+};
+
 /**
  * Saved straight away, not on the next debounced save: the person may be
  * about to leave, and these are what explains why. A network error is not
@@ -117,6 +136,8 @@ const SAVE_ON_REPEAT: ReadonlySet<JourneyEventCode> = new Set(['liveness_failed'
 let entries: StepLogEntry[] = [];
 let clicks: ClickEntry[] = [];
 let events: JourneyEvent[] = [];
+/** Each multi-ID check's last ID picked by the applicant (0 on a single-ID run). */
+let idPicks = new Map<number, IdPick>();
 const saveListeners = new Set<() => void>();
 
 /** Fresh slate per session (called from the store's reset — each modal open). */
@@ -124,6 +145,7 @@ export function resetStepLog(): void {
   entries = [];
   clicks = [];
   events = [];
+  idPicks = new Map();
 }
 
 /**
@@ -143,7 +165,9 @@ export function onJourneySaveNeeded(listener: () => void): () => void {
  */
 export function recordJourneyEvent(code: JourneyEventCode, detail?: string, now: Date = new Date()): void {
   const step = entries[entries.length - 1]?.step ?? 'unknown';
-  const safeDetail = detail && DETAIL.test(detail) ? detail : undefined;
+  const choiceShape = CHOICE_DETAIL[code];
+  if (choiceShape && !(detail && choiceShape.test(detail))) return;
+  const safeDetail = choiceShape ? detail : detail && DETAIL.test(detail) ? detail : undefined;
   const last = events[events.length - 1];
   // Back within a second of leaving: the leaving was a permission sheet or a
   // glance at a notification, so neither is kept.
@@ -167,6 +191,52 @@ export function recordJourneyEvent(code: JourneyEventCode, detail?: string, now:
       }
     }
   }
+}
+
+/** One ID choice: the country it was picked in and the SDK's ID key. */
+export interface IdPick {
+  country: string;
+  idType: string;
+}
+
+/**
+ * Records the applicant choosing the ID's country: `country_selected` when
+ * none was in place, `country_changed` (`from>to`) when it replaces one, and
+ * nothing for the same country again. Called only where the applicant picks
+ * (the country step, the country field above the IDs, "Switch to {country}"),
+ * never for a guessed, passed-in or restored country. Mirrors the web SDK.
+ */
+export function recordCountryChoice(from: string | null | undefined, to: string, now: Date = new Date()): void {
+  const next = to.toUpperCase();
+  const previous = from?.toUpperCase();
+  if (previous === next) return;
+  if (previous) recordJourneyEvent('country_changed', `${previous}>${next}`, now);
+  else recordJourneyEvent('country_selected', next, now);
+}
+
+/**
+ * Records the applicant choosing an ID for one check (`slot`, 0 on a single-ID
+ * run): `id_type_selected` (`CC:idType`) for the check's first pick,
+ * `id_type_changed` (`AA:from>BB:to`) when it replaces an earlier one, and
+ * nothing for the same ID in the same country again.
+ *
+ * The earlier pick is `current`, the selection in place (with the country in
+ * effect, so an ID kept across "Switch to {country}" is not a change when
+ * picked again), else the check's own last pick this run, which outlives a
+ * country change: that clears the selection, yet the applicant did choose
+ * it. Picks on another check are never the "from".
+ */
+export function recordIdTypeChoice(slot: number, pick: IdPick, current?: IdPick | null, now: Date = new Date()): void {
+  const next = { country: pick.country.toUpperCase(), idType: pick.idType };
+  const earlier = current?.idType ? current : idPicks.get(slot);
+  idPicks.set(slot, next);
+  const to = `${next.country}:${next.idType}`;
+  if (!earlier) {
+    recordJourneyEvent('id_type_selected', to, now);
+    return;
+  }
+  const from = `${earlier.country.toUpperCase()}:${earlier.idType}`;
+  if (from !== to) recordJourneyEvent('id_type_changed', `${from}>${to}`, now);
 }
 
 /** The events recorded so far (tests and the save's "untouched" check). */

@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import {
-  CAPTURE_CHECK_CHANGE_COUNTRY,
+  CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY,
   CAPTURE_CHECK_CONTINUE_ANYWAY,
   CAPTURE_CHECK_TITLE,
   canContinueAnyway,
@@ -143,7 +143,7 @@ describe('a document from another country', () => {
     expect(canContinueAnyway(captureCheckProblems([result('front', false, null, null, true)]))).toBe(true);
   });
 
-  it('offers Change country only for this problem and only where the flow has a picker', () => {
+  it('offers Choose another country only for this problem and only where the flow has a picker', () => {
     expect(offersChangeCountry([{ side: 'front', kind: 'wrong_country' }], true)).toBe(true);
     expect(offersChangeCountry([{ side: 'front', kind: 'wrong_country' }], false)).toBe(false);
     expect(offersChangeCountry([{ side: 'front', kind: 'not_complete' }], true)).toBe(false);
@@ -158,7 +158,7 @@ describe('a document from another country', () => {
   });
 });
 
-describe('where Change country goes', () => {
+describe('where Choose another country goes', () => {
   const state = (config: Record<string, unknown>, extra: Partial<VerificationState> = {}): VerificationState =>
     ({
       config: { countries: [{ country: 'NG' }, { country: 'ZA' }], ...config },
@@ -203,7 +203,7 @@ describe('the words', () => {
     expect(captureProblemMessage('wrong_country', 'South Africa')).toBe(
       "This document isn't from South Africa. Use a document issued in South Africa, or change the country you picked.",
     );
-    expect(CAPTURE_CHECK_CHANGE_COUNTRY).toBe('Change country');
+    expect(CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY).toBe('Choose another country');
     expect(CAPTURE_CHECK_TITLE).toBe('Check your photos');
     expect(CAPTURE_CHECK_CONTINUE_ANYWAY).toBe('Continue anyway');
   });
@@ -230,7 +230,7 @@ describe('the words', () => {
       captureProblemMessage('no_barcode'),
       captureProblemMessage('not_complete'),
       captureProblemMessage('wrong_country', 'Nigeria'),
-      CAPTURE_CHECK_CHANGE_COUNTRY,
+      CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY,
       CAPTURE_CHECK_TITLE,
       CAPTURE_CHECK_CONTINUE_ANYWAY,
       captureRetakeLabel('front', false),

@@ -4,11 +4,8 @@ import * as Clipboard from 'expo-clipboard';
 
 import { spacing } from '../config/theme';
 import { FloatingSheet } from '../components/glass/FloatingSheet';
-import { Icon } from '../components/Icon';
-import { UiAlert } from '../components/UiAlert';
+import { SHEET_BODY, SheetIntro, SheetNote } from '../components/SheetParts';
 import { UiButton } from '../components/UiButton';
-import { UiText } from '../components/Typography';
-import { useTheme } from '../components/runtime';
 
 // Shown when the applicant taps Done while key people still owe a check.
 //
@@ -31,38 +28,19 @@ export function KeepLinksSheet({
   /** Close the sheet AND the flow (they are done here). */
   onDone: () => void;
 }): React.ReactElement {
-  const { colors } = useTheme();
   const [copied, setCopied] = useState(false);
 
   return (
     <FloatingSheet visible={open} onClose={onClose}>
-      <View style={{ padding: spacing.md, paddingTop: spacing.xs, alignItems: 'center' }}>
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 26,
-            backgroundColor: colors.primary50,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name="globe" size={26} color={colors.primary} />
-        </View>
-
+      {/* The chip intro's opening and note (2026-12-02). */}
+      <View style={SHEET_BODY}>
+        <SheetIntro icon="globe" title="Keep a way back to these links" />
         <View style={{ height: spacing.md }} />
-        <UiText variant="heading3" style={{ textAlign: 'center' }}>
-          Keep a way back to these links
-        </UiText>
-        <View style={{ height: spacing.md }} />
-        <View style={{ width: '100%' }}>
-          <UiAlert
-            variant="warning"
-            title="This screen will not be shown again"
-            message="Your key people's links live on a web page made for you. Open it in your browser or copy the address somewhere safe, then check who has finished and share the links from there at any time."
-          />
-        </View>
-
+        <SheetNote
+          icon="triangle-alert"
+          tone="warning"
+          text="This screen will not be shown again. Your key people's links live on a web page made for you. Open it in your browser or copy the address somewhere safe, then check who has finished and share the links from there at any time."
+        />
         <View style={{ height: spacing.lg }} />
         <View style={{ width: '100%', gap: spacing.sm }}>
           <UiButton

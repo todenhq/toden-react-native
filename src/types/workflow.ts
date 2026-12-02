@@ -349,6 +349,9 @@ export interface WorkflowCountry {
   /** Multi-ID: which IDs THIS country offers for each verification in the run.
    *  A pinned slot keeps its list; an absent entry offers everything. */
   multiIdSlots?: Array<{ idTypes?: string[] }>;
+  /** Multi-ID in this country: false runs a single-ID verification here;
+   *  absent or true follows the workflow's `multiId` block. */
+  multiId?: boolean;
   govDbCheck?: boolean;
   documentIntelligence?: boolean;
 }

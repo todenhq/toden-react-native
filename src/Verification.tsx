@@ -153,7 +153,7 @@ function VerificationTrigger({
         {open ? (
           <WorkflowGate config={config} state={state} onRetry={retryFlow} onClose={close}>
             {(mount) => (
-              <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig}>
+              <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig} workflow={mount.workflow}>
                 <VerificationFlow onClose={close} backRef={backRef} />
               </VerificationRuntimeProvider>
             )}
@@ -298,7 +298,7 @@ export function useVerification<C extends SupportedCountry = SupportedCountry>(
         {presenting ? (
           <WorkflowGate config={wrappedConfig} state={state} onRetry={retryFlow} onClose={close}>
             {(mount) => (
-              <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig}>
+              <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig} workflow={mount.workflow}>
                 <VerificationFlow onClose={close} backRef={backRef} />
               </VerificationRuntimeProvider>
             )}

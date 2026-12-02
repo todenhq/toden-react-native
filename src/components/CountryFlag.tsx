@@ -9,7 +9,10 @@ import { SvgXml } from 'react-native-svg';
 // anyway, since the lookup is by runtime code.
 import * as Flags from 'country-flag-icons/string/3x2';
 
-import { radius } from '../config/theme';
+import { radius, withAlpha } from '../config/theme';
+import { FLAG_ACCENTS } from '../lib/flagAccents.generated';
+import { FLAG_RING_ALPHA, flagInsideRing, flagRingWidth } from '../lib/flagMark';
+import { useTheme } from './runtime';
 
 // Circular country flag — the RN mirror of the web SDK's `CountryFlag` and
 // Flutter's `UiCountryFlag`. Renders the country-flag-icons 3:2 SVG via
@@ -18,6 +21,11 @@ import { radius } from '../config/theme';
 // emoji-flag dependency, which Android does not render).
 
 const FLAGS = Flags as unknown as Record<string, string | undefined>;
+
+/** Whether there is a flag to draw for this ISO-2 code (CountryFlag renders nothing otherwise). */
+export function hasCountryFlag(country: string | null | undefined): boolean {
+  return !!country && !!FLAGS[country.toUpperCase()];
+}
 
 export interface CountryFlagProps {
   /** Any ISO-3166 alpha-2 code. */
@@ -49,4 +57,43 @@ export function CountryFlag({ country, size = 20 }: CountryFlagProps): React.Rea
       <SvgXml xml={xml} width={flagWidth} height={size} preserveAspectRatio="xMidYMid slice" />
     </View>
   );
+}
+
+/** The flag's accent colour (`#rrggbb`), or null for a code with none. */
+export function flagAccentOf(country: string | null | undefined): string | null {
+	return (country && FLAG_ACCENTS[country.toUpperCase()]) || null;
+}
+
+/**
+ * A flag as the country sheets draw it, the way the bank list draws a bank
+ * (BankLogo.tsx, user request 2026-12-01): the flag fills a circle, and
+ * around it, touching it, runs a thick ring in the flag's own accent
+ * (lib/flagAccents.generated.ts) at 55%, so it reads as the country's colour
+ * and frames the flag rather than competing. 44 in a list, 32 in a field, 72
+ * as the wrong-country sheet's hero (its ring 5 wide), 24 leading that
+ * sheet's buttons (its ring 2 wide): lib/flagMark.ts flagRingWidth has the
+ * widths. A country with no accent is ringed in the organisation's colour.
+ */
+export function FlagMark({ country, size = 44 }: { country?: string | null; size?: number }): React.ReactElement {
+	const { colors } = useTheme();
+	const ringWidth = flagRingWidth(size);
+	const accent = flagAccentOf(country);
+	const ring = withAlpha(accent ?? colors.primary, FLAG_RING_ALPHA, colors.background);
+	return (
+		<View
+			accessibilityElementsHidden
+			importantForAccessibility="no-hide-descendants"
+			style={{
+				width: size,
+				height: size,
+				borderRadius: size / 2,
+				borderWidth: hasCountryFlag(country) ? ringWidth : 0,
+				borderColor: ring,
+				alignItems: "center",
+				justifyContent: "center",
+			}}
+		>
+			<CountryFlag country={country} size={flagInsideRing(size)} />
+		</View>
+	);
 }

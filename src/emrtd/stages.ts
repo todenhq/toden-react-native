@@ -75,7 +75,7 @@ export function nfcStageDetail(stage: NfcReadStage): string {
     case 'readingData':
       return 'Copying the details stored on the chip.';
     case 'readingSecurity':
-      return 'Downloading the chip’s digital signature. This is the largest part and takes the longest — keep holding.';
+      return 'Downloading the chip’s digital signature. This is the largest part and takes the longest. Keep holding.';
     case 'readingPhoto':
       return 'Copying the photo stored on the chip.';
     case 'readingDetails':
@@ -85,32 +85,52 @@ export function nfcStageDetail(stage: NfcReadStage): string {
   }
 }
 
+/** The document a chip read is of, as the iOS sheet names it. */
+export type ChipDocument = 'passport' | 'card';
+
 /**
  * The line shown on iOS's system NFC sheet while a stage runs.
  *
- * The sheet COVERS the app during the read, so this is the only narration an
- * iOS user gets. Terser than the in-app detail — the sheet truncates — and the
- * long transfers say "keep holding", because lifting during them is exactly
- * how the security file and the photo get lost.
+ * The sheet is iOS's own and COVERS the app during the read: its look is
+ * fixed, so its words are the only narration an iOS user gets. Terse (the sheet
+ * truncates), the long transfers say to keep holding, because lifting during
+ * them is how the security file and the photo get lost, and each line carries
+ * how far the read is, so a person holding still can see it move (redesign
+ * 2026-12-02). A percentage rather than a bar of symbols: VoiceOver reads it
+ * as words.
  */
-export function nfcSheetMessage(stage: NfcReadStage): string {
+export function nfcSheetMessage(stage: NfcReadStage, document: ChipDocument = 'passport'): string {
+  const percent = `${Math.round(nfcStageProgress(stage) * 100)}% done`;
   switch (stage) {
     case 'waiting':
-      return 'Hold your phone near the passport';
+      return nfcSheetWaitingMessage(document);
     case 'authenticating':
-      return 'Chip found — unlocking it…';
+      return `Chip found. Unlocking it…\n${percent}`;
     case 'readingData':
-      return 'Reading document details…';
+      return `Reading your details…\n${percent}`;
     case 'readingSecurity':
-      return 'Verifying security data — keep holding…';
+      return `Checking the security data. Keep holding…\n${percent}`;
     case 'readingPhoto':
-      return 'Reading your photo — keep holding…';
+      return `Reading your photo. Keep holding…\n${percent}`;
     case 'readingDetails':
-      return 'Almost done — keep holding…';
+      return `Almost done. Keep holding…\n${percent}`;
     case 'done':
-      return 'Chip read complete';
+      return 'Chip read';
   }
 }
+
+/** The sheet's opening line: which document, and where the phone goes. */
+export function nfcSheetWaitingMessage(document: ChipDocument = 'passport'): string {
+  return document === 'card'
+    ? 'Hold the top of your phone flat against your ID card'
+    : 'Hold the top of your phone flat against your passport';
+}
+
+/** The sheet's line when it opens again to finish a read that missed its security file. */
+export const NFC_SHEET_FINISHING = 'Almost done. Keep your document against your phone to finish';
+
+/** The sheet's closing line on a read that worked: the in-app tick's words. */
+export const NFC_SHEET_DONE = 'Chip read';
 
 /** Position in the read, 0..1 — drives the progress bar. */
 export function nfcStageProgress(stage: NfcReadStage): number {

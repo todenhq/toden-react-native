@@ -145,6 +145,8 @@ export function DialCodePicker({
       bottomOffset={keyboard}
       closeLabel="Close country picker"
       title={title}
+      // A select keeps its own style (user, 2026-12-02).
+      classicHeader
     >
         <View
           style={{

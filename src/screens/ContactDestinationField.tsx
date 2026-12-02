@@ -20,6 +20,7 @@ export function ContactDestinationField({
   email,
   onEmailChange,
   onPhoneChange,
+  phoneValue,
   defaultCountry,
   geoCountry,
   error,
@@ -29,6 +30,8 @@ export function ContactDestinationField({
   email: string;
   onEmailChange: (value: string) => void;
   onPhoneChange: (value: { e164: string; isValid: boolean }) => void;
+  /** The number the field opens on (E.164), e.g. the one the organisation passed. */
+  phoneValue?: string;
   defaultCountry?: string;
   /** The visitor's IP country, pinned to the top of the dial-code picker. */
   geoCountry?: string | null;
@@ -61,6 +64,7 @@ export function ContactDestinationField({
         {t(businessKey('contact.phone.label', scopedBusiness))}
       </UiText>
       <PhoneNumberInput
+        value={phoneValue}
         defaultCountry={defaultCountry}
         geoCountry={geoCountry}
         disabled={disabled}

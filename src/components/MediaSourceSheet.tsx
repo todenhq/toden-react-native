@@ -1,11 +1,13 @@
 import React, { useRef } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
-import { radius, spacing } from '../config/theme';
-import { Icon, type IconName } from './Icon';
+import { spacing } from '../config/theme';
+import { type IconName } from './Icon';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { FloatingSheet } from './glass/FloatingSheet';
+import { SHEET_BODY, SheetCard, SheetRow } from './SheetParts';
+import { UiButton } from './UiButton';
 
 /**
  * The SDK's own "where is the document?" sheet.
@@ -71,62 +73,27 @@ export function MediaSourceSheet({
         run?.();
       }}
     >
-      <View style={{ padding: spacing.md, paddingTop: spacing.sm }}>
-          <UiText variant="heading3" style={{ textAlign: 'center', marginBottom: spacing.md }}>
-            {title}
-          </UiText>
-
+      {/* The chip intro's language (2026-12-02): the title left-aligned,
+          the sources as one soft grouped card with round tinted tiles. */}
+      <View style={SHEET_BODY}>
+        <UiText variant="heading2" accessibilityRole="header" style={{ marginBottom: spacing.md }}>
+          {title}
+        </UiText>
+        <SheetCard>
           {options.map((o, i) => (
-            <Pressable
+            <SheetRow
               key={o.label}
+              first={i === 0}
+              icon={o.icon}
+              title={o.label}
+              caption={o.caption}
               onPress={() => choose(o.onPress)}
-              accessibilityRole="button"
-              accessibilityLabel={o.label}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.md,
-                paddingVertical: spacing.md,
-                paddingHorizontal: spacing.sm,
-                borderRadius: radius.md,
-                backgroundColor: pressed ? colors.backgroundSecondary : 'transparent',
-                marginTop: i === 0 ? 0 : spacing.xs,
-              })}
-            >
-              {/* Tinted icon disc — the same treatment the flow's info rows
-                  use, so the sheet reads as part of the SDK, not the OS. */}
-              <View
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: radius.full,
-                  backgroundColor: colors.primary50,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name={o.icon} size={20} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <UiText variant="label">{o.label}</UiText>
-                <UiText variant="bodySmall" color={colors.textMuted}>
-                  {o.caption}
-                </UiText>
-              </View>
-              <Icon name="chevron-right" size={18} color={colors.textMuted} />
-            </Pressable>
+            />
           ))}
-
-          <Pressable
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel"
-            style={{ paddingVertical: spacing.md, alignItems: 'center', marginTop: spacing.xs }}
-          >
-            <UiText variant="label" color={colors.textSecondary}>
-              Cancel
-            </UiText>
-          </Pressable>
+        </SheetCard>
+        <View style={{ marginTop: spacing.sm }}>
+          <UiButton label="Cancel" variant="ghost" labelColor={colors.textSecondary} onPress={onClose} />
+        </View>
       </View>
     </FloatingSheet>
   );

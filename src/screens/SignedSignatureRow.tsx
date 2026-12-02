@@ -33,10 +33,10 @@ export function SignedSignatureRow({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: radius.sm,
-        backgroundColor: colors.backgroundSecondary,
+        // The page colour inside the card's soft surface, as the upload slot
+        // (2026-12-02).
+        borderRadius: radius.md,
+        backgroundColor: colors.background,
         padding: spacing.md,
       }}
     >

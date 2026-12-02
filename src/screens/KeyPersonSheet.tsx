@@ -113,7 +113,7 @@ export function KeyPersonSheet({
       <ScrollView
         bounces={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
       >
         <KeyPersonForm
           entry={draft}
@@ -126,7 +126,7 @@ export function KeyPersonSheet({
         />
       </ScrollView>
 
-      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md }}>
         <UiButton
           label={mode === 'add' ? (draft.isCorporate ? 'Add company' : 'Add person') : 'Save changes'}
           onPress={canSave ? () => onSave(draft) : undefined}

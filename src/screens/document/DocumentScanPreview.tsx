@@ -4,11 +4,8 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '../../components/runtime';
 import { useReduceMotion } from '../../components/StaggerIn';
-import {
-  SpecimenImage,
-  useSpecimenXml,
-  type DocumentSpecimenSubject,
-} from '../../components/viewfinder/DocumentGhost';
+import { SpecimenImage, useSpecimenXml, type DocumentSpecimenSubject } from '../../components/viewfinder/DocumentGhost';
+import { roundedRectPath, roundedRectPerimeter } from '../../components/viewfinder/guideOutline';
 import { documentGuideAspect } from '../../config/idTypes';
 import {
   frontShows,
@@ -16,6 +13,7 @@ import {
   SCAN_COMING_IN_S,
   scanFrame,
   scanLoopSeconds,
+  traceBeats,
   type ScanFrame,
 } from '../../lib/documentScanTimeline';
 import { sampledTrack } from '../../lib/previewMotion';
@@ -27,8 +25,10 @@ import { sampledTrack } from '../../lib/previewMotion';
 // same sample the camera's guide shows (lib/documentSpecimen.ts, through
 // DocumentGhost), so the two screens show the same thing.
 //
-// A band of light passes down it as it is read, then a light green cover and
-// a tick say it worked. A document with two sides turns over, catching the
+// It is read as the camera reads it now (redesign 2026-12-02): no band of
+// light sweeping down it, just the frame marks and the hold line running
+// round the document, then a light green cover and the tick a captured side
+// shows. A document with two sides turns over, catching the
 // light as it turns, and its back is read the same way; then it turns back
 // and starts again. A passport page, or any one-sided document, is read
 // again after a rest.
@@ -45,8 +45,12 @@ import { sampledTrack } from '../../lib/previewMotion';
 const CORNER = 0.04;
 /** Room between the document and the frame marks, either side and above and
  *  below: enough for the marks to sit clear of it, no more. */
-const ROOM_X = 20;
-const ROOM_Y = 22;
+const ROOM_X = 26;
+const ROOM_Y = 28;
+/** The hold line's gap round the document, inside the frame marks, as the
+ *  camera's line runs round its window and not on the document's edge. */
+const LINE_GAP = 9;
+const LINE_STROKE = 2.5;
 /** The document's width bounds. Between them it takes all the room it is given. */
 const MIN_WIDTH = 180;
 const MAX_WIDTH = 340;
@@ -57,9 +61,9 @@ const MARK = 20;
 const MARK_LINE = 2.5;
 const MARK_RADIUS = 9;
 const MARK_INSET = 6;
-/** The band of light: a soft trail above a bright edge. */
-const TRAIL = 32;
-const EDGE = 2;
+
+/** The hold line: an SVG stroke, so it is drawn on the JS driver. */
+const AnimatedOutline = Animated.createAnimatedComponent(Path);
 
 export function DocumentScanPreview({
   subject,
@@ -93,10 +97,18 @@ export function DocumentScanPreview({
   const radius = Math.round(docWidth * CORNER);
   const frameWidth = docWidth + ROOM_X * 2;
   const frameHeight = docHeight + ROOM_Y * 2;
+  // Inside the sample's inked edge (its rect at 6 on 1000, stroked 10 wide).
+  const inkInset = Math.ceil(docWidth * 0.008);
+  const lineRadius = radius + LINE_GAP;
+  const outline = roundedRectPerimeter(docWidth + LINE_GAP * 2, docHeight + LINE_GAP * 2, lineRadius);
   const docBox: ViewStyle = { position: 'absolute', left: ROOM_X, top: ROOM_Y, width: docWidth, height: docHeight };
 
   const arrive = useRef(new Animated.Value(0)).current;
   const clock = useRef(new Animated.Value(0)).current;
+  // The hold line: an SVG stroke cannot ride the native driver, so it runs
+  // on JS, as a few plain eased timings started with the loop.
+  const lineTrace = useRef(new Animated.Value(0)).current;
+  const lineOpacity = useRef(new Animated.Value(0)).current;
   const seconds = scanLoopSeconds(twoSided);
 
   useEffect(() => {
@@ -123,9 +135,34 @@ export function DocumentScanPreview({
         }),
       ),
     ]);
+    const beats = traceBeats(twoSided);
+    const timing = (value: Animated.Value, toValue: number, seconds: number, easing = Easing.linear) =>
+      Animated.timing(value, { toValue, duration: seconds * 1000, easing, useNativeDriver: false });
+    // A fresh composite per side: one animation object is not started twice.
+    const oneSide = () =>
+      Animated.sequence([
+        Animated.parallel([
+          timing(lineOpacity, 1, beats.fadeIn, Easing.out(Easing.quad)),
+          timing(lineTrace, 1, beats.draw, Easing.inOut(Easing.cubic)),
+        ]),
+        Animated.delay(beats.hold * 1000),
+        timing(lineOpacity, 0, Math.min(0.2, beats.gap)),
+        timing(lineTrace, 0, 0),
+        Animated.delay(Math.max(0, beats.gap - 0.2) * 1000),
+      ]);
+    const line = Animated.sequence([
+      Animated.delay(SCAN_COMING_IN_S * 1000),
+      Animated.loop(Animated.sequence(Array.from({ length: beats.sides }, oneSide))),
+    ]);
+    lineTrace.setValue(0);
+    lineOpacity.setValue(0);
     run.start();
-    return () => run.stop();
-  }, [reduceMotion, seconds, arrive, clock]);
+    line.start();
+    return () => {
+      run.stop();
+      line.stop();
+    };
+  }, [reduceMotion, seconds, twoSided, arrive, clock, lineTrace, lineOpacity]);
 
   // Every moving part as an interpolation of the loop's clock.
   const motion = useMemo(() => {
@@ -141,8 +178,6 @@ export function DocumentScanPreview({
     return {
       stageOpacity: arriving((look) => look.opacity),
       stageScale: arriving((look) => look.scale),
-      bandOpacity: along((f) => f.bandOpacity),
-      bandY: along((f) => f.bandAt * docHeight - (TRAIL + EDGE)),
       frontAngle: turn((f) => f.angle),
       backAngle: turn((f) => f.angle - 180),
       frontShown: along((f) => (frontShows(f.angle) ? 1 : 0)),
@@ -164,24 +199,31 @@ export function DocumentScanPreview({
         docBox,
         {
           borderRadius: radius,
-          backgroundColor: '#FFFFFF',
           opacity: side === 'front' ? motion.frontShown : motion.backShown,
           transform: [
             { perspective: 900 },
             { rotateY: side === 'front' ? motion.frontAngle : motion.backAngle },
             { scale: motion.lift },
           ],
-          shadowColor: '#000000',
-          shadowOpacity: 0.3,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 10 },
-          elevation: 6,
         },
       ]}
     >
       {/* The sample is printed a little see-through for the camera; here it
-          sits on white, as a document does. */}
+          sits on white, as a document does. The white is tucked inside the
+          sample's own inked edge, and there is no shadow: either showed as a
+          thin line round the document (user, 2026-12-02). */}
       <View style={{ flex: 1, borderRadius: radius, overflow: 'hidden' }}>
+        <View
+          style={{
+            position: 'absolute',
+            left: inkInset,
+            top: inkInset,
+            right: inkInset,
+            bottom: inkInset,
+            borderRadius: Math.max(0, radius - inkInset),
+            backgroundColor: '#FFFFFF',
+          }}
+        />
         <SpecimenImage xml={xml} width={docWidth} height={docHeight} turned={turned} />
         <Glint width={docWidth} height={docHeight} opacity={motion.glintOpacity} x={motion.glintX} />
       </View>
@@ -233,52 +275,35 @@ export function DocumentScanPreview({
         >
           {face(front, 'front')}
           {twoSided ? face(back, 'back') : null}
-          {/* The band of light that reads it, inside its edges. */}
-          <View style={[docBox, { borderRadius: radius, overflow: 'hidden' }]}>
-            <Animated.View
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: 0,
-                height: TRAIL + EDGE,
-                opacity: motion.bandOpacity,
-                transform: [{ translateY: motion.bandY }],
-              }}
-            >
-              <Svg width={docWidth} height={TRAIL}>
-                <Defs>
-                  <LinearGradient id="toden-scan-trail" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={colors.success} stopOpacity={0} />
-                    <Stop offset="1" stopColor={colors.success} stopOpacity={0.28} />
-                  </LinearGradient>
-                </Defs>
-                <Rect x={0} y={0} width={docWidth} height={TRAIL} fill="url(#toden-scan-trail)" />
-              </Svg>
-              <View
-                style={{
-                  height: EDGE,
-                  backgroundColor: colors.success,
-                  // The edge glows on iOS; Android draws only black shadows,
-                  // so it has the bright line alone.
-                  ...(Platform.OS === 'ios'
-                    ? {
-                        shadowColor: colors.success,
-                        shadowOpacity: 1,
-                        shadowRadius: 5,
-                        shadowOffset: { width: 0, height: 0 },
-                      }
-                    : null),
-                }}
-              />
-            </Animated.View>
-          </View>
         </Animated.View>
         {/* The camera's frame marks, as the viewfinder draws them. */}
         {mark('tl')}
         {mark('tr')}
         {mark('bl')}
         {mark('br')}
+        {/* The hold line: round the document as it is read, then closed while
+            the tick shows, as the camera draws it (white on a dark sheet, the
+            text colour on a light one, so it shows on either). */}
+        {reduceMotion ? null : (
+          <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={frameWidth} height={frameHeight}>
+            <AnimatedOutline
+              d={roundedRectPath(
+                ROOM_X - LINE_GAP,
+                ROOM_Y - LINE_GAP,
+                docWidth + LINE_GAP * 2,
+                docHeight + LINE_GAP * 2,
+                lineRadius,
+              )}
+              stroke={colors.textDark}
+              strokeWidth={LINE_STROKE}
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={`${outline} ${outline}`}
+              strokeDashoffset={lineTrace.interpolate({ inputRange: [0, 1], outputRange: [outline, 0] })}
+              opacity={lineOpacity}
+            />
+          </Svg>
+        )}
         {/* After each read, as in the liveness check: a light green cover over
             the document, and a tick. */}
         <Animated.View
@@ -295,11 +320,6 @@ export function DocumentScanPreview({
               justifyContent: 'center',
               opacity: motion.tickOpacity,
               transform: [{ scale: motion.tickScale }],
-              shadowColor: '#000000',
-              shadowOpacity: 0.2,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 6 },
-              elevation: 6,
             }}
           >
             <Svg width={28} height={28} viewBox="0 0 24 24">

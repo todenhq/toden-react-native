@@ -1,9 +1,11 @@
-import React, { createContext, useContext, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
 
 import { createVerificationStore, effectiveCountry, type VerificationState, type VerificationStore } from '../store/verificationStore';
 import type { ResolvedVerificationConfig, SupportedCountry } from '../types/config';
 import type { ServerConfigState } from '../store/serverConfig';
+import type { MountedWorkflow } from '../services/workflowGate';
+import { preloadFlowVoice } from '../liveness/voicePreload';
 import { UiThemeProvider } from './theme-provider';
 
 // ---------------------------------------------------------------------------
@@ -33,21 +35,40 @@ function useRuntime(): RuntimeValue {
 }
 
 export function VerificationRuntimeProvider({
-  config,
+  config: mountConfig,
   serverConfig,
+  workflow,
   children,
 }: {
   config: ResolvedVerificationConfig;
   /** Preloaded from a resolved workflow — skips the flow's own `/config` call. */
   serverConfig?: ServerConfigState;
+  /** The workflow version resolved, when the mount resolved one. */
+  workflow?: MountedWorkflow;
   children: React.ReactNode;
 }): React.ReactElement {
   // The store is created once per provider instance (per modal launch).
   const storeRef = useRef<VerificationStore | null>(null);
   if (storeRef.current === null) {
-    storeRef.current = createVerificationStore(config, serverConfig);
+    storeRef.current = createVerificationStore(mountConfig, serverConfig, workflow);
   }
   const store = storeRef.current;
+
+  // The config screens read is the STORE's, not the mount's: a session resumed
+  // on another workflow version switches the store to its pinned config
+  // (store/session.ts), and the screens, the theme and the store must all walk
+  // that one flow. Reading it here keeps the store, its session and its
+  // entries in place rather than remounting them.
+  const config = useStore(store, (s) => s.config);
+
+  // The pinned version may name another voice than the one prefetched at
+  // mount (components/useWorkflowMount.ts), so its clips start downloading too.
+  useEffect(() => {
+    if (config !== mountConfig) preloadFlowVoice(config);
+    // Only a switch of the store's config needs this; the mount's own config
+    // was preloaded when it resolved.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config]);
 
   const value = useMemo<RuntimeValue>(() => ({ store, config }), [store, config]);
 

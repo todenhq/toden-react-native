@@ -24,6 +24,14 @@ export interface DocumentCapturePreview {
   back?: string;
   frontRecording?: string;
   backRecording?: string;
+  /**
+   * The photos were last checked against ANOTHER country (store/document-
+   * country.ts, the country hint): Continue on the reopened review runs the
+   * capture check again, on the uploads already made, instead of moving
+   * straight on. A cut-off or faceless photo must not ride through a country
+   * change unchecked.
+   */
+  recheck?: boolean;
 }
 
 /**

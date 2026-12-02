@@ -16,12 +16,14 @@ import { latchBrightScreen } from '../lib/bright-screen';
 // theme and the brightness back; the sheet does the restoring.
 // ---------------------------------------------------------------------------
 
-export function useLivenessCameraOn(cameraOnScreen: boolean): void {
+export function useLivenessCameraOn(cameraOnScreen: boolean, cameraDone = false): void {
   const store = useVerificationStore();
   const setOn = useStore(store, (s) => s.setLivenessCameraOn);
   // Scoped to this mount: a fresh visit to the step starts unlatched.
   const latched = useRef(false);
-  latched.current = latchBrightScreen(latched.current, cameraOnScreen);
+  // The selfie taken and being checked: there is no face left to light, so the
+  // latch drops and the flow goes back to its own theme. A retake latches again.
+  latched.current = latchBrightScreen(latched.current, cameraOnScreen, cameraDone);
   const on = latched.current;
   useEffect(() => {
     setOn(on);

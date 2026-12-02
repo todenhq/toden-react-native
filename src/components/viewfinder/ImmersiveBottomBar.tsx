@@ -8,7 +8,7 @@ import { useText } from '../../i18n';
 import { UiText } from '../Typography';
 import { Icon, type IconName } from '../Icon';
 import { Spinner } from '../Spinner';
-import { IMMERSIVE_GLASS, primaryOnDark, type HintTone } from './immersiveGlass';
+import { IMMERSIVE_GLASS, type HintTone } from './immersiveGlass';
 import {
   BOTTOM_OFFSET,
   BOTTOM_ROW_HEIGHT,
@@ -40,16 +40,24 @@ const TORCH_CAPTION_OFF = 'Light';
 const TORCH_CAPTION_ON = 'Light on';
 const UPLOAD_HINT = 'Choose a photo of your document instead of using the camera.';
 
-const TONE_ICON: Record<HintTone, IconName> = {
-  neutral: 'scan-line',
-  action: 'info',
+/** The glyph on the white shutter: a deep grey, quiet but clear (well over 4.5:1 on white). */
+const SHUTTER_GLYPH = 'rgba(12,14,22,0.72)';
+
+/**
+ * The icon beside an instruction, only where it adds meaning (redesign
+ * 2026-12-02): a warning when the person must fix something, a tick once the
+ * document is held. A plain instruction stands on its words alone.
+ */
+const TONE_ICON: Record<HintTone, IconName | null> = {
+  neutral: null,
+  action: null,
   ready: 'circle-check',
   warning: 'alert',
 };
 
 /**
- * The capture gate's live instruction, on the glass. The icon's colour carries
- * the state, so the words stay white and legible over any scene.
+ * The capture gate's live instruction, on the glass. The words always say what
+ * to do, white and legible over any scene; colour is never the only signal.
  */
 export function HintPill({
   hint,
@@ -61,14 +69,9 @@ export function HintPill({
   maxWidth: DimensionValue;
 }): React.ReactElement {
   const { colors } = useTheme();
-  const toneColour =
-    tone === 'ready'
-      ? colors.success
-      : tone === 'warning'
-        ? colors.warning
-        : tone === 'action'
-          ? primaryOnDark(colors.primary)
-          : 'rgba(255,255,255,0.7)';
+  // Amber for a warning (the words say what is wrong too); white otherwise.
+  const toneColour = tone === 'warning' ? colors.warning : IMMERSIVE_GLASS.text;
+  const icon = TONE_ICON[tone];
 
   // VoiceOver has no live regions: say a new instruction as it arrives.
   const said = useRef(hint);
@@ -97,7 +100,7 @@ export function HintPill({
         backgroundColor: IMMERSIVE_GLASS.fill,
       }}
     >
-      <Icon name={TONE_ICON[tone]} size={16} color={toneColour} />
+      {icon ? <Icon name={icon} size={16} color={toneColour} /> : null}
       <UiText
         variant="label"
         color={IMMERSIVE_GLASS.text}
@@ -196,6 +199,7 @@ export function BottomBar({
   bottomInset,
   shutterIcon = 'scan-line',
   uploadHint = UPLOAD_HINT,
+  showProgress = true,
 }: {
   allowUpload: boolean;
   onUpload: () => void;
@@ -213,6 +217,8 @@ export function BottomBar({
   shutterIcon?: IconName;
   /** The upload button's screen-reader hint, for a photo that is not of a document. */
   uploadHint?: string;
+  /** The dwell round the shutter. Off where the guide draws it round the frame. */
+  showProgress?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
@@ -250,7 +256,7 @@ export function BottomBar({
       <View style={SLOT}>
         {/* The dwell, drawn around the shutter: someone holding steady can see
             it working instead of wondering whether to press. */}
-        {progress > 0 && progress < 1 ? (
+        {showProgress && progress > 0 && progress < 1 ? (
           <Svg width={ring} height={ring} style={{ position: 'absolute', top: -4 }}>
             <Circle
               cx={ring / 2}
@@ -273,7 +279,12 @@ export function BottomBar({
           accessibilityRole="button"
           accessibilityLabel={blockedHint ? `Capture photo. ${blockedHint}` : 'Capture photo'}
           accessibilityState={{ disabled: busy || !ready }}
-          style={({ pressed }) => ({
+          // The camera's own shutter (redesign 2026-12-02): a white ring and a
+          // disc that shrinks a little under the finger. Ready, the disc is
+          // solid white; held back (corners not yet in the frame), it is
+          // hollow glass, so "not yet" reads as a shape, not a grey blob, and
+          // its label says why.
+          style={{
             width: SHUTTER_SIZE,
             height: SHUTTER_SIZE,
             borderRadius: radius.full,
@@ -282,21 +293,30 @@ export function BottomBar({
             backgroundColor: 'transparent',
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: busy ? 0.6 : pressed ? 0.85 : 1,
-          })}
+            opacity: busy ? 0.8 : 1,
+          }}
         >
-          <View
-            style={{
-              width: 62,
-              height: 62,
-              borderRadius: radius.full,
-              backgroundColor: ready ? colors.primary : colors.gray400,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {busy ? <Spinner color="#FFFFFF" /> : <Icon name={shutterIcon} size={26} color="#FFFFFF" />}
-          </View>
+          {({ pressed }) => {
+            const solid = busy || ready;
+            return (
+              <View
+                style={{
+                  width: pressed ? 58 : 64,
+                  height: pressed ? 58 : 64,
+                  borderRadius: radius.full,
+                  backgroundColor: solid ? '#FFFFFF' : IMMERSIVE_GLASS.fill,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {busy ? (
+                  <Spinner color={SHUTTER_GLYPH} />
+                ) : (
+                  <Icon name={shutterIcon} size={24} color={solid ? SHUTTER_GLYPH : IMMERSIVE_GLASS.caption} />
+                )}
+              </View>
+            );
+          }}
         </Pressable>
       </View>
 

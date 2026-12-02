@@ -21,6 +21,7 @@ import type { DocumentPeopleAction } from '../config/documentPeople';
 import type { ServerConfigState } from './serverConfig';
 import type { CaptureIntegrity, LivenessVideoReport } from '../liveness/integritySignals';
 import type { MrzScan } from '../mrz/parse';
+import type { DocumentCaptureSide } from '../services/api-types';
 import type { EmrtdReadResult } from '../emrtd';
 import type { SelfieUploadState } from '../lib/selfie-upload-wait';
 import type { SilentCaptureFrame, SilentCaptureMoment } from '../lib/silentCapture';
@@ -404,12 +405,29 @@ export interface VerificationState {
    */
   multiIdHeldSlots: MultiIdSlot[];
   /**
+   * Multi-ID: what a later check held when the applicant stepped back out of
+   * it, by its place in the run, so walking forward to it again finds the
+   * same ID with its number and photos still there (user, 2026-12-02: the
+   * BVN was empty again after Back to consent and forward). Put back only
+   * when that check picks the same ID; dropped when it is committed or the
+   * country changes. In memory only.
+   */
+  multiIdDrafts?: Record<number, MultiIdSlot>;
+  /**
    * Multi-ID: the review of the ID being captured, handed over by the capture
    * screen as it leaves, so Back into this ID reopens on it rather than the
    * camera. Moved into the ID's slot on commit and back out on uncommit. In
    * memory only, never saved with the progress; null on a single-ID run.
    */
   documentPreview: DocumentCapturePreview | null;
+  /**
+   * "Choose another country" on a document from another country that this
+   * flow offers: the document's country, its review and its uploads, held
+   * until the next country pick (store/document-country.ts). Picking exactly
+   * that country brings them back; any other pick drops them. In memory only;
+   * null otherwise and always on a multi-ID run.
+   */
+  documentCountryHint: import('./document-country').DocumentCountryHint | null;
   /**
    * The captured selfie's local file path, kept CENTRALLY (the liveness
    * screen's own state dies with it on unmount) so leaving the step and
@@ -485,8 +503,9 @@ export interface VerificationState {
   questionnaireAnswers: QuestionnaireAnswers;
   /**
    * The bank account the person named (config/bankAccount.ts); null until they
-   * do, or when they skipped an optional step. Never saved with session
-   * progress: an account number is not left on a resumable record.
+   * do, or when they skipped an optional step. Saved with session progress,
+   * like the ID number, so a resumed run still submits it, and restored
+   * validate-and-drop (lib/bankAccountResume.ts).
    */
   bankAccount: import('../config/bankAccount').BankAccountEntry | null;
   /** Business (KYB) registry details. Unused on an individual flow. */
@@ -535,6 +554,12 @@ export interface VerificationState {
    * server checks the chip's own DG1 against.
    */
   mrzScan: MrzScan | null;
+  /**
+   * The document side {@link mrzScan} was read from, or null when unknown (the
+   * chip step's own scan). A retake of the other side keeps the code: on a
+   * two-sided ID, retaking the back must not drop a code read off the front.
+   */
+  mrzScanSide: DocumentCaptureSide | null;
   /** What the chip returned. Absent when it was skipped or unreadable. */
   chipData: EmrtdReadResult | null;
   /** Which kind of document was uploaded as proof of address. */
@@ -597,6 +622,21 @@ export interface VerificationState {
    *  later evidence may correct it. Mirrors the web SDK's SET_COUNTRY_AUTO. */
   setCountryAuto: (country: string) => void;
   setIdType: (idType: IdType) => void;
+  /**
+   * Select the country a captured document names WITHOUT clearing the ID
+   * type, the photos, the uploads or the capture state (the capture check's
+   * "Switch to {country}", store/document-country.ts). No change when
+   * `idType` is not the selected ID or is not offered in that country.
+   */
+  switchDocumentCountry: (country: string, idType: string) => void;
+  /**
+   * Remember the document's country, its review and its uploads before
+   * leaving for the country picker, so a pick of exactly that country keeps
+   * them (store/document-country.ts). The uploads leave `mediaIds` meanwhile.
+   */
+  holdDocumentCountryHint: (country: string, preview: DocumentCapturePreview) => void;
+  /** Forget a reopened review once the capture screen has taken it. */
+  clearDocumentPreview: () => void;
   setIdNumber: (idNumber: string) => void;
   /** Commit the current slot's evidence (with its kept review) and move to
    *  the next check. */
@@ -693,7 +733,21 @@ export interface VerificationState {
   setCaptureIntegrity: (integrity: CaptureIntegrity) => void;
   /** Whether the liveness recording reached the server; merged into the claim. */
   setLivenessVideoReport: (report: LivenessVideoReport) => void;
-  setMrzScan: (scan: MrzScan) => void;
+  /** Records the photo page's code, with the side it was read from when known. */
+  setMrzScan: (scan: MrzScan, side?: DocumentCaptureSide | null) => void;
+  /**
+   * The chip's access key the server's capture check read off the zone, taken
+   * as the photo page's code only when none is held and the chip step runs:
+   * it stands in for a missed on-device read and never replaces one. `side` is
+   * the side the answering check was asked about.
+   */
+  adoptCheckedMrzScan: (scan: MrzScan, side?: DocumentCaptureSide | null) => void;
+  /**
+   * Drops the photo page's code: the document is being photographed again.
+   * With `retakenSide`, only that side is: a code read off the other side
+   * stays (one of unknown side goes).
+   */
+  clearMrzScan: (retakenSide?: DocumentCaptureSide) => void;
   setChipData: (data: EmrtdReadResult) => void;
   setProofOfAddress: (mediaId: string, docType: PoaDocumentType, fileName: string) => void;
   /** The kind picked on the Proof of Address step, before (or without) a file. */
