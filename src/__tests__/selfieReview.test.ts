@@ -81,14 +81,14 @@ describe('sceneOnReview', () => {
     expect(gaps.top && gaps.bottom).toBe(true);
   });
 
-  it('moves a face that had drifted back to the centre where the picture allows', () => {
+  it('keeps a face that had drifted where the camera had it, not moved to the centre (2026-12-08)', () => {
     const frame = SCREENS.phone!;
     const window = windowRect(frame);
     const face = faceBox(frame, STILL, 0.6, 0.47);
-    const at = sceneOnReview(STILL, face, frame, window);
-    expect(at.x + (face.x + face.width / 2) * at.width).toBeCloseTo(frame.width / 2, 6);
-    const gaps = uncovered(at, frame);
-    expect(gaps.left || gaps.right).toBe(false);
+    const at = sceneOnReview(STILL, face, frame, window, 1.19);
+    // Drawn where the magnified camera drew it: centred on the screen.
+    expect(at.x).toBeCloseTo((frame.width - at.width) / 2, 6);
+    expect(at.y).toBeCloseTo((frame.height - at.height) / 2, 6);
   });
 });
 

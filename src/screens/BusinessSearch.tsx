@@ -113,7 +113,7 @@ export function BusinessSearch({
       <UiInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Search by company name"
+        placeholder={t('business.search.placeholder')}
         autoCorrect={false}
         prefix={<Icon name="search" size={16} color={colors.textMuted} />}
       />
@@ -121,7 +121,7 @@ export function BusinessSearch({
       {/* The spinner lives IN the button, as on web — a separate spinner row
           pushed the results down and said the same thing twice. */}
       <UiButton
-        label={searching ? 'Searching…' : 'Search'}
+        label={searching ? t('business.search.searching') : t('business.search.button')}
         leadingIcon={searching ? undefined : 'search'}
         loading={searching}
         onPress={() => void run()}
@@ -142,8 +142,7 @@ export function BusinessSearch({
 
       {state.phase === 'results' && state.hits.length === 0 && (
         <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: 12 }}>
-          Nothing found under that name. Try a shorter version of it, or enter the details
-          yourself.
+          {t('business.search.noResults')}
         </UiText>
       )}
 
@@ -151,8 +150,8 @@ export function BusinessSearch({
         <View style={{ marginTop: 12 }}>
           <UiAlert
             variant="warning"
-            title="Search is unavailable"
-            message="We could not reach the company register just now. Try again, or enter the details yourself and we will check them when you submit."
+            title={t('business.search.unavailableTitle')}
+            message={t('business.search.unavailableBody')}
           />
         </View>
       )}

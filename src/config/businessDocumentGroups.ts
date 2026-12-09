@@ -10,12 +10,14 @@
 // config/business_document_groups.dart. Change all four together.
 //
 // The group titles and step copy are not customisable texts (the shared
-// contract in customisable_texts_vectors.json does not name them), so they
-// live here as this SDK's own wording, matching the web defaults.
+// contract in customisable_texts_vectors.json does not name them): fixed
+// texts (i18n/fixed/business.ts) under the web SDK's keys.
 // ---------------------------------------------------------------------------
 
 import type { BusinessDocumentKey, WorkflowBusinessConfig } from '../types/business';
 import { resolveBusinessDocumentTypes } from './businessSteps';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export type BusinessDocumentGroupKey =
   | 'legal_presence'
@@ -63,23 +65,23 @@ export const BUSINESS_DOCUMENT_GROUP_OF: Record<BusinessDocumentKey, BusinessDoc
   other: 'other',
 };
 
-/** Group titles: the web SDK's business.documents.group.* defaults. */
-const GROUP_TITLES: Record<BusinessDocumentGroupKey, string> = {
-  legal_presence: 'Legal presence',
-  company_details: 'Company details',
-  ownership: 'Ownership structure',
-  representative_authorisation: 'Authority to represent the business',
-  address: 'Business address',
-  financial: 'Financial statements',
-  tax: 'Tax registration',
-  regulatory: 'Licences and permits',
-  other: 'Other documents',
+/** Group titles: the web SDK's business.documents.group.* keys. */
+const GROUP_TITLE_KEYS: Record<BusinessDocumentGroupKey, string> = {
+  legal_presence: 'business.documents.group.legalPresence',
+  company_details: 'business.documents.group.companyDetails',
+  ownership: 'business.documents.group.ownership',
+  representative_authorisation: 'business.documents.group.representativeAuthorisation',
+  address: 'business.documents.group.address',
+  financial: 'business.documents.group.financial',
+  tax: 'business.documents.group.tax',
+  regulatory: 'business.documents.group.regulatory',
+  other: 'business.documents.group.other',
 };
 
 /** A group's display title, or null for a group this build does not know. */
-export function businessDocumentGroupTitle(key: string): string | null {
-  return Object.prototype.hasOwnProperty.call(GROUP_TITLES, key)
-    ? GROUP_TITLES[key as BusinessDocumentGroupKey]
+export function businessDocumentGroupTitle(key: string, t: TextFn = defaultText): string | null {
+  return Object.prototype.hasOwnProperty.call(GROUP_TITLE_KEYS, key)
+    ? t(GROUP_TITLE_KEYS[key as BusinessDocumentGroupKey])
     : null;
 }
 
@@ -92,14 +94,17 @@ export interface BusinessDocumentGroup {
 }
 
 /** The groups this flow asks for, in order. Empty when documents are off. */
-export function businessDocumentGroups(business: WorkflowBusinessConfig | undefined): BusinessDocumentGroup[] {
-  const slots = resolveBusinessDocumentTypes(business);
+export function businessDocumentGroups(
+  business: WorkflowBusinessConfig | undefined,
+  t: TextFn = defaultText,
+): BusinessDocumentGroup[] {
+  const slots = resolveBusinessDocumentTypes(business, t);
   return BUSINESS_DOCUMENT_GROUP_ORDER.flatMap((key) => {
     const inGroup = slots.filter((s) => (BUSINESS_DOCUMENT_GROUP_OF[s.key] ?? 'other') === key);
     if (inGroup.length === 0) return [];
     // The 'other' group holds one document whose name the organisation wrote,
     // so that name is a better title than "Other documents".
-    const title = key === 'other' && inGroup.length === 1 ? inGroup[0]!.label : GROUP_TITLES[key];
+    const title = key === 'other' && inGroup.length === 1 ? inGroup[0]!.label : t(GROUP_TITLE_KEYS[key]);
     return [{
       key,
       title,

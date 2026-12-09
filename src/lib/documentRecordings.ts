@@ -5,8 +5,10 @@
 // is a wrong answer, not just untidy evidence. Two rules keep them paired:
 //
 //  • Every capture of a side gets a new number. A recording upload is stored
-//    only while the capture it was made for is still that side's capture, so a
-//    slow upload of a replaced capture can never land beside the new photo.
+//    only while the capture it was made for is still that side's capture, and
+//    only beside the still it was captured with, so a slow upload of a
+//    replaced capture can never land beside the new photo. The submission
+//    waits for an upload still on its way (lib/documentRecordingUploads.ts).
 //  • Continue clears every document media id before uploading, then sets each
 //    side's still and recording from this capture only. A retake with no
 //    recording (a gallery photo, a clip that would not compress or upload, the
@@ -17,6 +19,8 @@
 // Pure, so the pairing is tested without a camera (documentRecordings.test.ts).
 
 import type { MediaIdKey } from '../store/state';
+import type { UploadCapture } from '../services/api-types';
+import type { PendingDocumentRecording } from './documentRecordingUploads';
 
 export type DocumentRecordingSide = 'front' | 'back';
 
@@ -29,26 +33,34 @@ export const DOCUMENT_MEDIA_KEYS: MediaIdKey[] = [
 ];
 
 const STILL_KEY: Record<DocumentRecordingSide, MediaIdKey> = { front: 'documentFront', back: 'documentBack' };
-const RECORDING_KEY: Record<DocumentRecordingSide, MediaIdKey> = {
-  front: 'documentFrontVideo',
-  back: 'documentBackVideo',
-};
 
-/** One side's current capture: its recording (or none) and its number. */
+/** One side's current capture: its recording (or none), its number, and how
+ *  its photo was taken (the SDK's camera, or a picked file), which its upload
+ *  tells the server. */
 export interface SideRecording {
   path: string | null;
   capture: number;
+  source: UploadCapture | null;
 }
 
 export type SideRecordings = Record<DocumentRecordingSide, SideRecording>;
 
 export function emptySideRecordings(): SideRecordings {
-  return { front: { path: null, capture: 0 }, back: { path: null, capture: 0 } };
+  return {
+    front: { path: null, capture: 0, source: null },
+    back: { path: null, capture: 0, source: null },
+  };
 }
 
-/** A new capture of [side]: its own recording, or null for a gallery photo. */
-export function recordCapture(recordings: SideRecordings, side: DocumentRecordingSide, path: string | null): void {
-  recordings[side] = { path, capture: recordings[side].capture + 1 };
+/** A new capture of [side]: its own recording, or null for a gallery photo,
+ *  and how its photo was taken (null when nothing was). */
+export function recordCapture(
+  recordings: SideRecordings,
+  side: DocumentRecordingSide,
+  path: string | null,
+  source: UploadCapture | null = null,
+): void {
+  recordings[side] = { path, capture: recordings[side].capture + 1, source };
 }
 
 /** The side was retaken: nothing captured yet, and any upload in flight is stale. */
@@ -63,19 +75,28 @@ export interface CapturedDocumentSide {
   recording: string | null;
   /** The capture number when Continue was pressed. */
   capture: number;
+  /** How the still was taken; null when not known. */
+  source: UploadCapture | null;
 }
 
 export interface DocumentUploadDeps {
-  /** Uploads a still; throws when it cannot (the step shows the error). */
-  uploadStill: (uri: string, side: DocumentRecordingSide) => Promise<string>;
+  /** Uploads a still, saying how it was taken; throws when it cannot (the step shows the error). */
+  uploadStill: (uri: string, side: DocumentRecordingSide, source: UploadCapture | null) => Promise<string>;
   /** Uploads a recording; null when it is skipped or fails (best-effort). */
   uploadRecording: (path: string, side: DocumentRecordingSide) => Promise<string | null>;
   setMediaId: (key: MediaIdKey, mediaId: string) => void;
   clearMediaIds: (keys: MediaIdKey[]) => void;
+  /** Files a landed recording beside the still it was captured with,
+   *  wherever that still is held by then (store/document-recording-landing.ts). */
+  attachRecording: (side: DocumentRecordingSide, stillMediaId: string, recordingMediaId: string) => void;
+  /** Registers a recording upload, so the submission can wait for it
+   *  (lib/documentRecordingUploads.ts). */
+  trackRecording: (pending: PendingDocumentRecording) => void;
   /** Whether [capture] is still [side]'s current capture. */
   isCurrent: (side: DocumentRecordingSide, capture: number) => boolean;
   /** How long Continue waits for a recording before moving on. The upload
-   *  keeps going after this and is stored if it lands in time. */
+   *  keeps going after this, is stored if it lands while its capture is still
+   *  the side's, and the submission waits for it, bounded. */
   recordingWaitMs: number;
 }
 
@@ -90,17 +111,19 @@ export async function uploadDocumentSides(
 ): Promise<{ side: DocumentRecordingSide; mediaId: string }[]> {
   deps.clearMediaIds(DOCUMENT_MEDIA_KEYS);
   const uploaded: { side: DocumentRecordingSide; mediaId: string }[] = [];
-  for (const { side, uri, recording, capture } of sides) {
-    const mediaId = await deps.uploadStill(uri, side);
+  for (const { side, uri, recording, capture, source } of sides) {
+    const mediaId = await deps.uploadStill(uri, side, source);
     deps.setMediaId(STILL_KEY[side], mediaId);
     uploaded.push({ side, mediaId });
     if (!recording) continue;
+    const isCurrent = () => deps.isCurrent(side, capture);
     const work = deps
       .uploadRecording(recording, side)
       .then((id) => {
-        if (id && deps.isCurrent(side, capture)) deps.setMediaId(RECORDING_KEY[side], id);
+        if (id && isCurrent()) deps.attachRecording(side, mediaId, id);
       })
       .catch(() => undefined);
+    deps.trackRecording({ side, stillMediaId: mediaId, isCurrent, landed: work });
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       work,

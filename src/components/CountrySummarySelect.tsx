@@ -8,6 +8,8 @@ import { UiText } from './Typography';
 import { FlagMark } from './CountryFlag';
 import { DialCodePicker } from './DialCodePicker';
 import { Icon } from './Icon';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // A country, picked from a summary row: a 40px round flag, a small caption over
@@ -34,6 +36,8 @@ export interface CountrySummaryCopy {
   noMatches: string;
   selected: string;
   yourLocation: string;
+  /** The tag on a suggested country (`suggested`). */
+  suggested?: string;
 }
 
 export function CountrySummarySelect({
@@ -42,6 +46,7 @@ export function CountrySummarySelect({
   onPick,
   label,
   geoCountry,
+  suggested,
   copy,
   disabled,
   accessibilityName,
@@ -54,6 +59,11 @@ export function CountrySummarySelect({
   label: string;
   /** The visitor's own country, from their IP, pinned when on offer. */
   geoCountry?: string | null;
+  /**
+   * Countries the sheet lists first, tagged `copy.suggested`, none of them
+   * picked: the ID's likely countries (lib/id-country-suggestions.ts).
+   */
+  suggested?: readonly string[];
   copy: CountrySummaryCopy;
   /** Settled and not to be changed (a register that has answered). */
   disabled?: boolean;
@@ -67,8 +77,14 @@ export function CountrySummarySelect({
   horizontalPadding?: number;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   const [open, setOpen] = useState(false);
-  const options = useMemo(() => countries.map((code) => ({ code, name: regionCountryName(code) })), [countries]);
+  const nameOf = (code: string): string => regionCountryName(code, language);
+  const options = useMemo(
+    () => countries.map((code) => ({ code, name: regionCountryName(code, language) })),
+    [countries, language],
+  );
   const geo = geoCountry?.toUpperCase() ?? null;
 
   const flag = value ? (
@@ -129,11 +145,11 @@ export function CountrySummarySelect({
     return (
       <View
         accessible
-        accessibilityLabel={`${accessibilityName ?? label}: ${regionCountryName(only)}`}
+        accessibilityLabel={t('general.country.fieldValue', { field: accessibilityName ?? label, value: nameOf(only) })}
         style={[row, disabled ? { backgroundColor: colors.backgroundSecondary } : null]}
       >
         <FlagMark country={only} size={48} />
-        {text(regionCountryName(only), false)}
+        {text(nameOf(only), false)}
       </View>
     );
   }
@@ -143,20 +159,23 @@ export function CountrySummarySelect({
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${accessibilityName ?? label}: ${value ? regionCountryName(value) : copy.placeholder}`}
+        accessibilityLabel={t('general.country.fieldValue', {
+          field: accessibilityName ?? label,
+          value: value ? nameOf(value) : copy.placeholder,
+        })}
         accessibilityHint={value ? copy.change : copy.choose}
         style={({ pressed }) => [row, pressed ? { borderColor: `${colors.primary}66`, backgroundColor: `${colors.primary}05` } : null]}
       >
         {flag}
-        {text(value ? regionCountryName(value) : copy.placeholder, !value)}
+        {text(value ? nameOf(value) : copy.placeholder, !value)}
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             gap: 4,
             paddingVertical: 4,
-            paddingLeft: 12,
-            paddingRight: 8,
+            paddingStart: 12,
+            paddingEnd: 8,
             borderRadius: radius.full,
             // Web's bg-primary/10, as a hex alpha on the brand colour.
             backgroundColor: `${colors.primary}1A`,
@@ -178,6 +197,8 @@ export function CountrySummarySelect({
         searchPlaceholder={copy.search}
         selectedTag={copy.selected}
         geoTag={copy.yourLocation}
+        suggested={suggested}
+        suggestedTag={copy.suggested}
         emptyText={copy.noMatches}
         title={label}
         onPick={(code) => {

@@ -9,7 +9,9 @@ import {
   isRetryableChipError,
   isRetryableStartError,
 } from './retry';
-import { NFC_SHEET_DONE, NFC_SHEET_FINISHING, nfcSheetMessage, nfcSheetWaitingMessage, type ChipDocument, type NfcReadStage } from './stages';
+import { nfcSheetDone, nfcSheetFinishing, nfcSheetMessage, nfcSheetWaitingMessage, type ChipDocument, type NfcReadStage } from './stages';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 import type { MrzKeyFields } from './crypto';
 
 // ---------------------------------------------------------------------------
@@ -46,6 +48,13 @@ export interface ChipReadOptions {
    * before — the whole capability null-degrades rather than failing.
    */
   aaChallenge?: AaChallenge;
+  /** The flow's texts, for the iOS sheet's lines. English when left out. */
+  t?: TextFn;
+  /**
+   * The iOS sheet's line when the read finally fails. Left out, the sheet
+   * shows the read's own reason (English).
+   */
+  failureMessage?: (err: unknown) => string;
 }
 
 /**
@@ -91,6 +100,7 @@ export async function readPassportChip(
     throw new EmrtdSessionError('This build cannot read NFC chips.', 'transport');
   }
 
+  const t = options.t ?? defaultText;
   const run = ++generation;
   const abandoned = (): boolean => generation !== run;
   const settle = (): Promise<void> =>
@@ -111,7 +121,7 @@ export async function readPassportChip(
       try {
         // Older installed builds predate this native method — narration is a
         // courtesy, never a reason to fail a read.
-        void native.updateSessionMessage(nfcSheetMessage(stage, options.document)).catch(() => undefined);
+        void native.updateSessionMessage(nfcSheetMessage(stage, options.document, t)).catch(() => undefined);
       } catch {
         // Method absent on this build.
       }
@@ -133,7 +143,7 @@ export async function readPassportChip(
       // what looked like a finished read — without an explanation, the natural
       // move is to take the document away, which forfeits the retry.
       await native.startSession(
-        partial ? NFC_SHEET_FINISHING : options.alertMessage ?? nfcSheetWaitingMessage(options.document),
+        partial ? nfcSheetFinishing(t) : options.alertMessage ?? nfcSheetWaitingMessage(options.document, t),
       );
     } catch (err) {
       // Opening can be refused TRANSIENTLY: iOS reports an immediate
@@ -168,7 +178,7 @@ export async function readPassportChip(
         if (abandoned()) throw cancelledError();
         continue;
       }
-      await native.stopSession(options.successMessage ?? NFC_SHEET_DONE);
+      await native.stopSession(options.successMessage ?? nfcSheetDone(t));
       return result;
     } catch (err) {
       lastError = err;
@@ -183,9 +193,11 @@ export async function readPassportChip(
         .stopSession(
           willRetry || partial
             ? ''
-            : err instanceof EmrtdSessionError
-              ? err.message
-              : 'Could not read the chip',
+            : options.failureMessage
+              ? options.failureMessage(err)
+              : err instanceof EmrtdSessionError
+                ? err.message
+                : t('nfc.sheet.failed'),
         )
         .catch(() => undefined);
 

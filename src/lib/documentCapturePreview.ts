@@ -15,6 +15,7 @@
 // config/document_capture_preview.dart.
 
 import type { VerificationMediaIds } from '../store/state';
+import type { UploadCapture } from '../services/api-types';
 import { emptySideRecordings, recordCapture, type SideRecordings } from './documentRecordings';
 
 export interface DocumentCapturePreview {
@@ -24,6 +25,9 @@ export interface DocumentCapturePreview {
   back?: string;
   frontRecording?: string;
   backRecording?: string;
+  /** How each photo was taken, so a retake of the other side still says it. */
+  frontSource?: UploadCapture;
+  backSource?: UploadCapture;
   /**
    * The photos were last checked against ANOTHER country (store/document-
    * country.ts, the country hint): Continue on the reopened review runs the
@@ -60,8 +64,8 @@ export function documentPreviewToRestore(state: {
  */
 export function restoredRecordings(preview: DocumentCapturePreview): SideRecordings {
   const recordings = emptySideRecordings();
-  recordCapture(recordings, 'front', preview.frontRecording ?? null);
-  if (preview.back) recordCapture(recordings, 'back', preview.backRecording ?? null);
+  recordCapture(recordings, 'front', preview.frontRecording ?? null, preview.frontSource ?? null);
+  if (preview.back) recordCapture(recordings, 'back', preview.backRecording ?? null, preview.backSource ?? null);
   return recordings;
 }
 
@@ -79,5 +83,7 @@ export function keptDocumentPreview(
     ...(back ? { back } : {}),
     ...(recordings.front.path ? { frontRecording: recordings.front.path } : {}),
     ...(back && recordings.back.path ? { backRecording: recordings.back.path } : {}),
+    ...(recordings.front.source ? { frontSource: recordings.front.source } : {}),
+    ...(back && recordings.back.source ? { backSource: recordings.back.source } : {}),
   };
 }

@@ -85,7 +85,7 @@ export function BrandBar({
           shadowRadius: 4,
           shadowOffset: { width: 0, height: 1 },
           elevation: 1,
-          marginRight: spacing.sm,
+          marginEnd: spacing.sm,
           alignItems: 'center',
           justifyContent: 'center',
         }}

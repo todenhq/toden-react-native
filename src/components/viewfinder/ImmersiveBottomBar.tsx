@@ -32,13 +32,9 @@ const SLOT = { flex: 1, height: SHUTTER_SIZE, alignItems: 'center', justifyConte
 /** Grows the 52 side buttons to a 60 target. */
 const SIDE_HIT_SLOP = 4;
 
-// Short captions under the side buttons. Hard-coded beside the other fixed
-// camera strings ("Capture photo", "Go back"): a catalogue key would have to be
-// added to the shared customisable-texts contract, which every SDK must match.
-const UPLOAD_CAPTION = 'Upload';
-const TORCH_CAPTION_OFF = 'Light';
-const TORCH_CAPTION_ON = 'Light on';
-const UPLOAD_HINT = 'Choose a photo of your document instead of using the camera.';
+// Short captions under the side buttons, and the other fixed camera words:
+// fixed texts (i18n/fixed/capture.ts), outside the shared customisable-texts
+// contract, read through t() so they are translated.
 
 /** The glyph on the white shutter: a deep grey, quiet but clear (well over 4.5:1 on white). */
 const SHUTTER_GLYPH = 'rgba(12,14,22,0.72)';
@@ -198,7 +194,7 @@ export function BottomBar({
   onToggleTorch,
   bottomInset,
   shutterIcon = 'scan-line',
-  uploadHint = UPLOAD_HINT,
+  uploadHint,
   showProgress = true,
 }: {
   allowUpload: boolean;
@@ -245,9 +241,9 @@ export function BottomBar({
         {allowUpload ? (
           <SideButton
             icon="image"
-            caption={UPLOAD_CAPTION}
+            caption={t('uploadDocument.camera.uploadCaption')}
             label={t('uploadDocument.camera.uploadInstead')}
-            hint={uploadHint}
+            hint={uploadHint ?? t('uploadDocument.camera.uploadHint')}
             onPress={onUpload}
           />
         ) : null}
@@ -277,7 +273,7 @@ export function BottomBar({
           onPress={() => { logControl('capture.shutter', 'Take photo'); onCapture(); }}
           disabled={busy || !ready}
           accessibilityRole="button"
-          accessibilityLabel={blockedHint ? `Capture photo. ${blockedHint}` : 'Capture photo'}
+          accessibilityLabel={blockedHint ? t('uploadDocument.camera.captureBlocked', { hint: blockedHint }) : t('uploadDocument.camera.capture')}
           accessibilityState={{ disabled: busy || !ready }}
           // The camera's own shutter (redesign 2026-12-02): a white ring and a
           // disc that shrinks a little under the finger. Ready, the disc is
@@ -324,8 +320,8 @@ export function BottomBar({
         {hasTorch ? (
           <SideButton
             icon={torch ? 'zap' : 'zap-off'}
-            caption={torch ? TORCH_CAPTION_ON : TORCH_CAPTION_OFF}
-            label={torch ? 'Turn off the torch' : 'Turn on the torch'}
+            caption={torch ? t('uploadDocument.camera.torchCaptionOn') : t('uploadDocument.camera.torchCaptionOff')}
+            label={torch ? t('uploadDocument.camera.torchOff') : t('uploadDocument.camera.torchOn')}
             lit={torch}
             onPress={onToggleTorch}
           />

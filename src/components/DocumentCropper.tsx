@@ -24,6 +24,9 @@ import { UiText } from './Typography';
 import { Icon } from './Icon';
 import { useTheme } from './runtime';
 import { useText } from '../i18n/useText';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+import { FlowDirection } from '../i18n/FlowLanguageRoot';
 import { Spinner } from './Spinner';
 import { useReduceMotion } from './StaggerIn';
 
@@ -59,11 +62,9 @@ const DIM = 'rgba(0,0,0,0.6)';
 const GRID = 'rgba(255,255,255,0.35)';
 const HELP = 'rgba(255,255,255,0.7)';
 
-// Fixed strings beside the existing hard-coded "Cancel", as the scan screen's
-// captions are: a catalogue key would have to join the shared customisable-texts
-// contract that every SDK must match.
-const HELP_TEXT = 'Drag the corners to the edges of your ID';
-const ROTATE_HINT = 'Turns the photo a quarter turn clockwise.';
+// Its fixed words ("Cancel", the help line, the rotate hint) are fixed texts
+// (i18n/fixed/capture.ts) like the scan screen's captions: outside the shared
+// customisable-texts contract that every SDK must match, translated through t().
 
 /** The cropper is a full-screen Modal, so it clears the status bar and home indicator itself. */
 function safeInsets(): { top: number; bottom: number } {
@@ -92,9 +93,9 @@ function dist(ax: number, ay: number, bx: number, by: number): number {
 }
 
 /** The title: the document by name when it is known. */
-export function cropperTitle(documentLabel?: string): string {
+export function cropperTitle(documentLabel?: string, t: TextFn = defaultText): string {
   const label = documentLabel?.trim();
-  return label ? `Fit your ${label} in the frame` : 'Fit your ID in the frame';
+  return label ? t('uploadDocument.crop.fitDocument', { document: label }) : t('uploadDocument.crop.fitId');
 }
 
 export function DocumentCropper({
@@ -413,13 +414,16 @@ export function DocumentCropper({
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
       <StatusBar barStyle="light-content" />
-      <View style={styles.screen}>
+      {/* Its own window, so its own root in the flow's writing direction. The
+          photo, the crop box and its handles are drawn at physical positions
+          (left and top), so they never mirror. */}
+      <FlowDirection style={styles.screen}>
         {/* Top bar: close, the title, and an empty slot that keeps the title centred. */}
         <View style={[styles.topBar, { marginTop: insets.top + TOP_BAR_OFFSET }]}>
           <Pressable
             onPress={onCancel}
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
+            accessibilityLabel={t('common.cancel')}
             style={({ pressed }) => [styles.glassRound, styles.close, { backgroundColor: pressed ? IMMERSIVE_GLASS.pressed : IMMERSIVE_GLASS.fill }]}
           >
             <Icon name="close" size={20} color={IMMERSIVE_GLASS.text} />
@@ -431,7 +435,7 @@ export function DocumentCropper({
             accessibilityRole="header"
             style={styles.title}
           >
-            {cropperTitle(documentLabel)}
+            {cropperTitle(documentLabel, t)}
           </UiText>
           <View style={styles.close} />
         </View>
@@ -522,7 +526,7 @@ export function DocumentCropper({
         </View>
 
         <UiText variant="bodySmall" color={HELP} style={styles.help}>
-          {HELP_TEXT}
+          {t('uploadDocument.crop.help')}
         </UiText>
 
         {/* Bottom bar: Rotate as a round glass button, then the primary action. */}
@@ -533,7 +537,7 @@ export function DocumentCropper({
               disabled={rotateDisabled}
               accessibilityRole="button"
               accessibilityLabel={t('uploadDocument.crop.rotate')}
-              accessibilityHint={ROTATE_HINT}
+              accessibilityHint={t('uploadDocument.crop.rotateHint')}
               accessibilityState={{ disabled: rotateDisabled, busy: rotating }}
               style={({ pressed }) => [
                 styles.glassRound,
@@ -577,7 +581,7 @@ export function DocumentCropper({
             )}
           </Pressable>
         </View>
-      </View>
+      </FlowDirection>
     </Modal>
   );
 }

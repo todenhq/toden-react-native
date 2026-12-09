@@ -144,12 +144,15 @@ describe('what is not the applicant choosing', () => {
     expect(step).toMatch(/const pick = \(key: IdType\)[\s\S]*?recordIdTypeChoice\(plan\?\.index \?\? 0[\s\S]*?setIdType\(key\)/);
   });
 
-  it('records the country field only on a pick, never for the guess it opens with', () => {
+  it('records the country field only on a pick, never for the country it opens on', () => {
+    // It opens on the person's own country when the app or their phone names
+    // it (user decision 2026-12-08): that is not their pick, so not recorded.
     const field = read('screens/IdCountryField.tsx');
     const effect = field.slice(field.indexOf('useEffect('), field.indexOf('return ('));
     expect(effect).toContain('setCountryAuto');
     expect(effect).not.toContain('recordCountryChoice');
-    expect(field).toMatch(/onPick=\{\(code\) => \{[\s\S]*?recordCountryChoice\(store\.getState\(\)\.selectedCountry, code\)/);
+    expect(field).toMatch(/export function pickIdCountry[\s\S]*?recordCountryChoice\(store\.getState\(\)\.selectedCountry, code\);\s*store\.getState\(\)\.setCountry\(code\)/);
+    expect(field).toMatch(/onPick=\{\(code\) => pickIdCountry\(store, code\)\}/);
   });
 
   it('records the country step pick, the document-country hint path included', () => {

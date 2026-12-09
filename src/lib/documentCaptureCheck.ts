@@ -45,11 +45,12 @@ import type {
   DocumentChipAccess,
 } from '../services/api-types';
 import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 import { mrzScanFromAccessKey, type MrzScan } from '../mrz/parse';
 
 export type DocumentCaptureCheckResult = DocumentCaptureCheckResponse;
 
-export type CaptureProblemKind = 'wrong_country' | 'not_complete' | 'no_face' | 'no_barcode';
+export type CaptureProblemKind = 'wrong_country' | 'not_complete' | 'blurry' | 'no_face' | 'no_barcode';
 
 export interface CaptureProblem {
   side: DocumentCaptureSide;
@@ -77,18 +78,19 @@ export const CAPTURE_CHECK_TITLE = defaultText('uploadDocument.check.title');
 
 export const CAPTURE_CHECK_CONTINUE_ANYWAY = defaultText('common.continueAnyway');
 
-// The wrong-country sheet's fixed words. English constants on purpose, like
-// the problem messages below: adding them to the customisable-text contract
-// would break the contract the three SDKs are tested against.
+// The wrong-country sheet's fixed words. Not customisable (adding them to the
+// customisable-text contract would break the contract the three SDKs are
+// tested against), but fixed texts the screens read through t(), so they are
+// translated; these are their English.
 
 /** The button that takes the applicant back to pick another country. */
-export const CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY = 'Choose another country';
+export const CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY = defaultText('uploadDocument.check.chooseCountry');
 
 /** The comparison panel's caption over the country the applicant picked. */
-export const CAPTURE_CHECK_YOU_CHOSE = 'You chose';
+export const CAPTURE_CHECK_YOU_CHOSE = defaultText('uploadDocument.check.youChose');
 
 /** The reminder's button that opens the wrong-country sheet again. */
-export const CAPTURE_CHECK_SEE_OPTIONS = 'See options';
+export const CAPTURE_CHECK_SEE_OPTIONS = defaultText('uploadDocument.check.seeOptions');
 
 const SIDE_ORDER: readonly DocumentCaptureSide[] = ['front', 'back'];
 
@@ -113,6 +115,8 @@ export function captureCheckProblems(results: readonly DocumentCaptureCheckResul
   for (const side of SIDE_ORDER) {
     const forSide = results.filter((r) => r.side === side);
     if (forSide.some((r) => r.complete === false)) problems.push({ side, kind: 'not_complete' });
+    // Too blurry to read: the verification would fail on it (2026-12-08).
+    if (forSide.some((r) => r.sharp === false)) problems.push({ side, kind: 'blurry' });
     if (forSide.some((r) => r.face === false)) problems.push({ side, kind: 'no_face' });
     if (forSide.some((r) => r.barcode === false)) problems.push({ side, kind: 'no_barcode' });
   }
@@ -124,17 +128,18 @@ export function captureCheckProblems(results: readonly DocumentCaptureCheckResul
  * `capture_rejected`): a document not wholly in the frame is cut off; a face
  * or barcode that could not be read has no closer code.
  */
-export function captureRejectionDetail(kind: CaptureProblemKind): 'cut_off' | 'other' {
-  return kind === 'not_complete' ? 'cut_off' : 'other';
+export function captureRejectionDetail(kind: CaptureProblemKind): 'cut_off' | 'blur' | 'other' {
+  if (kind === 'not_complete') return 'cut_off';
+  return kind === 'blurry' ? 'blur' : 'other';
 }
 
 /**
  * Whether the applicant may go on with the photos as they are. Never with a
- * cut-off document (it must be taken again) or one from another country (it
+ * cut-off or blurry document (it must be taken again) or one from another country (it
  * must be swapped, or the country changed): the verification refuses both.
  */
 export function canContinueAnyway(problems: readonly CaptureProblem[]): boolean {
-  return !problems.some((p) => p.kind === 'not_complete' || p.kind === 'wrong_country');
+  return !problems.some((p) => p.kind === 'not_complete' || p.kind === 'blurry' || p.kind === 'wrong_country');
 }
 
 /**
@@ -202,29 +207,31 @@ export function captureRetakeSides(problems: readonly CaptureProblem[]): Documen
  * The words for one problem. `countryName` is the picked country's name (the
  * SDK's country-name helper), used only by the wrong-country message.
  */
-export function captureProblemMessage(kind: CaptureProblemKind, countryName = ''): string {
+export function captureProblemMessage(kind: CaptureProblemKind, countryName = '', t: TextFn = defaultText): string {
   switch (kind) {
     case 'wrong_country':
-      return `This document isn't from ${countryName}. Use a document issued in ${countryName}, or change the country you picked.`;
+      return t('uploadDocument.check.wrongCountry', { country: countryName });
     case 'not_complete':
-      return "We couldn't see the whole of your ID. Retake it with all four corners inside the frame and a little space around the edges.";
+      return t('uploadDocument.check.notComplete');
+    case 'blurry':
+      return t('uploadDocument.check.blurry');
     case 'no_face':
-      return "We couldn't see the face in the photo on the front of your ID. Retake it in good light, with the ID out of any plastic cover and no glare over the photo.";
+      return t('uploadDocument.check.noFace');
     case 'no_barcode':
-      return "We couldn't read the barcode on the back of your ID. Retake it with the ID out of any plastic cover, flat, filling the frame and with no glare over the barcode.";
+      return t('uploadDocument.check.noBarcode');
   }
 }
 
 /** What the wrong-country sheet calls the document. */
-export function captureDocumentNoun(idType: string | null): string {
-  if (idType === 'passport') return 'passport';
-  if (idType === 'drivers-license') return "driver's licence";
-  return 'ID';
+export function captureDocumentNoun(idType: string | null, t: TextFn = defaultText): string {
+  if (idType === 'passport') return t('uploadDocument.check.doc.passport');
+  if (idType === 'drivers-license') return t('uploadDocument.check.doc.driversLicence');
+  return t('uploadDocument.check.doc.id');
 }
 
 /** The comparison panel's caption over the country the document names ("Your passport"). */
-export function wrongCountryDocumentCaption(noun: string): string {
-  return `Your ${noun}`;
+export function wrongCountryDocumentCaption(noun: string, t: TextFn = defaultText): string {
+  return t('uploadDocument.check.yourDoc', { doc: noun });
 }
 
 /** The wrong-country sheet's words, from the countries' NAMES. */
@@ -242,29 +249,35 @@ export interface WrongCountryCopy {
  * whether the flow has a country picker to go back to (a locked country has
  * none, so the sheet asks only for a document from the picked country).
  */
-export function wrongCountryCopy({
-  noun,
-  pickedName,
-  detectedName,
-  canSwitch,
-  canChangeCountry,
-  uploadOnly,
-}: {
-  noun: string;
-  pickedName: string;
-  detectedName: string | null;
-  canSwitch: boolean;
-  canChangeCountry: boolean;
-  uploadOnly: boolean;
-}): WrongCountryCopy {
+export function wrongCountryCopy(
+  {
+    noun,
+    pickedName,
+    detectedName,
+    canSwitch,
+    canChangeCountry,
+    uploadOnly,
+  }: {
+    noun: string;
+    pickedName: string;
+    detectedName: string | null;
+    canSwitch: boolean;
+    canChangeCountry: boolean;
+    uploadOnly: boolean;
+  },
+  t: TextFn = defaultText,
+): WrongCountryCopy {
   // An upload-only flow never opened a camera, so it does not ask for a scan.
   // The picked country is not in the words (user review 2026-12-01: "Scan a
   // document from South Africa" was too long for a small phone): the button
   // leads with that country's flag instead.
-  const retakeLabel = uploadOnly ? 'Upload another document' : 'Scan another document';
-  const title = detectedName ? `This ${noun} is from ${detectedName}` : `This document isn't from ${pickedName}`;
-  const switchLabel = detectedName && canSwitch ? `Switch to ${detectedName}` : null;
-  return { title, body: wrongCountryBody(noun, pickedName, detectedName, switchLabel !== null, canChangeCountry), switchLabel, retakeLabel };
+  const retakeLabel = uploadOnly ? t('uploadDocument.check.uploadFrom') : t('uploadDocument.check.scanFrom');
+  const title = detectedName
+    ? t('uploadDocument.check.issuedIn.title', { doc: noun, country: detectedName })
+    : t('uploadDocument.check.issuedIn.unknownTitle', { picked: pickedName });
+  const switchLabel = detectedName && canSwitch ? t('uploadDocument.check.switchCountry', { country: detectedName }) : null;
+  const body = wrongCountryBody(noun, pickedName, detectedName, switchLabel !== null, canChangeCountry, t);
+  return { title, body, switchLabel, retakeLabel };
 }
 
 function wrongCountryBody(
@@ -273,11 +286,12 @@ function wrongCountryBody(
   detectedName: string | null,
   canSwitch: boolean,
   canChangeCountry: boolean,
+  t: TextFn,
 ): string {
-  if (detectedName && canSwitch) return `Switch to ${detectedName} to continue with this ${noun}.`;
-  if (!canChangeCountry) return `Use a document issued in ${pickedName}.`;
-  if (detectedName) return `${detectedName} isn't offered in this verification. Use a document issued in ${pickedName}.`;
-  return `Use a document issued in ${pickedName}, or choose another country.`;
+  if (detectedName && canSwitch) return t('uploadDocument.check.issuedIn.switchBody', { country: detectedName, doc: noun });
+  if (!canChangeCountry) return t('uploadDocument.check.issuedIn.useOnly', { picked: pickedName });
+  if (detectedName) return t('uploadDocument.check.issuedIn.notOffered', { country: detectedName, picked: pickedName });
+  return t('uploadDocument.check.issuedIn.useOrChoose', { picked: pickedName });
 }
 
 /** Whether the check found the document is from another country than the one picked. */
@@ -315,9 +329,9 @@ export function captureNoticeLayout(problems: readonly CaptureProblem[], sheetOp
  * was never taken with the camera, so it is replaced rather than retaken,
  * matching the review screen's own wording.
  */
-export function captureRetakeLabel(side: DocumentCaptureSide, uploadOnly: boolean): string {
-  const verb = uploadOnly ? 'Replace' : 'Retake';
-  return `${verb} ${side}`;
+export function captureRetakeLabel(side: DocumentCaptureSide, uploadOnly: boolean, t: TextFn = defaultText): string {
+  if (uploadOnly) return side === 'back' ? t('uploadDocument.replaceBack') : t('uploadDocument.replaceFront');
+  return side === 'back' ? t('uploadDocument.retakeBack') : t('uploadDocument.retakeFront');
 }
 
 /**
@@ -382,6 +396,8 @@ async function checkOneSide(
         ...readIssuingCountry(res),
         // The chip's key, only when every field is well formed.
         ...readChipAccess(res),
+        // The holder's nationality, only a real ISO-2 code.
+        ...readNationality(res),
       }),
     );
     return await Promise.race([answered, timedOut]);
@@ -400,6 +416,20 @@ function readIssuingCountry(res: DocumentCaptureCheckResponse | undefined): { is
   if (res?.country !== false) return {};
   const code: unknown = res.issuingCountry;
   return typeof code === 'string' && /^[A-Za-z]{2}$/.test(code) ? { issuingCountry: code.toUpperCase() } : {};
+}
+
+function readNationality(res: DocumentCaptureCheckResponse | undefined): { nationality?: string } {
+  const code: unknown = res?.nationality;
+  return typeof code === 'string' && /^[A-Za-z]{2}$/.test(code) ? { nationality: code.toUpperCase() } : {};
+}
+
+/**
+ * The holder's nationality from a capture check's answers (any side), or
+ * null when none named one: where it is not the document's own country, the
+ * liveness voice follows it (kyc-core docs/VOICE_GUIDANCE.md, "Who speaks").
+ */
+export function holderNationality(results: readonly DocumentCaptureCheckResult[]): string | null {
+  return results.find((result) => result.nationality)?.nationality ?? null;
 }
 
 function readChipAccess(res: DocumentCaptureCheckResponse | undefined): { chipAccess?: DocumentChipAccess } {

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { defaultText } from '../i18n/translate';
+
 // On iPhone the crop screen never opened after a photo was picked from the
 // camera screen. The camera is a full-screen modal over the SDK sheet, and the
 // crop screen (another modal) was rendered as a sibling of it, so iOS was asked
@@ -58,9 +60,12 @@ describe('crop screen presentation over the camera', () => {
 
   it('names the document in the title, with a plain fallback', () => {
     const cropper = read('components/DocumentCropper.tsx');
-    expect(cropper).toContain('`Fit your ${label} in the frame`');
-    expect(cropper).toContain("'Fit your ID in the frame'");
-    expect(cropper).toContain("'Drag the corners to the edges of your ID'");
+    expect(cropper).toContain("label ? t('uploadDocument.crop.fitDocument', { document: label }) : t('uploadDocument.crop.fitId')");
+    expect(defaultText('uploadDocument.crop.fitDocument', { document: 'NIN slip' })).toBe('Fit your NIN slip in the frame');
+    expect(defaultText('uploadDocument.crop.fitId')).toBe('Fit your ID in the frame');
+    expect(cropper).toContain('cropperTitle(documentLabel, t)');
+    expect(cropper).toContain("t('uploadDocument.crop.help')");
+    expect(defaultText('uploadDocument.crop.help')).toBe('Drag the corners to the edges of your ID');
     const step = read('screens/DocumentCaptureStep.tsx');
     expect(step).toContain('documentLabel={selectedIdType ? documentLabel : undefined}');
   });
@@ -68,8 +73,8 @@ describe('crop screen presentation over the camera', () => {
   it('keeps Rotate and the confirm label on their catalogue keys', () => {
     const cropper = read('components/DocumentCropper.tsx');
     expect(cropper).toContain("accessibilityLabel={t('uploadDocument.crop.rotate')}");
-    expect(cropper).toContain("accessibilityHint={ROTATE_HINT}");
-    expect(cropper).toContain("'Turns the photo a quarter turn clockwise.'");
+    expect(cropper).toContain("accessibilityHint={t('uploadDocument.crop.rotateHint')}");
+    expect(defaultText('uploadDocument.crop.rotateHint')).toBe('Turns the photo a quarter turn clockwise.');
     expect(cropper).toContain("t('uploadDocument.crop.confirm')");
   });
 

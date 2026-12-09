@@ -4,12 +4,7 @@ import { View } from 'react-native';
 import { OwnTheme, useTheme } from '../../components/theme-provider';
 import { SubmittedWaiting } from '../SubmittedWaiting';
 import { StyleAbsFill } from './constants';
-
-/** The words while a selfie is checked with the review off (fixed English, as the document's). */
-export const SELFIE_CHECKING_COPY = {
-  title: 'Checking your selfie',
-  description: 'This only takes a moment.',
-} as const;
+import { useText } from '../../i18n/useText';
 
 /**
  * What the liveness step shows while the selfie just taken is uploaded and
@@ -43,13 +38,14 @@ function OwnBackground({ children }: { children: React.ReactNode }): React.React
 }
 
 function Waiting({ retryInfo }: { retryInfo: { attempt: number; total: number } | null }): React.ReactElement {
+  const t = useText();
   return (
     <SubmittedWaiting
-      title={SELFIE_CHECKING_COPY.title}
+      title={t('presence.check.handoverTitle')}
       description={
         retryInfo
-          ? `Upload failed. Retrying (${retryInfo.attempt}/${retryInfo.total})…`
-          : SELFIE_CHECKING_COPY.description
+          ? t('presence.review.retrying', { attempt: retryInfo.attempt, total: retryInfo.total })
+          : t('presence.check.handoverDescription')
       }
     />
   );

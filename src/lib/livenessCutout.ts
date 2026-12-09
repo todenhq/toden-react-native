@@ -16,6 +16,27 @@
 // Flutter test's own.
 // ---------------------------------------------------------------------------
 
+/**
+ * How much larger than the screen the live camera is drawn behind the window,
+ * about the screen's centre (user decision 2026-12-07). Unmagnified, a face
+ * that fills the window sits about 27 to 32 cm from the phone, nearer than
+ * most front cameras focus, and selfies came out soft. Drawn 1.19 times
+ * larger, the same face fills the window from the distance the old rule kept
+ * it at (the face at most 0.84 of the window), so every distance rule is the
+ * old one times this: the face may now fill the window (faceWindow.ts) and the
+ * review keeps it as large (selfie-review.ts). On screen only: the stills,
+ * the recording and the detector's frames are the camera's own.
+ * Mirrors the Flutter SDK's kLivenessPreviewMagnify. Change both together.
+ */
+export const LIVENESS_PREVIEW_MAGNIFY = 1.19;
+
+/** PURE. The box the magnified camera is drawn in: [frame] scaled about its centre. */
+export function magnifiedBox(frame: Size, magnify: number = LIVENESS_PREVIEW_MAGNIFY): Rect {
+  const width = frame.width * magnify;
+  const height = frame.height * magnify;
+  return { x: (frame.width - width) / 2, y: (frame.height - height) / 2, width, height };
+}
+
 export const CUTOUT_MAX_WIDTH = 280;
 export const CUTOUT_MIN_WIDTH = 200;
 

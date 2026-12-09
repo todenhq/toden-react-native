@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { radius, spacing } from '../../config/theme';
 import { documentUploadHint } from '../../services/documentPicker';
@@ -8,8 +8,10 @@ import { UiText } from '../../components/Typography';
 import { DashedBorder } from '../../components/DashedBorder';
 import { Icon, type IconName } from '../../components/Icon';
 import { Spinner } from '../../components/Spinner';
+import { DocumentPreview } from '../../components/DocumentPreview';
 import { displayFileName } from '../../lib/display-file-name';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './copy';
+import { businessDocumentsCopy } from './copy';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The one upload a group needs: one tall pressable area (dashed, centred icon,
@@ -27,16 +29,12 @@ const sizeLabel = (bytes: number | undefined): string | null =>
       ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
       : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-function Thumb({ previewUri, isPdf }: { previewUri: string | null; isPdf: boolean }): React.ReactElement {
+function Thumb({ previewUri, isPdf, name }: { previewUri: string | null; isPdf: boolean; name: string }): React.ReactElement {
   const { colors } = useTheme();
+  // The document's card at thumbnail size (DocumentPreview): tap it to check
+  // the photo full screen, zoom and turn it.
   if (previewUri && !isPdf) {
-    return (
-      <Image
-        source={{ uri: previewUri }}
-        resizeMode="cover"
-        style={{ width: 48, height: 48, borderRadius: radius.xs, borderWidth: 1, borderColor: colors.border }}
-      />
-    );
+    return <DocumentPreview source={{ uri: previewUri }} name={name} aspect={1} width={52} rounded="soft" />;
   }
   return (
     <View
@@ -99,6 +97,8 @@ export function DocumentUploadCard({
   onRemove: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const COPY = businessDocumentsCopy(t);
 
   if (fileName !== null && !uploading) {
     const kb = sizeLabel(size);
@@ -115,7 +115,7 @@ export function DocumentUploadCard({
           backgroundColor: `${colors.success}0F`,
         }}
       >
-        <Thumb previewUri={previewUri} isPdf={isPdf} />
+        <Thumb previewUri={previewUri} isPdf={isPdf} name={title} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <UiText variant="label" numberOfLines={1} style={{ fontWeight: '600' }}>
             {displayFileName(fileName) ?? title}
@@ -139,8 +139,8 @@ export function DocumentUploadCard({
         {/* The 44pt targets already sit apart, so the actions need no gap of
             their own, and the file name keeps that room. */}
         <View style={{ flexDirection: 'row' }}>
-          <RoundAction icon="refresh-ccw" label={`${COPY.replace}: ${title}`} onPress={onReplace} />
-          <RoundAction icon="close" label={`${COPY.remove}: ${title}`} onPress={onRemove} />
+          <RoundAction icon="refresh-ccw" label={COPY.replaceLabel(title)} onPress={onReplace} />
+          <RoundAction icon="close" label={COPY.removeLabel(title)} onPress={onRemove} />
         </View>
       </View>
     );
@@ -151,8 +151,8 @@ export function DocumentUploadCard({
       onPress={onChoose}
       disabled={uploading}
       accessibilityRole="button"
-      accessibilityLabel={`${uploading ? COPY.uploading : COPY.tapToChoose}: ${title}`}
-      accessibilityHint={documentUploadHint()}
+      accessibilityLabel={uploading ? COPY.uploadingLabel(title) : COPY.chooseLabel(title)}
+      accessibilityHint={documentUploadHint(undefined, t)}
       accessibilityState={{ disabled: uploading, busy: uploading }}
       style={({ pressed }) => ({
         alignItems: 'center',
@@ -185,7 +185,7 @@ export function DocumentUploadCard({
         {uploading ? COPY.uploading : COPY.tapToChoose}
       </UiText>
       <UiText variant="bodySmall" color={colors.textMuted} style={{ marginTop: spacing.xs, textAlign: 'center' }}>
-        {documentUploadHint()}
+        {documentUploadHint(undefined, t)}
       </UiText>
     </Pressable>
   );

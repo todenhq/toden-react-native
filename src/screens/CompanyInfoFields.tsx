@@ -25,21 +25,36 @@ import type { BusinessState } from '../store/state';
 // SDK's BusinessCompanyInfoFields 1:1.
 // ---------------------------------------------------------------------------
 
+// Labels and placeholders are text keys (the web SDK's business.companyInfo.*).
+// The phone field shows the dial-code control's own placeholder, so it has none.
 const FIELD_DEFS: Array<{
   key: CompanyInfoField;
   label: string;
-  placeholder: string;
+  placeholder: string | null;
   kind?: 'phone' | 'date' | 'email' | 'website';
 }> = [
-  { key: 'address', label: 'Registered address', placeholder: 'e.g. 12 Marina Road, Lagos' },
-  { key: 'email', label: 'Business email', placeholder: 'hello@company.com', kind: 'email' },
-  { key: 'phone', label: 'Business phone', placeholder: '+234 800 000 0000', kind: 'phone' },
-  { key: 'website', label: 'Website', placeholder: 'company.com', kind: 'website' },
-  { key: 'dateOfIncorporation', label: 'Date of incorporation', placeholder: 'YYYY-MM-DD', kind: 'date' },
-  { key: 'taxId', label: 'Tax ID', placeholder: 'e.g. 01234567-0001' },
-  { key: 'vatNumber', label: 'VAT number', placeholder: 'e.g. NG123456789' },
-  { key: 'companyType', label: 'Company type', placeholder: 'e.g. Private Limited Company' },
-  { key: 'natureOfBusiness', label: 'Nature of business', placeholder: 'What the company does' },
+  { key: 'address', label: 'business.companyInfo.address.label', placeholder: 'business.companyInfo.address.placeholder' },
+  { key: 'email', label: 'business.companyInfo.email.label', placeholder: 'business.companyInfo.email.placeholder', kind: 'email' },
+  { key: 'phone', label: 'business.companyInfo.phone.label', placeholder: null, kind: 'phone' },
+  { key: 'website', label: 'business.companyInfo.website.label', placeholder: 'business.companyInfo.website.placeholder', kind: 'website' },
+  {
+    key: 'dateOfIncorporation',
+    label: 'business.companyInfo.dateOfIncorporation.label',
+    placeholder: 'business.companyInfo.dateOfIncorporation.placeholder',
+    kind: 'date',
+  },
+  { key: 'taxId', label: 'business.companyInfo.taxId.label', placeholder: 'business.companyInfo.taxId.placeholder' },
+  { key: 'vatNumber', label: 'business.companyInfo.vatNumber.label', placeholder: 'business.companyInfo.vatNumber.placeholder' },
+  {
+    key: 'companyType',
+    label: 'business.companyInfo.companyType.label',
+    placeholder: 'business.companyInfo.companyType.placeholder',
+  },
+  {
+    key: 'natureOfBusiness',
+    label: 'business.companyInfo.natureOfBusiness.label',
+    placeholder: 'business.companyInfo.natureOfBusiness.placeholder',
+  },
 ];
 
 export function CompanyInfoFields({
@@ -72,18 +87,19 @@ export function CompanyInfoFields({
       {visible.map((f) => {
         const required = modes[f.key] === 'required';
         const value = values[f.key];
+        const label = t(required ? 'business.labelRequired' : 'business.labelOptional', { label: t(f.label) });
+        const placeholder = f.placeholder ? t(f.placeholder) : undefined;
         const error =
           f.kind === 'email' && value !== '' && !isValidContactEmail(value)
-            ? 'Enter a valid email address.'
+            ? t('business.error.invalidEmail')
             : f.kind === 'website' && value !== '' && !isValidWebsite(value)
-              ? 'Enter a valid website, for example company.com'
+              ? t('business.error.invalidWebsite')
               : null;
         return (
           <View key={f.key} style={{ marginTop: spacing.md }}>
             {f.kind === 'phone' || f.kind === 'date' ? (
               <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-                {f.label}
-                {required ? ' *' : ' (optional)'}
+                {label}
               </UiText>
             ) : null}
             {f.kind === 'phone' ? (
@@ -103,15 +119,15 @@ export function CompanyInfoFields({
               // questionnaire uses; emits strict YYYY-MM-DD.
               <UiDateField
                 value={value || undefined}
-                placeholder={f.placeholder}
+                placeholder={placeholder}
                 onChange={(iso) => onChange(f.key, iso)}
               />
             ) : (
               <UiInput
-                label={`${f.label}${required ? ' *' : ' (optional)'}`}
+                label={label}
                 value={value}
                 onChangeText={(text) => onChange(f.key, text)}
-                placeholder={f.placeholder}
+                placeholder={placeholder}
                 keyboardType={f.kind === 'email' ? 'email-address' : 'default'}
                 autoCapitalize={f.kind === 'email' || f.kind === 'website' ? 'none' : 'words'}
                 error={error}

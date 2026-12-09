@@ -22,6 +22,7 @@ import { submissionFingerprint, uploadDeviceIdSource } from '../services/device-
 import type { VerificationStep, ResolvedVerificationConfig } from '../types/config';
 import type { MountedWorkflow } from '../services/workflowGate';
 import { INITIAL_SERVER_CONFIG, describeConfigError, type ServerConfigState } from './serverConfig';
+import { storeText } from './text';
 import {
   EMPTY_BUSINESS,
   EMPTY_BUSINESS_APPLICATION,
@@ -125,6 +126,8 @@ import { multiIdPlan } from '../lib/multi-id';
 import { offeredIdTypeRows } from '../lib/offered-id-types';
 import { resolveIdTypeDefinition } from '../config/idTypes';
 import { buildVerifyRequest } from './submit';
+import { submittedDocumentStills, withDocumentRecording } from './document-recording-landing';
+import { createDocumentRecordingUploads, SUBMIT_RECORDING_WAIT_MS } from '../lib/documentRecordingUploads';
 import { countryPickWithHint, heldDocumentCountryHint, switchedDocumentCountry } from './document-country';
 import { IDLE_SELFIE_UPLOAD } from '../lib/selfie-upload-wait';
 import { reserveSilentFrame, settleSilentFrame } from '../lib/silentCapture';
@@ -144,6 +147,7 @@ import { documentPeopleReducer } from '../config/documentPeople';
 import { keepPresenceToken } from '../presence/store';
 import { captureMediaOf, makeCaptureProof } from '../liveness/signedCapture';
 import { OS } from '../utils/platform';
+import { servedColourCheck } from '../lib/camera-colour-switch';
 
 export * from './state';
 export {
@@ -191,6 +195,10 @@ export function createVerificationStore(
     },
   });
 
+  // Document recordings still uploading after their capture step moved on.
+  // Scoped to this store, so to this launch: a new launch starts with none.
+  const documentRecordings = createDocumentRecordingUploads();
+
   const store = createStore<VerificationState>((set, get) => {
     function emitStepChange(step: VerificationStep): void {
       config.onStepChange?.(step);
@@ -219,6 +227,7 @@ export function createVerificationStore(
       multiIdHeldSlots: [],
       documentPreview: null,
       documentCountryHint: null,
+      holderNationality: null,
       selfiePreviewUri: null,
       selfieUpload: IDLE_SELFIE_UPLOAD,
       mediaIds: {},
@@ -227,6 +236,7 @@ export function createVerificationStore(
       serverConfig: serverConfig ?? INITIAL_SERVER_CONFIG,
       documentScanPhase: 'front',
       documentCapturePhase: 'front',
+      selfieHandingOver: false,
       immersiveCapture: false,
       flashPaint: null,
       livenessCameraOn: false,
@@ -274,6 +284,9 @@ export function createVerificationStore(
           // having done nothing, is moved to the real one; anyone who has
           // moved is left alone. Mirrors Flutter's _loadServerConfig.
           const before = openingStep(get());
+          // The platform's camera colour switch: off once any served source
+          // said so, the session's snapshot included (lib/camera-colour-switch.ts).
+          const colourCheck = servedColourCheck(get().serverConfig.cameraColourCheck, res.cameraColourCheck);
           set({
             serverConfig: {
               status: 'ready',
@@ -287,13 +300,14 @@ export function createVerificationStore(
               playIntegrityCloudProjectNumber:
                 res.deviceAttestation?.playIntegrityCloudProjectNumber ?? null,
               environment: res.environment,
+              ...(colourCheck === false ? { cameraColourCheck: false } : {}),
               fatal: false,
             },
           });
           const after = openingStep(get());
           if (get().currentStep === before && after !== before) set({ currentStep: after });
         } catch (err) {
-          const described = describeConfigError(err);
+          const described = describeConfigError(err, storeText(get().config));
           set((s) => ({
             serverConfig: { ...s.serverConfig, status: 'error', ...described },
           }));
@@ -313,6 +327,7 @@ export function createVerificationStore(
           const same = s.selectedCountry === country;
           return {
             documentCountryHint: null,
+            holderNationality: null,
             selectedCountry: country,
             countryAutoPicked: false,
             selectedIdType: same ? s.selectedIdType : null,
@@ -452,6 +467,7 @@ export function createVerificationStore(
           const picked = {
             selectedIdType: idType,
             documentCountryHint: null,
+            holderNationality: null,
             idNumber: null,
             mediaIds: withoutSide(withoutSide(s.mediaIds, 'front'), 'back'),
             chipData: null,
@@ -481,6 +497,18 @@ export function createVerificationStore(
           for (const key of keys) delete mediaIds[key];
           return { mediaIds };
         });
+      },
+
+      attachDocumentRecording(side, stillMediaId, recordingMediaId) {
+        set((s) => withDocumentRecording(s, side, stillMediaId, recordingMediaId) ?? {});
+      },
+
+      trackDocumentRecording(pending) {
+        documentRecordings.track(pending);
+      },
+
+      forgetStaleDocumentRecordings() {
+        documentRecordings.forgetStale();
       },
 
       setUploadSha256(mediaId, sha256) {
@@ -752,6 +780,10 @@ export function createVerificationStore(
         set({ mrzScan: null, mrzScanSide: null });
       },
 
+      setHolderNationality(code) {
+        set({ holderNationality: code });
+      },
+
       setChipData(data) {
         set({ chipData: data });
       },
@@ -818,6 +850,10 @@ export function createVerificationStore(
 
       setDocumentCapturePhase(phase) {
         if (get().documentCapturePhase !== phase) set({ documentCapturePhase: phase });
+      },
+
+      setSelfieHandingOver(handingOver) {
+        if (get().selfieHandingOver !== handingOver) set({ selfieHandingOver: handingOver });
       },
 
       setContactChallenge(challenge) {
@@ -960,18 +996,30 @@ export function createVerificationStore(
         try {
           await ensureSessionForSubmit(store);
         } catch (err) {
-          set({ isLoading: false, error: err instanceof Error ? err.message : 'Submission failed' });
+          set({ isLoading: false, error: err instanceof Error ? err.message : storeText(get().config)('result.error.submissionFailed') });
           throw err;
         }
-        const state = get();
+        const before = get();
         // Best-effort and gated on deviceIntelligence (see submissionFingerprint):
         // a fingerprint that fails to collect is a missing signal, never a
         // failed submission. Attestation inside it is bounded to ~5 s.
-        const fingerprint = await submissionFingerprint({
-          config: state.config,
-          api,
-          playIntegrityCloudProjectNumber: state.serverConfig.playIntegrityCloudProjectNumber,
-        });
+        //
+        // Alongside it, the document recordings still uploading for the stills
+        // being submitted are waited for, bounded (SUBMIT_RECORDING_WAIT_MS):
+        // a recording that landed after the submission reached the server too
+        // late, and a scanned side with no recording goes to manual review.
+        // One that is still on its way at the bound is left out; a failed one
+        // never fails the submission. Each files its own id as it lands, so
+        // the state is read after the wait.
+        const [fingerprint] = await Promise.all([
+          submissionFingerprint({
+            config: before.config,
+            api,
+            playIntegrityCloudProjectNumber: before.serverConfig.playIntegrityCloudProjectNumber,
+          }),
+          documentRecordings.settle(submittedDocumentStills(before), SUBMIT_RECORDING_WAIT_MS),
+        ]);
+        const state = get();
         // The platform's proof over the uploaded selfie and video
         // (liveness/signedCapture.ts), bounded and best-effort like the
         // fingerprint. Made AFTER it, never beside it: on an iPhone both are
@@ -1040,12 +1088,14 @@ export function createVerificationStore(
           }
           return result;
         } catch (err) {
-          set({ isLoading: false, error: err instanceof Error ? err.message : 'Submission failed' });
+          set({ isLoading: false, error: err instanceof Error ? err.message : storeText(get().config)('result.error.submissionFailed') });
           throw err;
         }
       },
 
       reset() {
+        // A fresh run waits for none of the last run's recordings.
+        documentRecordings.clear();
         // Fresh step journey per session; the explicit record covers a store
         // already sitting on 'consent' (the subscribe below only fires on
         // change, and recordStep dedupes if it fires too).
@@ -1074,6 +1124,7 @@ export function createVerificationStore(
           multiIdDrafts: {},
           documentPreview: null,
           documentCountryHint: null,
+          holderNationality: null,
           selfiePreviewUri: null,
           selfieUpload: IDLE_SELFIE_UPLOAD,
           mediaIds: {},

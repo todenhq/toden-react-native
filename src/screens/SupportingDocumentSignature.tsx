@@ -6,12 +6,12 @@ import { UiButton } from '../components/UiButton';
 import { UiText } from '../components/Typography';
 import { SignaturePad } from '../components/SignaturePad';
 import { hasSignature, type SignatureDrawing } from '../lib/signature';
+import { useText } from '../i18n/useText';
 
 // The sign-on-screen half of a supporting document: the pad, and one button
 // that keeps what was drawn. The button stays disabled until there is real
 // ink, so nobody saves a dot. MIRRORS the web SDK's SupportingDocumentSignature.
-// The wording is fixed: only the texts in the shared customisable contract go
-// through the text catalogue.
+// The wording is fixed (not customisable), but translated like every text.
 
 export function SupportingDocumentSignature({
   label,
@@ -29,15 +29,16 @@ export function SupportingDocumentSignature({
   onUploadInstead?: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const [drawing, setDrawing] = useState<SignatureDrawing | null>(initial ?? null);
   const [ready, setReady] = useState(initial ? hasSignature(initial) : false);
 
   return (
     <View>
       <SignaturePad
-        label={`Sign here: ${label}`}
-        hint={'Sign here with your index finger'}
-        clearLabel={'Clear'}
+        label={t('supportingDocuments.signature.padLabel', { document: label })}
+        hint={t('supportingDocuments.signature.hint.touch')}
+        clearLabel={t('supportingDocuments.signature.clear')}
         disabled={saving}
         initial={initial}
         onChange={(next, enough) => {
@@ -47,7 +48,7 @@ export function SupportingDocumentSignature({
       />
       <View style={{ height: 8 }} />
       <UiButton
-        label={saving ? 'Saving…' : 'Use this signature'}
+        label={saving ? t('supportingDocuments.signature.saving') : t('supportingDocuments.signature.save')}
         loading={saving}
         disabled={!ready || !drawing}
         onPress={() => {
@@ -68,7 +69,7 @@ export function SupportingDocumentSignature({
           })}
         >
           <UiText variant="label" color={colors.primary} style={{ fontSize: 12 }}>
-            {'Upload a photo of your signature instead'}
+            {t('supportingDocuments.signature.uploadInstead')}
           </UiText>
         </Pressable>
       ) : null}

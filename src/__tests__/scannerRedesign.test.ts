@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { defaultText } from '../i18n/translate';
+
 import { dwellAnimation, roundedRectPath, roundedRectPerimeter } from '../components/viewfinder/guideOutline';
 
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
@@ -56,7 +58,11 @@ describe('the shutter', () => {
   it('is a solid white disc when it can fire and hollow glass while held back, with its reason in the label', () => {
     expect(bar).toMatch(/const solid = busy \|\| ready;/);
     expect(bar).toMatch(/backgroundColor: solid \? '#FFFFFF' : IMMERSIVE_GLASS\.fill/);
-    expect(bar).toMatch(/accessibilityLabel=\{blockedHint \? `Capture photo\. \$\{blockedHint\}` : 'Capture photo'\}/);
+    expect(bar).toMatch(
+      /accessibilityLabel=\{blockedHint \? t\('uploadDocument\.camera\.captureBlocked', \{ hint: blockedHint \}\) : t\('uploadDocument\.camera\.capture'\)\}/,
+    );
+    expect(defaultText('uploadDocument.camera.captureBlocked', { hint: 'Hold still' })).toBe('Capture photo. Hold still');
+    expect(defaultText('uploadDocument.camera.capture')).toBe('Capture photo');
   });
 });
 
@@ -101,7 +107,11 @@ describe('the captured tick', () => {
   });
 
   it('holds the hand-over for a moment, says which side was taken, and is felt', () => {
-    expect(viewfinder).toMatch(/setCaptured\(true\);\s*AccessibilityInfo\.announceForAccessibility\(side === 'back' \? 'Back captured' : 'Front captured'\);\s*await new Promise\(\(resolve\) => setTimeout\(resolve, CAPTURED_TICK_MS\)\);/);
+    expect(viewfinder).toMatch(
+      /setCaptured\(true\);\s*AccessibilityInfo\.announceForAccessibility\(\s*side === 'back' \? t\('uploadDocument\.camera\.backCaptured'\) : t\('uploadDocument\.camera\.frontCaptured'\),\s*\);\s*await new Promise\(\(resolve\) => setTimeout\(resolve, CAPTURED_TICK_MS\)\);/,
+    );
+    expect(defaultText('uploadDocument.camera.backCaptured')).toBe('Back captured');
+    expect(defaultText('uploadDocument.camera.frontCaptured')).toBe('Front captured');
     expect(viewfinder).toMatch(/if \(!mountedRef\.current\) return;/);
     expect(guide).toMatch(/if \(captured\) successHaptic\(\);/);
   });
@@ -124,7 +134,8 @@ describe('the selfie, once taken', () => {
 
   it('takes no longer than the pass did, and says the selfie is taken', () => {
     expect(window).toMatch(/SCAN_HOLD_MS = 150 \+ CAPTURED_TICK_MS \+ 100/);
-    expect(window).toMatch(/announceForAccessibility\('Selfie taken'\)/);
+    expect(window).toMatch(/announceForAccessibility\(t\('presence\.complete\.announce'\)\)/);
+    expect(defaultText('presence.complete.announce')).toBe('Selfie taken');
   });
 });
 

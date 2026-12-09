@@ -6,6 +6,7 @@ import type { VerificationConfig, ResolvedVerificationConfig } from '../types/co
 import type { ServerConfigState } from '../store/serverConfig';
 import { requireCountry, resolveWorkflow, type MountedWorkflow } from '../services/workflowGate';
 import { preloadFlowVoice } from '../liveness/voicePreload';
+import { preloadFlowLanguage } from '../i18n/language-pack';
 
 // ---------------------------------------------------------------------------
 // Resolving a workflow, separated from anything that draws.
@@ -96,6 +97,10 @@ export function useWorkflowMount(config: VerificationConfig): WorkflowMount {
     setState({ status: 'resolving' });
 
     resolveWorkflow(configRef.current, controller.signal)
+      // The flow's language pack, so its first screen does not open in English
+      // and switch a moment later. Bounded: a slow network gets English, and
+      // the pack swaps in when it lands (i18n/language-pack.ts).
+      .then((result) => withLanguagePack(result))
       .then((result) => {
         if (!live) return;
         setState({ status: 'ready', mount: result });
@@ -135,4 +140,15 @@ export function useWorkflowMount(config: VerificationConfig): WorkflowMount {
   }, []);
 
   return { state, retry: bump, refresh: bump };
+}
+
+const LANGUAGE_WAIT_MS = 3000;
+
+/** The mount, once its language pack is on the device or after LANGUAGE_WAIT_MS. */
+async function withLanguagePack<T extends { config: { apiKey: string; devUrl?: string; language?: string | null } }>(mount: T): Promise<T> {
+  await Promise.race([
+    preloadFlowLanguage(mount.config),
+    new Promise<void>((resolve) => setTimeout(resolve, LANGUAGE_WAIT_MS)),
+  ]);
+  return mount;
 }

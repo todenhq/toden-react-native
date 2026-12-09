@@ -39,8 +39,11 @@ export interface UploadPhaseProps {
 export function UploadPhase(p: UploadPhaseProps): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
-  const subject = !p.isTwoSided ? `your ${p.documentLabel}` : p.isBack ? 'the back' : 'the front';
-  const ask = `Add a photo of ${subject}`;
+  const ask = !p.isTwoSided
+    ? t('uploadDocument.upload.addPhotoOf', { document: p.documentLabel })
+    : p.isBack
+      ? t('uploadDocument.upload.addBack')
+      : t('uploadDocument.upload.addFront');
   const choose = () => {
     if (!p.busy) p.onUpload();
   };
@@ -54,7 +57,7 @@ export function UploadPhase(p: UploadPhaseProps): React.ReactElement {
           <Icon name="credit-card" size={14} color={colors.primary} />
           <View style={{ width: 4 }} />
           <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '500' }}>
-            Turn the card over and add a photo of the other side
+            {t('uploadDocument.upload.turnOver')}
           </UiText>
         </View>
       ) : null}
@@ -68,8 +71,8 @@ export function UploadPhase(p: UploadPhaseProps): React.ReactElement {
         onPress={choose}
         disabled={p.busy}
         accessibilityRole="button"
-        accessibilityLabel={p.busy ? 'Preparing your photo' : ask}
-        accessibilityHint="Opens your photos"
+        accessibilityLabel={p.busy ? t('uploadDocument.upload.preparingAccessibility') : ask}
+        accessibilityHint={t('uploadDocument.upload.opensPhotos')}
         accessibilityState={{ busy: p.busy, disabled: p.busy }}
         style={({ pressed }) => ({
           alignItems: 'center',
@@ -105,7 +108,7 @@ export function UploadPhase(p: UploadPhaseProps): React.ReactElement {
             </View>
             <View style={{ height: spacing.md }} />
             <UiText variant="heading3" style={{ textAlign: 'center' }}>
-              {p.busy ? 'Preparing your photo…' : ask}
+              {p.busy ? t('uploadDocument.upload.preparing') : ask}
             </UiText>
             <View style={{ height: spacing.xs }} />
             <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center' }}>

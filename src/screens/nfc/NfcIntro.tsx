@@ -44,7 +44,7 @@ export function NfcIntro({
     passport,
     needsCode,
     platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'other',
-  });
+  }, t);
   return (
     <View style={{ gap: spacing.lg }}>
       <View>

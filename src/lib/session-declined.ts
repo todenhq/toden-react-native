@@ -17,6 +17,8 @@
 
 import type { VerificationStep } from '../types/config';
 import { LIVENESS_ATTEMPTS_EXCEEDED } from './liveness-attempts';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export const SESSION_DECLINED_CODE = 'session_declined';
 
@@ -34,25 +36,34 @@ export interface DeclinedSession {
   channel: DeclinedChannel | null;
 }
 
-/** UK English, no em dashes. */
+/** The titles' text keys. */
+const TITLE_KEYS = {
+  email: 'contact.declined.email.title',
+  phone: 'contact.declined.phone.title',
+  face: 'presence.declined.title',
+  unknown: 'general.sessionDeclined.title',
+} as const;
+
+const CONTACT_MESSAGE_KEY = 'contact.declined.description';
+const LIVENESS_MESSAGE_KEY = 'presence.declined.description';
+const MESSAGE_KEY = 'general.sessionDeclined.description';
+
+/** The titles in English. UK English, no em dashes. */
 export const DECLINED_TITLES = {
-  email: "We couldn't verify your email address",
-  phone: "We couldn't verify your phone number",
-  face: "We couldn't verify your face",
-  unknown: 'This verification has ended',
+  email: defaultText(TITLE_KEYS.email),
+  phone: defaultText(TITLE_KEYS.phone),
+  face: defaultText(TITLE_KEYS.face),
+  unknown: defaultText(TITLE_KEYS.unknown),
 } as const;
 
 /** The body when a code's attempts ran out and the server sent no sentence. */
-export const DEFAULT_CONTACT_DECLINED_MESSAGE =
-  'The code was entered incorrectly too many times, so this verification has ended. Contact the organisation that sent it if you need help.';
+export const DEFAULT_CONTACT_DECLINED_MESSAGE = defaultText(CONTACT_MESSAGE_KEY);
 
 /** The body when the face check's attempts ran out and the server sent no sentence. */
-export const DEFAULT_LIVENESS_DECLINED_MESSAGE =
-  'The face check did not succeed in the attempts allowed, so this verification has ended. Contact the organisation that sent it if you need help.';
+export const DEFAULT_LIVENESS_DECLINED_MESSAGE = defaultText(LIVENESS_MESSAGE_KEY);
 
 /** The body for any other decline the server sent no sentence for. */
-export const DEFAULT_DECLINED_MESSAGE =
-  'This verification has ended. Contact the organisation that sent it if you need help.';
+export const DEFAULT_DECLINED_MESSAGE = defaultText(MESSAGE_KEY);
 
 /**
  * The decline an API failure carries, or null when it is anything else. Read
@@ -82,12 +93,15 @@ export function declinedChannelForStep(step: VerificationStep): DeclinedChannel 
  * when the SDK knows it; a used-up face check says it was the face. The body
  * is the server's sentence when it sent one.
  */
-export function declinedScreenCopy(declined: DeclinedSession): { title: string; body: string } {
+export function declinedScreenCopy(
+  declined: DeclinedSession,
+  t: TextFn = defaultText,
+): { title: string; body: string } {
   if (declined.reasonCode === LIVENESS_ATTEMPTS_EXCEEDED) {
-    return { title: DECLINED_TITLES.face, body: declined.message ?? DEFAULT_LIVENESS_DECLINED_MESSAGE };
+    return { title: t(TITLE_KEYS.face), body: declined.message ?? t(LIVENESS_MESSAGE_KEY) };
   }
   const contact = declined.reasonCode === CONTACT_ATTEMPTS_EXCEEDED;
-  const title = contact && declined.channel ? DECLINED_TITLES[declined.channel] : DECLINED_TITLES.unknown;
-  const fallback = contact ? DEFAULT_CONTACT_DECLINED_MESSAGE : DEFAULT_DECLINED_MESSAGE;
+  const title = t(contact && declined.channel ? TITLE_KEYS[declined.channel] : TITLE_KEYS.unknown);
+  const fallback = t(contact ? CONTACT_MESSAGE_KEY : MESSAGE_KEY);
   return { title, body: declined.message ?? fallback };
 }

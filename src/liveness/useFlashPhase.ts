@@ -3,6 +3,8 @@ import { useCallback, useRef } from 'react';
 import type { FlashResult } from './flashDetector';
 import type { LivenessMode } from './types';
 import type { LivenessUiState } from './useLiveness';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // ---------------------------------------------------------------------------
 // The flash phase's own state.
@@ -32,6 +34,8 @@ export interface FlashPhase {
 export function useFlashPhase(
   mode: LivenessMode | undefined,
   setState: (updater: (s: LivenessUiState) => LivenessUiState) => void,
+  /** The workflow's copy in the flow's language, read when the flash ends (English without one). */
+  tRef?: { readonly current: TextFn | undefined },
 ): FlashPhase {
   const doneRef = useRef(false);
   const resultRef = useRef<FlashResult | null>(null);
@@ -52,10 +56,12 @@ export function useFlashPhase(
       doneRef.current = true;
       resultRef.current = result;
       setState((s) =>
-        s.phase === 'flash' ? { ...s, phase: 'capturing', instruction: 'Hold still…' } : s,
+        s.phase === 'flash'
+          ? { ...s, phase: 'capturing', instruction: (tRef?.current ?? defaultText)('presence.capture.holdStill') }
+          : s,
       );
     },
-    [setState],
+    [setState, tRef],
   );
 
   const settle = useCallback((result: FlashResult) => {

@@ -11,6 +11,7 @@ import { IntroDisclosures } from './IntroDisclosures';
 import type { VerificationStep } from '../../types/config';
 import { useText } from '../../i18n/useText';
 import type { TextFn } from '../../i18n/types';
+import { presenceOn } from '../../config/presenceOn';
 
 // ---------------------------------------------------------------------------
 // The presence "how it works" screen, shown ONCE before the address flow's
@@ -49,7 +50,7 @@ export function useAddressIntroGate(step: VerificationStep, firstStep: Verificat
   const { colors } = useTheme();
   const t = useText();
   const seen = useFlowState((s) => s.addressIntroSeen);
-  const presence = config.addressCollection?.presence?.enabled === true;
+  const presence = presenceOn(config.addressCollection);
   // Background monitoring is on unless the workflow turns it off.
   const background = config.addressCollection?.presence?.background !== false;
 

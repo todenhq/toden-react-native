@@ -3,7 +3,7 @@ import { Image, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect as SvgRect, Stop } from 'react-native-svg';
 
 import { useTheme } from '../../components/runtime';
-import type { Rect, Size } from '../../lib/livenessCutout';
+import { LIVENESS_PREVIEW_MAGNIFY, type Rect, type Size } from '../../lib/livenessCutout';
 import { sceneFades, sceneOnReview, type SelfieScene } from '../../lib/selfie-review';
 import { StyleAbsFill } from './constants';
 
@@ -57,7 +57,8 @@ export function ReviewScene({
       </View>
     );
   }
-  const at = sceneOnReview(scene, scene.face, frame, window);
+  // As large as the live camera was drawn, so the face looks as it did.
+  const at = sceneOnReview(scene, scene.face, frame, window, LIVENESS_PREVIEW_MAGNIFY);
   const fades = sceneFades(at, frame);
   return (
     <View style={[StyleAbsFill, { backgroundColor: colors.background, overflow: 'hidden' }]}>

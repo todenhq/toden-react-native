@@ -7,7 +7,7 @@ import { UiText } from '../../components/Typography';
 import { UiButton } from '../../components/UiButton';
 import { MediaSourceSheet } from '../../components/MediaSourceSheet';
 import { PhotoCamera } from '../../components/PhotoCamera';
-import { PHOTO_COPY } from '../../components/viewfinder/photoMode';
+import { photoCopy } from '../../components/viewfinder/photoMode';
 import { StickyActions } from '../../components/StickyActions';
 import { withRetry } from '../../services/retry';
 import { addressVendorsStubbed } from '../../lib/address-flow';
@@ -106,12 +106,12 @@ function EntrancePhoto({
   const { pickPhoto, setError } = flow;
 
   const upload = useCallback(
-    async ({ uri, mimeType, name }: AddressPhotoPick) => {
+    async ({ uri, mimeType, name, capture }: AddressPhotoPick) => {
       // The photo arrives already resized and re-encoded by
       // useAddressPhotoAttach, which judged the size cap on that.
       await pickPhoto(
         () =>
-          withRetry(() => store.getState().api.upload({ uri, type: mimeType, name }, 'address_photo')).catch((err: unknown) => {
+          withRetry(() => store.getState().api.upload({ uri, type: mimeType, name }, 'address_photo', { capture })).catch((err: unknown) => {
             recordUploadFailure('address_photo');
             throw err;
           }),
@@ -146,10 +146,10 @@ function EntrancePhoto({
       <MediaSourceSheet
         open={sheetOpen}
         onClose={closeSheet}
-        title="Add a photo of the entrance"
+        title={t('address.photo.sheetTitle')}
         options={[
-          { icon: 'camera', label: 'Take a photo', caption: 'Photograph the entrance now', onPress: () => void takePhoto() },
-          { icon: 'image', label: 'Photo library', caption: 'Pick a photo you already have', onPress: () => void choosePhoto() },
+          { icon: 'camera', label: t('proofOfAddress.action.camera'), caption: t('address.photo.takeCaption'), onPress: () => void takePhoto() },
+          { icon: 'image', label: t('address.photo.library'), caption: t('address.photo.libraryCaption'), onPress: () => void choosePhoto() },
         ]}
       />
 
@@ -157,14 +157,14 @@ function EntrancePhoto({
           photo library, as the sheet's other option. */}
       <PhotoCamera
         {...photoCamera}
-        title={PHOTO_COPY.entranceTitle}
-        instruction={PHOTO_COPY.fitEntrance}
+        title={photoCopy(t).entranceTitle}
+        instruction={photoCopy(t).fitEntrance}
         onUpload={() => void choosePhoto()}
       />
 
       {skipped ? (
         <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginBottom: spacing.sm }}>
-          No problem. A quick photo of the entrance works just as well.
+          {t('address.entrance.skipped')}
         </UiText>
       ) : null}
 

@@ -10,8 +10,11 @@
 // Parallel to a cancelled session (lib/session-cancelled.ts): starting again
 // can never succeed, so the SDK stops on a terminal screen with one Close,
 // never on a "something went wrong, try again" one, and never walks the
-// applicant through capture steps the server will refuse at submit. Pure and
-// import-free so every call site reads the refusal the same way.
+// applicant through capture steps the server will refuse at submit. Pure so
+// every call site reads the refusal the same way.
+
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export const ALREADY_VERIFIED_CODE = 'already_verified';
 export const VERIFICATION_PENDING_CODE = 'verification_pending';
@@ -27,10 +30,22 @@ export interface RepeatRefusal {
   verificationId: string | null;
 }
 
+/** The title's text key, by code. */
+const TITLE_KEYS: Readonly<Record<RepeatRefusalCode, string>> = {
+  already_verified: 'general.alreadyVerified.title',
+  verification_pending: 'general.verificationPending.title',
+};
+
+/** The description's text key, by code. */
+export const REPEAT_REFUSAL_MESSAGE_KEYS: Readonly<Record<RepeatRefusalCode, string>> = {
+  already_verified: 'general.alreadyVerified.description',
+  verification_pending: 'general.verificationPending.description',
+};
+
 /** UK English, no em dashes. */
 export const REPEAT_REFUSAL_TITLES: Readonly<Record<RepeatRefusalCode, string>> = {
-  already_verified: "You're already verified",
-  verification_pending: "We're still checking your details",
+  already_verified: defaultText(TITLE_KEYS.already_verified),
+  verification_pending: defaultText(TITLE_KEYS.verification_pending),
 };
 
 /**
@@ -40,16 +55,33 @@ export const REPEAT_REFUSAL_TITLES: Readonly<Record<RepeatRefusalCode, string>> 
  * title. Also the onError message when the server sent none.
  */
 export const DEFAULT_REPEAT_REFUSAL_MESSAGES: Readonly<Record<RepeatRefusalCode, string>> = {
-  already_verified: "You've already completed this verification. There's nothing more to do.",
-  verification_pending: "Your earlier verification is still being checked, so there's no need to start again.",
+  already_verified: defaultText(REPEAT_REFUSAL_MESSAGE_KEYS.already_verified),
+  verification_pending: defaultText(REPEAT_REFUSAL_MESSAGE_KEYS.verification_pending),
 };
 
 /** The still-being-checked track: received, being checked now, then the result. */
-export const PENDING_TRACK: ReadonlyArray<{ stage: string; title: string; caption: string }> = [
-  { stage: 'Done', title: 'Details received', caption: 'We have everything we need from you.' },
-  { stage: 'Now', title: 'Being checked', caption: 'This can take a little while.' },
-  { stage: 'Next', title: "You'll hear back", caption: "We'll let you know the result." },
-];
+export function pendingTrack(t: TextFn = defaultText): ReadonlyArray<{ stage: string; title: string; caption: string }> {
+  return [
+    {
+      stage: t('general.verificationPending.track.received.stage'),
+      title: t('general.verificationPending.track.received.title'),
+      caption: t('general.verificationPending.track.received.caption'),
+    },
+    {
+      stage: t('general.verificationPending.track.checking.stage'),
+      title: t('general.verificationPending.track.checking.title'),
+      caption: t('general.verificationPending.track.checking.caption'),
+    },
+    {
+      stage: t('general.verificationPending.track.result.stage'),
+      title: t('general.verificationPending.track.result.title'),
+      caption: t('general.verificationPending.track.result.caption'),
+    },
+  ];
+}
+
+/** The track in English. */
+export const PENDING_TRACK = pendingTrack();
 
 function isRepeatRefusalCode(code: unknown): code is RepeatRefusalCode {
   return code === ALREADY_VERIFIED_CODE || code === VERIFICATION_PENDING_CODE;
@@ -76,14 +108,17 @@ export function repeatRefusalOf(err: unknown): RepeatRefusal | null {
 }
 
 /** The terminal screen's words and tone (the SDK's own words, see above). */
-export function repeatRefusalScreenCopy(refusal: RepeatRefusal): {
+export function repeatRefusalScreenCopy(
+  refusal: RepeatRefusal,
+  t: TextFn = defaultText,
+): {
   title: string;
   body: string;
   tone: 'success' | 'neutral';
 } {
   return {
-    title: REPEAT_REFUSAL_TITLES[refusal.code],
-    body: DEFAULT_REPEAT_REFUSAL_MESSAGES[refusal.code],
+    title: t(TITLE_KEYS[refusal.code]),
+    body: t(REPEAT_REFUSAL_MESSAGE_KEYS[refusal.code]),
     tone: refusal.code === ALREADY_VERIFIED_CODE ? 'success' : 'neutral',
   };
 }

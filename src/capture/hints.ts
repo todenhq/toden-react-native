@@ -1,4 +1,6 @@
 import type { DocumentHint } from './documentIdentity';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // ---------------------------------------------------------------------------
 // Capture hint copy.
@@ -15,41 +17,41 @@ import type { DocumentHint } from './documentIdentity';
 // Verbatim from the Flutter SDK's capture_hints.dart — keep the two identical.
 // ---------------------------------------------------------------------------
 
-export function documentHintText(hint: DocumentHint, label: string): string {
+export function documentHintText(hint: DocumentHint, label: string, t: TextFn = defaultText): string {
   switch (hint) {
     case 'searching':
-      return `Point the camera at your ${label}`;
+      return t('uploadDocument.hint.searching', { document: label });
     case 'moreLight':
-      return 'Too dark. Move somewhere brighter';
+      return t('uploadDocument.hint.moreLight');
     case 'wrongDocument':
       // "your", not "a": an article chosen by letter misreads labels said as
       // letters or acronyms ("an SSNIT", "a NIN").
-      return `That doesn't look like your ${label}`;
+      return t('uploadDocument.hint.wrongDocument', { document: label });
     case 'showMrz':
-      return 'Include the code strip along the bottom of the page';
+      return t('uploadDocument.hint.showMrz');
     case 'moveCloser':
-      return 'Move closer';
+      return t('uploadDocument.hint.moveCloser');
     case 'moveBack':
       // The one users don't reach for on their own.
-      return `Move back a little. Fit the whole ${label} in view`;
+      return t('uploadDocument.hint.moveBack', { document: label });
     case 'centre':
-      return `Centre your ${label} in the frame`;
+      return t('uploadDocument.hint.centre', { document: label });
     // The four-corner gate. Fixed wording (no label) so all three SDKs say
     // exactly the same thing.
     case 'noDocument':
-      return 'Place your ID inside the frame';
+      return t('uploadDocument.hint.placeDocument');
     case 'cornerCutOff':
-      return 'Fit all four corners of your ID inside the frame';
+      return t('uploadDocument.hint.fitCorners');
     case 'tooClose':
-      return 'Move back a little so there is space around your ID';
+      return t('uploadDocument.hint.spaceAround');
     case 'showBack':
-      return `That's still the front. Turn your ${label} over`;
+      return t('uploadDocument.hint.showBack', { document: label });
     case 'holdStill':
-      return 'Hold still…';
+      return t('uploadDocument.hint.holdStill');
     case 'captured':
-      return 'Got it';
+      return t('uploadDocument.hint.captured');
     default:
-      return `Point the camera at your ${label}`;
+      return t('uploadDocument.hint.searching', { document: label });
   }
 }
 

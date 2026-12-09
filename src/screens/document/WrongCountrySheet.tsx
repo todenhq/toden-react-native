@@ -8,13 +8,8 @@ import { UiButton } from '../../components/UiButton';
 import { FlagMark, hasCountryFlag } from '../../components/CountryFlag';
 import { Icon } from '../../components/Icon';
 import { FloatingSheet } from '../../components/glass/FloatingSheet';
-import {
-  CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY,
-  CAPTURE_CHECK_SEE_OPTIONS,
-  CAPTURE_CHECK_YOU_CHOSE,
-  wrongCountryDocumentCaption,
-  type WrongCountryCopy,
-} from '../../lib/documentCaptureCheck';
+import { wrongCountryDocumentCaption, type WrongCountryCopy } from '../../lib/documentCaptureCheck';
+import { useText } from '../../i18n/useText';
 
 // ─── A document from another country, in the house bottom sheet ──────────────
 //
@@ -41,8 +36,8 @@ import {
 //
 // Closed without an answer, the footer keeps a one-line reminder
 // (WrongCountryReminder) whose "See options" opens the sheet again. The words
-// are fixed English constants (lib/documentCaptureCheck), kept out of the
-// customisable-text contract the SDKs are tested against. The layout is the
+// are fixed texts (lib/documentCaptureCheck), kept out of the customisable-text
+// contract the SDKs are tested against, and translated through t(). The layout is the
 // same on the web and Flutter SDKs.
 
 const HERO = 64;
@@ -97,6 +92,7 @@ export function WrongCountrySheet({
   onChangeCountry: (() => void) | null;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const titleRef = useRef<View>(null);
   const { pickedCountry, pickedName, detectedCountry, detectedName } = countries;
 
@@ -150,7 +146,7 @@ export function WrongCountrySheet({
             pickedName={pickedName}
             detectedCountry={detectedCountry}
             detectedName={detectedName}
-            detectedCaption={wrongCountryDocumentCaption(noun)}
+            detectedCaption={wrongCountryDocumentCaption(noun, t)}
           />
         ) : null}
 
@@ -164,7 +160,7 @@ export function WrongCountrySheet({
               leadingIcon={hasCountryFlag(switchCountry) ? undefined : 'globe'}
               minimumFontScale={BUTTON_MIN_FONT_SCALE}
               accessibilityLabel={copy.switchLabel}
-              accessibilityHint="Continues with this document"
+              accessibilityHint={t('uploadDocument.check.switchHint')}
               onPress={onSwitchCountry}
             />
           ) : null}
@@ -179,16 +175,16 @@ export function WrongCountrySheet({
             leadingIcon={hasCountryFlag(pickedCountry) ? undefined : 'globe'}
             minimumFontScale={BUTTON_MIN_FONT_SCALE}
             accessibilityLabel={copy.retakeLabel}
-            accessibilityHint={`Takes new photos of a document issued in ${pickedName}`}
+            accessibilityHint={t('uploadDocument.check.retakeHint', { picked: pickedName })}
             onPress={onRetakeDocument}
           />
           {onChangeCountry ? (
             <UiButton
-              label={CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY}
+              label={t('uploadDocument.check.chooseCountry')}
               variant="ghost"
               minimumFontScale={BUTTON_MIN_FONT_SCALE}
-              accessibilityLabel={CAPTURE_CHECK_CHOOSE_ANOTHER_COUNTRY}
-              accessibilityHint="Goes back to pick the country that issued your ID"
+              accessibilityLabel={t('uploadDocument.check.chooseCountry')}
+              accessibilityHint={t('uploadDocument.check.chooseCountryHint')}
               onPress={onChangeCountry}
             />
           ) : null}
@@ -218,10 +214,15 @@ function CountryComparison({
   detectedCaption: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       accessible
-      accessibilityLabel={`${CAPTURE_CHECK_YOU_CHOSE} ${pickedName}. ${detectedCaption}: ${detectedName}.`}
+      accessibilityLabel={t('uploadDocument.check.comparisonAccessibility', {
+        picked: pickedName,
+        caption: detectedCaption,
+        country: detectedName,
+      })}
       style={{
         marginTop: 20,
         alignSelf: 'stretch',
@@ -233,7 +234,7 @@ function CountryComparison({
         backgroundColor: colors.surfaceSoft,
       }}
     >
-      <ComparisonHalf country={pickedCountry} caption={CAPTURE_CHECK_YOU_CHOSE} name={pickedName} />
+      <ComparisonHalf country={pickedCountry} caption={t('uploadDocument.check.youChose')} name={pickedName} />
       <View
         style={{
           width: SWAP_CHIP,
@@ -302,6 +303,7 @@ export function WrongCountryReminder({
   onSeeOptions: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       style={{
@@ -327,8 +329,8 @@ export function WrongCountryReminder({
       <Pressable
         onPress={onSeeOptions}
         accessibilityRole="button"
-        accessibilityLabel={CAPTURE_CHECK_SEE_OPTIONS}
-        accessibilityHint="Shows the ways to continue"
+        accessibilityLabel={t('uploadDocument.check.seeOptions')}
+        accessibilityHint={t('uploadDocument.check.seeOptionsHint')}
         hitSlop={8}
         style={({ pressed }) => ({
           minHeight: 44,
@@ -338,7 +340,7 @@ export function WrongCountryReminder({
         })}
       >
         <UiText variant="label" color={colors.primary} style={{ fontSize: 14, fontWeight: '600' }}>
-          {CAPTURE_CHECK_SEE_OPTIONS}
+          {t('uploadDocument.check.seeOptions')}
         </UiText>
       </Pressable>
     </View>

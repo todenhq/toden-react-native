@@ -47,6 +47,9 @@ export interface ClickEntry {
 export type JourneyEventCode =
   | 'camera_denied'
   | 'camera_unavailable'
+  // The camera shows no colour (an infrared or black and white feed): the
+  // liveness and the document photo wait for it (liveness/cameraColour.ts).
+  | 'camera_no_colour'
   | 'microphone_denied'
   | 'upload_failed'
   | 'network_error'
@@ -126,6 +129,7 @@ const CHOICE_DETAIL: Partial<Record<JourneyEventCode, RegExp>> = {
 const SAVE_AT_ONCE: ReadonlySet<JourneyEventCode> = new Set([
   'camera_denied',
   'camera_unavailable',
+  'camera_no_colour',
   'upload_failed',
   'flow_closed',
   'app_backgrounded',

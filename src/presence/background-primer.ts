@@ -12,6 +12,9 @@
 // presence_background_primer.dart; change both together.
 // ---------------------------------------------------------------------------
 
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+
 /** The server's default policy (kyc-core presence/types.ts DEFAULT_POLICY). */
 export const DEFAULT_PRESENCE_POLICY = { windowDays: 10, minNights: 3, minDays: 5 } as const;
 
@@ -95,26 +98,45 @@ export function confirmWithinDays(policy: PresencePolicyInput | undefined): numb
   return policyOf(policy).windowDays;
 }
 
-/** "Otherwise, open the app at home on 5 different evenings." */
-export function effortSentence(effort: PresenceEffort, isBusiness: boolean): string {
-  const where = isBusiness ? 'at the premises' : 'at home';
-  const unit = effort.unit === 'evenings'
-    ? (effort.count === 1 ? 'evening' : 'evenings')
-    : (effort.count === 1 ? 'day' : 'days');
-  const different = effort.count === 1 ? '' : ' different';
-  return `Otherwise, open the app ${where} on ${effort.count}${different} ${unit}.`;
+/** "Otherwise, open the app at home on 5 different evenings." One key per
+ *  place, unit and number, so each is a whole sentence. */
+const EFFORT_KEYS = {
+  home: {
+    evenings: { one: 'presence.effort.home.evening', other: 'presence.effort.home.evenings' },
+    days: { one: 'presence.effort.home.day', other: 'presence.effort.home.days' },
+  },
+  premises: {
+    evenings: { one: 'presence.effort.premises.evening', other: 'presence.effort.premises.evenings' },
+    days: { one: 'presence.effort.premises.day', other: 'presence.effort.premises.days' },
+  },
+} as const;
+
+/** "Open the app at home on 5 evenings to finish, or continue with automatic checks." */
+const FINISH_KEYS = {
+  home: {
+    evenings: { one: 'presence.finish.home.evening', other: 'presence.finish.home.evenings' },
+    days: { one: 'presence.finish.home.day', other: 'presence.finish.home.days' },
+  },
+  premises: {
+    evenings: { one: 'presence.finish.premises.evening', other: 'presence.finish.premises.evenings' },
+    days: { one: 'presence.finish.premises.day', other: 'presence.finish.premises.days' },
+  },
+} as const;
+
+function sentenceKey(keys: typeof EFFORT_KEYS | typeof FINISH_KEYS, effort: PresenceEffort, isBusiness: boolean): string {
+  return keys[isBusiness ? 'premises' : 'home'][effort.unit][effort.count === 1 ? 'one' : 'other'];
+}
+
+export function effortSentence(effort: PresenceEffort, isBusiness: boolean, t: TextFn = defaultText): string {
+  return t(sentenceKey(EFFORT_KEYS, effort, isBusiness), { count: effort.count });
 }
 
 /** "Usually confirmed within 10 days." */
-export function withinSentence(days: number): string {
-  return `Usually confirmed within ${days} ${days === 1 ? 'day' : 'days'}.`;
+export function withinSentence(days: number, t: TextFn = defaultText): string {
+  return t(days === 1 ? 'presence.within.day' : 'presence.within.days', { count: days });
 }
 
 /** The success card's line when background checks are off. */
-export function finishSentence(effort: PresenceEffort, isBusiness: boolean): string {
-  const where = isBusiness ? 'at the premises' : 'at home';
-  const unit = effort.unit === 'evenings'
-    ? (effort.count === 1 ? 'evening' : 'evenings')
-    : (effort.count === 1 ? 'day' : 'days');
-  return `Open the app ${where} on ${effort.count} ${unit} to finish, or continue with automatic checks.`;
+export function finishSentence(effort: PresenceEffort, isBusiness: boolean, t: TextFn = defaultText): string {
+  return t(sentenceKey(FINISH_KEYS, effort, isBusiness), { count: effort.count });
 }

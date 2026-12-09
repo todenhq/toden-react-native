@@ -8,6 +8,9 @@
 // the submitted step waits on that record before it submits. Pure and
 // injectable, like the result wait: the screen owns nothing but the rendering.
 
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+
 export type SelfieUploadStatus = 'idle' | 'uploading' | 'done' | 'failed';
 
 export interface SelfieUploadState {
@@ -28,7 +31,8 @@ export interface SelfieUploadSnapshot {
 
 export const SELFIE_UPLOAD_WAIT_MS = 90 * 1000;
 
-const TIMED_OUT = 'Your selfie could not be sent. Check your connection and try again.';
+/** The words for an upload that never settled, in the flow's language when given a `t`. */
+const timedOut = (t: TextFn = defaultText): string => t('presence.upload.failed');
 
 /**
  * Whether the upload has settled, and how. A restored session carries the
@@ -36,9 +40,9 @@ const TIMED_OUT = 'Your selfie could not be sent. Check your connection and try 
  * counts as settled; an `idle` record with no media id is an upload that has
  * not started yet, so the caller keeps waiting.
  */
-export function selfieUploadSettled(snapshot: SelfieUploadSnapshot): SelfieUploadWait | null {
+export function selfieUploadSettled(snapshot: SelfieUploadSnapshot, t: TextFn = defaultText): SelfieUploadWait | null {
   const { status, message } = snapshot.selfieUpload;
-  if (status === 'failed') return { ok: false, message: message ?? TIMED_OUT };
+  if (status === 'failed') return { ok: false, message: message ?? timedOut(t) };
   if (status === 'done' || (status === 'idle' && !!snapshot.selfieMediaId)) return { ok: true };
   return null;
 }
@@ -63,11 +67,13 @@ export interface AwaitSelfieUploadDeps {
   timeoutMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  /** The flow's texts, for the timed-out message (English without one). */
+  t?: TextFn;
 }
 
 /** Resolve once the upload has settled, or with a failure at the deadline. */
 export function awaitSelfieUpload(deps: AwaitSelfieUploadDeps): Promise<SelfieUploadWait> {
-  const settled = selfieUploadSettled(deps.read());
+  const settled = selfieUploadSettled(deps.read(), deps.t);
   if (settled) return Promise.resolve(settled);
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
@@ -81,12 +87,12 @@ export function awaitSelfieUpload(deps: AwaitSelfieUploadDeps): Promise<SelfieUp
       resolve(result);
     };
     const unsubscribe = deps.subscribe(() => {
-      const next = selfieUploadSettled(deps.read());
+      const next = selfieUploadSettled(deps.read(), deps.t);
       if (next) finish(next);
     });
-    const timer = setTimer(() => finish({ ok: false, message: TIMED_OUT }), deps.timeoutMs ?? SELFIE_UPLOAD_WAIT_MS);
+    const timer = setTimer(() => finish({ ok: false, message: timedOut(deps.t) }), deps.timeoutMs ?? SELFIE_UPLOAD_WAIT_MS);
     // The store may have moved between the first read and the subscription.
-    const again = selfieUploadSettled(deps.read());
+    const again = selfieUploadSettled(deps.read(), deps.t);
     if (again) finish(again);
   });
 }

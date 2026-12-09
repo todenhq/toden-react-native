@@ -40,6 +40,7 @@ function Tile({
   onPress: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const fg = primary ? colors.onPrimary : colors.textDark;
   return (
     <Pressable
@@ -48,7 +49,7 @@ function Tile({
         onPress();
       }}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${hint}`}
+      accessibilityLabel={t('proofOfAddress.action.label', { title, hint })}
       style={({ pressed }) => ({
         flex: 1,
         flexDirection: row ? 'row' : 'column',

@@ -7,8 +7,8 @@
 
 export const NFC_TEXTS: Record<string, string> = {
   // Sheet headers (components/stepHeaderCopy.ts, stepHeaderMeta.tsx).
-  'nfc.title': 'Scan Document Chip',
-  'nfc.description': 'Hold your document flat against the back of your phone until it’s read.',
+  'nfc.title': 'Scan {document} Chip',
+  'nfc.description': 'Hold your {document} flat against the back of your phone until it’s read.',
 
   // The read (screens/nfc/NfcReadBody.tsx, NfcReadActions.tsx, NfcMrzPrompt.tsx).
   'nfc.waiting': 'Waiting for the chip',

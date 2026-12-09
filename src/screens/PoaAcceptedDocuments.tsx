@@ -2,10 +2,11 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
-import { useTheme, useVerificationConfig } from '../components/runtime';
+import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon, type IconName } from '../components/Icon';
 import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import { poaKindDays, poaKindSummary, poaPeriodLabel } from '../lib/poa-subtypes';
 import type { PoaDocumentType, ProofOfAddressConfig } from '../types/workflow';
 
@@ -58,7 +59,7 @@ export function PoaAcceptedDocuments({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
-  const language = useVerificationConfig().language;
+  const { code: language } = useFlowLanguage();
   // Drawn as the chip intro's grouped card (BackgroundAskParts AskReasons;
   // user, 2026-12-02): one soft card, a round tinted tile leading each row
   // with the kind's glyph, a hairline between rows; the radio at the row's

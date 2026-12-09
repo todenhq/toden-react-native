@@ -195,10 +195,11 @@ describe('the document scan’s loop', () => {
     expect(scanComingIn(0.5)).toEqual({ opacity: 1, scale: 1 });
   });
 
-  it('takes the room it has, between 180 and 340 wide, with the marks and the line clear of it', () => {
+  it('takes the room it has, between 180 and 560 wide, with the marks on the column edge and the line clear of it', () => {
     const preview = read('screens/document/DocumentScanPreview.tsx');
     expect(preview).toContain('const MIN_WIDTH = 180;');
-    expect(preview).toContain('const MAX_WIDTH = 340;');
+    expect(preview).toContain('const MAX_WIDTH = 560;');
+    expect(preview).toContain('const MARK_INSET = 0;');
     expect(preview).toContain('const ROOM_X = 26;');
     expect(preview).toContain('const ROOM_Y = 28;');
     expect(preview).toContain('borderColor: `${colors.primary}B3`');

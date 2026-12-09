@@ -3,10 +3,13 @@ import { View } from 'react-native';
 
 import { useFlowState, useVerificationConfig, useVerificationStore } from '../components/runtime';
 import { CountryRegionPicker, CountryRow } from '../components/CountryRegionPicker';
-import { regionCountryName } from '../config/regions';
+import { pinSuggestedRows, regionCountryName } from '../config/regions';
 import { countrySelectOptions } from '../store/derive';
 import { logChoice } from '../lib/click-log';
 import { recordCountryChoice } from '../lib/step-log';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { useText } from '../i18n/useText';
+import { useIdCountrySuggestions } from './useIdCountrySuggestions';
 
 // ---------------------------------------------------------------------------
 // Country selection for multi-region flows (`countries` has more than one).
@@ -28,13 +31,15 @@ export const COUNTRY_SEARCH_THRESHOLD = 5;
 export function CountrySelectStep(): React.ReactElement {
   const config = useVerificationConfig();
   const store = useVerificationStore();
+  const language = useFlowLanguage().code;
+  const t = useText();
   // Only an actual PICK counts as selected. `useEffectiveCountry` falls back to
   // the workflow's primary country, which on this screen would render a
-  // highlighted row for a choice the user has not made yet.
-  // The one exception: the country the app passed is marked and listed first,
-  // ahead of the location guess. The person can still pick another.
-  const named = config.appCountry ?? null;
-  const selected = useFlowState((s) => s.selectedCountry) ?? named;
+  // highlighted row for a choice the user has not made yet. The country the
+  // app passed is no longer marked either (user decision 2026-12-08): people
+  // took a marked row as answered. It is suggested, with the person's phone
+  // country, IP country and device region (useIdCountrySuggestions.ts), on top.
+  const selected = useFlowState((s) => s.selectedCountry);
 
   // Multi-region flows carry `countries`; the KYB applicant leg does not, so
   // it offers the org's GRANTED countries instead — see countrySelectOptions.
@@ -43,6 +48,8 @@ export function CountrySelectStep(): React.ReactElement {
     () => countrySelectOptions({ config, serverConfig }),
     [config, serverConfig],
   );
+
+  const suggested = useIdCountrySuggestions(options);
 
   const pick = (country: string): void => {
     logChoice('country');
@@ -56,21 +63,23 @@ export function CountrySelectStep(): React.ReactElement {
       <CountryRegionPicker
         countries={options}
         selected={selected}
-        geoCountry={serverConfig.geoCountry}
-        appCountry={named}
+        suggested={suggested}
         onPick={pick}
       />
     );
   }
 
+  // The short list, the suggestions first and tagged, the rest in the flow's order.
+  const { pinned, rest } = pinSuggestedRows(options, suggested);
   return (
     <View>
-      {options.map((country) => (
+      {[...pinned, ...rest].map((country) => (
         <CountryRow
           key={country}
           code={country}
-          name={regionCountryName(country)}
+          name={regionCountryName(country, language)}
           selected={country === selected}
+          badge={pinned.includes(country) ? t('selectDocument.country.suggested') : undefined}
           onPress={() => pick(country)}
         />
       ))}

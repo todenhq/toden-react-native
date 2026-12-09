@@ -1,4 +1,6 @@
 import { VerificationApiError } from './api';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // ---------------------------------------------------------------------------
 // User-facing copy for the contact-verification send/check failures.
@@ -8,39 +10,41 @@ import { VerificationApiError } from './api';
 // on an expired code leaves them retyping the same dead digits.
 // ---------------------------------------------------------------------------
 
+/** A check's error code to the text key of its message. */
 const CHECK_ERRORS: Record<string, string> = {
-  invalid_code: 'That code is not correct. Please try again.',
-  challenge_expired: 'This code has expired. Request a new one.',
-  too_many_attempts: 'Too many incorrect attempts. Request a new code.',
-  challenge_not_found: 'This code is no longer valid. Request a new one.',
+  invalid_code: 'contact.error.invalidCode',
+  challenge_expired: 'contact.error.codeExpired',
+  too_many_attempts: 'contact.error.tooManyAttempts',
+  challenge_not_found: 'contact.error.codeInvalid',
 };
 
+/** A send's error code to the text key of its message. */
 const SEND_ERRORS: Record<string, string> = {
-  invalid_destination: 'That does not look valid. Please check and try again.',
-  send_rate_limited: 'Too many codes requested. Please wait a while and try again.',
-  send_failed: 'We could not send the code. Please try again.',
+  invalid_destination: 'contact.error.invalidDestination',
+  send_rate_limited: 'contact.error.rateLimited',
+  send_failed: 'contact.error.sendFailed',
 };
 
-function describe(err: unknown, map: Record<string, string>): string {
-  if (err instanceof VerificationApiError && err.code && map[err.code]) return map[err.code]!;
-  if (err instanceof TypeError) return 'Network error. Check your connection and try again.';
-  return 'Something went wrong. Please try again.';
+function describe(err: unknown, map: Record<string, string>, t: TextFn): string {
+  if (err instanceof VerificationApiError && err.code && map[err.code]) return t(map[err.code]!);
+  if (err instanceof TypeError) return t('contact.error.network');
+  return t('contact.error.generic');
 }
 
 /**
  * A workflow that takes work addresses only refuses a free-provider one with
  * `invalid_destination` and this reason; an older server sends no reason.
  */
-const CORPORATE_EMAIL_REQUIRED =
-  'Use your work email address. Personal email services such as Gmail are not accepted here.';
+const CORPORATE_EMAIL_REQUIRED = 'contact.error.corporateEmailRequired';
 
-export const describeSendError = (err: unknown): string =>
+export const describeSendError = (err: unknown, t: TextFn = defaultText): string =>
   err instanceof VerificationApiError &&
   err.code === 'invalid_destination' &&
   err.body?.reason === 'corporate_email_required'
-    ? CORPORATE_EMAIL_REQUIRED
-    : describe(err, SEND_ERRORS);
-export const describeCheckError = (err: unknown): string => describe(err, CHECK_ERRORS);
+    ? t(CORPORATE_EMAIL_REQUIRED)
+    : describe(err, SEND_ERRORS, t);
+export const describeCheckError = (err: unknown, t: TextFn = defaultText): string =>
+  describe(err, CHECK_ERRORS, t);
 
 /**
  * Attempts left after a wrong code, when the server reports it.
@@ -67,4 +71,7 @@ export function isCodeUsedUp(err: unknown): boolean {
 }
 
 /** The message a used-up code shows, whichever signal said so. */
-export const CODE_USED_UP_MESSAGE = CHECK_ERRORS.too_many_attempts!;
+export const codeUsedUpMessage = (t: TextFn = defaultText): string => t(CHECK_ERRORS.too_many_attempts!);
+
+/** The same, in English. */
+export const CODE_USED_UP_MESSAGE = codeUsedUpMessage();

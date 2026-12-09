@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { radius, spacing } from '../config/theme';
+import { useText } from '../i18n/useText';
 
 // The company the applicant picked, standing where the search box was.
 //
@@ -27,10 +28,11 @@ export function BusinessPickedCard({
   onChange: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View>
       <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        Business
+        {t('business.details.pickedLabel')}
       </UiText>
       <View
         style={{
@@ -60,7 +62,7 @@ export function BusinessPickedCard({
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <UiText variant="label" color={colors.textDark} numberOfLines={1}>
-            {name.trim() || 'We will confirm the name with the register'}
+            {name.trim() || t('business.details.pickedNamePending')}
           </UiText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <CountryFlag country={country} size={14} />
@@ -77,7 +79,7 @@ export function BusinessPickedCard({
         >
           <Icon name="pencil" size={14} color={colors.textDark} />
           <UiText variant="bodyMedium" style={{ fontWeight: '500' }} color={colors.textDark}>
-            Change
+            {t('business.details.change')}
           </UiText>
         </Pressable>
       </View>

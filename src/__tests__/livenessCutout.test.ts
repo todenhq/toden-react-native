@@ -4,13 +4,16 @@ import { join } from 'path';
 import {
   CUTOUT_ASPECT,
   LIVENESS_FLAT_TINT,
+  LIVENESS_PREVIEW_MAGNIFY,
+  magnifiedBox,
   LIVENESS_TINT,
   livenessCutout,
   surroundPath,
   windowOutline,
   windowRect,
 } from '../lib/livenessCutout';
-import { faceWindowFor, faceWindowGuidance } from '../lib/faceWindow';
+import { FACE_WINDOW_MAX_FILL, FACE_WINDOW_MIN_FILL, faceWindowFor, faceWindowGuidance } from '../lib/faceWindow';
+import { REVIEW_FACE_MAX_FILL, sceneOnReview } from '../lib/selfie-review';
 
 // The full-screen liveness camera's window, and the face judged against it.
 // The same rules, and the same vectors, as the Flutter SDK's
@@ -62,8 +65,13 @@ describe('faceWindow', () => {
     expect(faceWindowGuidance(window, { width: window.width * 0.65, centreX: 0.5, centreY: 0.5 })).toBeNull();
   });
 
+  it('a face that fills the window, edge to edge, is not sent back', () => {
+    expect(faceWindowGuidance(window, { width: window.width * 0.9, centreX: 0.5, centreY: 0.5 })).toBeNull();
+    expect(faceWindowGuidance(window, { width: window.width, centreX: 0.5, centreY: 0.5 })).toBeNull();
+  });
+
   it('a face spilling over the window is too close', () => {
-    expect(faceWindowGuidance(window, { width: window.width, centreX: 0.5, centreY: 0.5 })).toBe('too_close');
+    expect(faceWindowGuidance(window, { width: window.width * 1.1, centreX: 0.5, centreY: 0.5 })).toBe('too_close');
   });
 
   it('a small face is too far', () => {
@@ -84,7 +92,7 @@ describe('faceWindow', () => {
     expect(
       faceWindowGuidance(window, { width: window.width * 0.3, centreX: 0.8, centreY: 0.5, moving: true }),
     ).toBeNull();
-    expect(faceWindowGuidance(window, { width: window.width, moving: true })).toBe('too_close');
+    expect(faceWindowGuidance(window, { width: window.width * 1.1, moving: true })).toBe('too_close');
   });
 });
 
@@ -219,5 +227,57 @@ describe('windowDrop', () => {
     expect(aboveHeight(40)).toBe(66);
     expect(aboveHeight(96)).toBe(96);
     expect(aboveHeight(180)).toBe(180);
+  });
+});
+
+// ─── The camera drawn magnified behind the window ───────────────────────────
+//
+// A face filling an unmagnified window sat nearer than front cameras focus
+// (user report 2026-12-07: soft selfies). Drawn larger, the window fills from
+// the old distance: every line is the old one times the magnification.
+
+describe('the magnified live camera', () => {
+  const frame = { width: 440, height: 956 };
+  const plain = faceWindowFor({ frame, window: livenessCutout(frame), frameAspect: 3 / 4 });
+  const magnified = faceWindowFor({
+    frame,
+    window: livenessCutout(frame),
+    frameAspect: 3 / 4,
+    magnify: LIVENESS_PREVIEW_MAGNIFY,
+  });
+
+  it('is the screen scaled about its centre', () => {
+    const box = magnifiedBox(frame);
+    expect(box.width).toBeCloseTo(440 * LIVENESS_PREVIEW_MAGNIFY);
+    expect(box.height).toBeCloseTo(956 * LIVENESS_PREVIEW_MAGNIFY);
+    expect(box.x + box.width / 2).toBeCloseTo(220);
+    expect(box.y + box.height / 2).toBeCloseTo(478);
+  });
+
+  it('makes the window that much smaller a share of the camera frame', () => {
+    expect(magnified.width).toBeCloseTo(plain.width / LIVENESS_PREVIEW_MAGNIFY);
+    expect(magnified.height).toBeCloseTo(plain.height / LIVENESS_PREVIEW_MAGNIFY);
+  });
+
+  it('keeps the face as near and as far as the old 0.84 and 0.46 lines did', () => {
+    // In shares of the camera frame, the face itself: the distance it stands at.
+    expect(magnified.width * FACE_WINDOW_MAX_FILL).toBeCloseTo(plain.width * 0.84, 2);
+    expect(magnified.width * FACE_WINDOW_MIN_FILL).toBeCloseTo(plain.width * 0.46, 2);
+  });
+
+  it('lets a face the old rule took fill the window, and no nearer', () => {
+    const oldLimit = plain.width * 0.84;
+    expect(faceWindowGuidance(magnified, { width: oldLimit * 0.99, centreX: 0.5, centreY: 0.5 })).toBeNull();
+    expect(faceWindowGuidance(magnified, { width: oldLimit * 1.05, centreX: 0.5, centreY: 0.5 })).toBe('too_close');
+  });
+
+  it('shows the review as large as the camera showed the face', () => {
+    expect(REVIEW_FACE_MAX_FILL).toBeCloseTo(0.8 * LIVENESS_PREVIEW_MAGNIFY, 1);
+    const scene = { width: 1080, height: 1440 };
+    const window = { x: 80, y: 290, width: 280, height: 369.6 };
+    const face = { x: 0.4, y: 0.4, width: 0.2, height: 0.15 };
+    const plainAt = sceneOnReview(scene, face, frame, window);
+    const magnifiedAt = sceneOnReview(scene, face, frame, window, LIVENESS_PREVIEW_MAGNIFY);
+    expect(magnifiedAt.width).toBeCloseTo(plainAt.width * LIVENESS_PREVIEW_MAGNIFY);
   });
 });

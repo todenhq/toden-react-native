@@ -25,11 +25,11 @@ describe('resolveIdTypeDefinition', () => {
 
   it('synthesizes a definition for an uncurated country from the server row', () => {
     const def = resolveIdTypeDefinition('AD', 'drivers-license', {
-      label: "Driver's License",
+      label: "Driver's Licence",
       requiresDocumentCapture: true,
       scanSides: 'front_and_back',
     });
-    expect(def.label).toBe("Driver's License");
+    expect(def.label).toBe("Driver's Licence");
     expect(def.requiresDocumentCapture).toBe(true);
     expect(def.scanSides).toBe('front_and_back');
   });

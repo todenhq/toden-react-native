@@ -6,12 +6,7 @@ import { Spinner } from '../components/Spinner';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { radius, spacing } from '../config/theme';
-import {
-  DOCUMENT_PEOPLE_READING_NOTE,
-  documentPeopleAddedNote,
-  documentPeopleKeptNote,
-  documentPeopleFoundTitle,
-} from '../config/documentPeople';
+import { useText } from '../i18n/useText';
 
 // What the company documents did for this list, at the top of the key-people
 // step: still being read (after the applicant chose to carry on), or the
@@ -31,8 +26,11 @@ export function KeyPeopleDocumentsNote({
   kept?: number;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   if (kept > 0 && !reading && added === 0) {
-    const note = documentPeopleKeptNote(kept);
+    const note = t(kept === 1 ? 'keyPeople.hints.keptFromRemovedOne' : 'keyPeople.hints.keptFromRemovedMany', {
+      count: kept,
+    });
     return (
       <View
         accessible
@@ -58,11 +56,12 @@ export function KeyPeopleDocumentsNote({
     );
   }
   if (reading) {
+    const readingNote = t('keyPeople.hints.readingDocuments');
     return (
       <View
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={DOCUMENT_PEOPLE_READING_NOTE}
+        accessibilityLabel={readingNote}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -77,18 +76,20 @@ export function KeyPeopleDocumentsNote({
       >
         <Spinner size="small" color={colors.primary} />
         <UiText variant="bodySmall" color={colors.textDark} style={{ flex: 1 }}>
-          {DOCUMENT_PEOPLE_READING_NOTE}
+          {readingNote}
         </UiText>
       </View>
     );
   }
-  const title = documentPeopleFoundTitle(added);
-  const body = documentPeopleAddedNote(added);
+  const title = t(added === 1 ? 'keyPeople.reading.foundOne' : 'keyPeople.reading.foundMany', { count: added });
+  const body = t(added === 1 ? 'keyPeople.hints.fromDocumentsOne' : 'keyPeople.hints.fromDocumentsMany', {
+    count: added,
+  });
   return (
     <View
       accessible
       accessibilityLiveRegion="polite"
-      accessibilityLabel={`${title}. ${body}`}
+      accessibilityLabel={t('keyPeople.hints.fromDocumentsLabel', { title, body })}
       style={{
         flexDirection: 'row',
         alignItems: 'flex-start',

@@ -1,5 +1,5 @@
 import { isBusinessFlow } from '../config/business';
-import { ID_TYPES, getScanSides, shortDocumentLabel } from '../config/idTypes';
+import { ID_TYPES, documentName, getScanSides, shortDocumentLabel } from '../config/idTypes';
 import { poaDocumentTypes, poaMaxAgeDays, poaNamePolicy } from '../config/proofOfAddress';
 import { poaKindDays } from '../lib/poa-subtypes';
 import { documentCaptureMethods } from '../config/documentCaptureMethods';
@@ -31,9 +31,9 @@ import type { VerificationStep, ResolvedVerificationConfig, SupportedCountry } f
 // a step means adding its meta beside the screen, not editing a shell.
 // ---------------------------------------------------------------------------
 
-function labelFor(country: SupportedCountry, idType: string | null): string {
-  if (!idType) return 'Document';
-  return Object.values(ID_TYPES).flat().find((t) => t.key === idType)?.label ?? 'Document';
+function labelFor(country: SupportedCountry, idType: string | null, t: TextFn): string {
+  const label = idType ? Object.values(ID_TYPES).flat().find((def) => def.key === idType)?.label : undefined;
+  return label ? documentName(label, t) : t('idType.name.document');
 }
 
 export interface StepHeaderContext {
@@ -41,6 +41,8 @@ export interface StepHeaderContext {
   country: SupportedCountry;
   selectedIdType: string | null;
   documentCapturePhase: DocumentCapturePhase;
+  /** The liveness step is on its hand-over loading screen: no header, as the submitted step. */
+  selfieHandingOver?: boolean;
   /** Outstanding contact code — lets the header describe the OTP in flight. */
   contactChallenge: ContactChallenge | null;
   /**
@@ -76,6 +78,7 @@ export function stepHeaderMeta(
     country,
     selectedIdType,
     documentCapturePhase,
+    selfieHandingOver = false,
     contactChallenge,
     addressIntroPending,
     addressEntranceFraming,
@@ -86,7 +89,7 @@ export function stepHeaderMeta(
     t,
   }: StepHeaderContext,
 ): { title: string; description: string | null } {
-  const label = labelFor(country, selectedIdType);
+  const label = labelFor(country, selectedIdType, t);
   // A scoped business workflow words its screens for the company.
   const scopedBusiness = isScopedBusiness(config);
   if (addressIntroPending) return { title: '', description: null };
@@ -101,7 +104,7 @@ export function stepHeaderMeta(
       case 'id-input':
         // The number is all this step asks for. The name comes from the
         // integrator (mount props / the session), never the applicant.
-        return { title: `Enter your ${label}`, description: t('selectDocument.idInput.description') };
+        return { title: t('selectDocument.idInput.title', { idLabel: label }), description: t('selectDocument.idInput.description') };
       case 'document-capture':
         if (documentCapturePhase === 'checking') return { title: '', description: null };
         // Phase-aware title/description live in the header (synced from the
@@ -110,12 +113,15 @@ export function stepHeaderMeta(
         // "International Passport" (the step's pill and hints say the same).
         return documentCaptureMeta(
           documentCapturePhase,
-          shortDocumentLabel(selectedIdType, label),
+          shortDocumentLabel(selectedIdType, label, t),
           documentCaptureMethods(config).scan ? 'scan' : 'upload',
           t,
           selectedIdType ? getScanSides(selectedIdType) === 'front_and_back' : false,
         );
       case 'liveness':
+        // The hand-over's loading screen carries its own title, as the
+        // submitted step's does, so the two match and nothing jumps.
+        if (selfieHandingOver) return { title: '', description: null };
         return { title: t('presence.title'), description: t('presence.camera.description') };
       case 'questionnaire':
         return questionnaireMeta(config.questionnaire?.title, config.questionnaire?.description, t, scopedBusiness);
@@ -181,7 +187,7 @@ export function stepHeaderMeta(
       case 'applicant-role':
         return applicantRoleMeta(t);
       case 'nfc':
-        return nfcMeta(t);
+        return nfcMeta(t, shortDocumentLabel(selectedIdType, label, t));
       case 'submitted':
       default:
         return { title: '', description: null };

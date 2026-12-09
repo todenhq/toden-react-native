@@ -135,8 +135,10 @@ describe('close closes the flow', () => {
 
   it('draws the close button where the scan draws its side badge', () => {
     const bar = code('components/viewfinder/ImmersiveControls.tsx');
-    expect(bar).toMatch(/\{onClose \? \(\s*<View style=\{\{ position: 'absolute', right: SIDE_MARGIN, top: 0 \}\}>\s*<CloseButton onPress=\{onClose\} \/>/);
-    expect(bar).toContain('accessibilityLabel="Close"');
+    // `end`, not `right`: the close button stays on the trailing side in a
+    // right-to-left language.
+    expect(bar).toMatch(/\{onClose \? \(\s*<View style=\{\{ position: 'absolute', end: SIDE_MARGIN, top: 0 \}\}>\s*<CloseButton onPress=\{onClose\} \/>/);
+    expect(bar).toContain("accessibilityLabel={t('common.close')}");
   });
 });
 

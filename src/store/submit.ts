@@ -15,6 +15,7 @@
 import { bankAccountBlock } from './bank-account-submission';
 import { configScope, SCOPE_ID_TYPES } from '../lib/scope';
 import { collectDeviceMetadata } from '../services/deviceMetadata';
+import { shownLanguage } from '../i18n/shown-language';
 import { generateRequestId } from '../utils/uuid';
 import { hasActiveQuestionnaire, questionnairePayload } from '../config/questionnaire';
 import { multiIdSwitchedOff, multiIdWireSlots } from '../lib/multi-id';
@@ -212,6 +213,8 @@ export function buildVerifyRequest(
     requestId: generateRequestId(),
     device: {
       ...(collectDeviceMetadata() as unknown as Record<string, unknown>),
+      // The language the flow was shown in, for the verification's result.
+      flowLanguage: shownLanguage(state.config.language),
       // Device Intelligence rides the free-form device channel rather
       // than a schema field, so an older server simply ignores it and
       // an older SDK degrades to IP + user-agent only. Off when the

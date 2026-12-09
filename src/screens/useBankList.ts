@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useVerificationStore } from '../components/runtime';
 import type { Bank, BankAccountField } from '../config/bankAccount';
+import { useText } from '../i18n/useText';
 
 // The banks of a country and the fields its banks check (GET
 // /bank-account/banks), for the bank account step.
@@ -18,6 +19,10 @@ export interface BankList {
 /** The banks and fields for a country and holder, reloaded when either changes. */
 export function useBankList(country: string | null, holder: 'person' | 'business'): BankList {
   const store = useVerificationStore();
+  // Read through a ref: a change of wording is no reason to reload the list.
+  const text = useText();
+  const t = useRef(text);
+  t.current = text;
   const [banks, setBanks] = useState<Bank[] | null>(null);
   const [fields, setFields] = useState<BankAccountField[]>([]);
   const [failed, setFailed] = useState(false);
@@ -35,7 +40,11 @@ export function useBankList(country: string | null, holder: 'person' | 'business
         if (cancelled) return;
         setBanks(r.banks ?? []);
         // A server older than the served fields still needs the account number.
-        setFields(r.fields?.length ? r.fields : [{ key: 'accountNumber', label: 'Account number', kind: 'digits' }]);
+        setFields(
+          r.fields?.length
+            ? r.fields
+            : [{ key: 'accountNumber', label: t.current('bankAccount.field.accountNumber'), kind: 'digits' }],
+        );
       })
       .catch(() => {
         if (cancelled) return;

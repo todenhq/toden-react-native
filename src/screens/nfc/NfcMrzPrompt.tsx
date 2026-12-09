@@ -28,8 +28,7 @@ export function NfcMrzPrompt({
   return (
     <View>
       <UiText variant="bodyMedium">
-        Point your camera at the photo page of your document. We’ll read the
-        printed code that unlocks its chip.
+        {t('nfc.mrzPrompt')}
       </UiText>
       <View style={{ height: spacing.md }} />
       <MrzScanView onScanned={onScanned} />

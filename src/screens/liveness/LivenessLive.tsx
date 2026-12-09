@@ -4,9 +4,10 @@ import type { CameraDevice, CameraViewProps } from 'react-native-vision-camera';
 
 import { spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
+import { useText } from '../../i18n/useText';
 import { UiText } from '../../components/Typography';
 import { UiButton } from '../../components/UiButton';
-import { ROOM_FOR_LIGHTING_NOTE, type Size } from '../../lib/livenessCutout';
+import { magnifiedBox, ROOM_FOR_LIGHTING_NOTE, type Size } from '../../lib/livenessCutout';
 import type { NarratorGesture } from '../../liveness/narratorPose';
 import { lightingGuidanceText, type useLiveness } from '../../liveness/useLiveness';
 import { AttemptsLeftNotice } from './AttemptsLeftNotice';
@@ -74,13 +75,15 @@ export function LivenessLive({
   onFrameSize: (size: Size) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const phase = liveness.phase;
   const loading = phase === 'loading';
   const warning =
     liveness.wrongGesture ||
     liveness.multipleFaces ||
     liveness.positionGuidance != null ||
-    liveness.lightingGuidance != null;
+    liveness.lightingGuidance != null ||
+    liveness.noColour;
   const tone =
     guidance.tone === 'error'
       ? 'warning'
@@ -106,13 +109,15 @@ export function LivenessLive({
           window={window}
           dimRoom={dimRoom}
           camera={
-            <LivenessCamera
-              device={device}
-              active={cameraActive}
-              outputs={outputs}
-              texture={backdropNeedsTexture}
-              onStarted={onCameraStarted}
-            />
+            <MagnifiedPreview frame={frame}>
+              <LivenessCamera
+                device={device}
+                active={cameraActive}
+                outputs={outputs}
+                texture={backdropNeedsTexture}
+                onStarted={onCameraStarted}
+              />
+            </MagnifiedPreview>
           }
         />
       )}
@@ -141,13 +146,18 @@ export function LivenessLive({
         if (failure) return null;
         // The long lighting note is wide, so it only shows when it fits under
         // the back and close buttons with the instruction.
-        const showsLighting = lighting != null && room >= ROOM_FOR_LIGHTING_NOTE;
+        const fitsNote = room >= ROOM_FOR_LIGHTING_NOTE;
+        const showsLighting = lighting != null && fitsNote;
+        // A camera with no colour (liveness/cameraColour.ts) says so in the
+        // same note, ahead of the lighting; where the note does not fit, the
+        // instruction says it instead.
+        const noColour = liveness.noColour ? t('general.camera.noColour') : null;
+        const note = noColour && fitsNote ? noColour : showsLighting && lighting ? lightingGuidanceText(lighting, t) : null;
+        const line = noColour && !fitsNote ? noColour : guidance.text;
         return (
           <RNView style={{ alignItems: 'center', gap: spacing.sm }}>
-            {showsLighting && lighting ? (
-              <LightingBanner text={lightingGuidanceText(lighting)} />
-            ) : null}
-            <InstructionPill text={phase === 'flash' ? '' : guidance.text} tone={tone} />
+            {note ? <LightingBanner text={note} /> : null}
+            <InstructionPill text={phase === 'flash' ? '' : line} tone={noColour ? 'warning' : tone} />
           </RNView>
         );
       }}
@@ -173,7 +183,7 @@ export function LivenessLive({
                 {failure.note ? <AttemptsLeftNotice text={failure.note} /> : null}
               </RNView>
               <RNView style={{ height: spacing.md }} />
-              <UiButton label="Try Again" onPress={failure.onRetry} />
+              <UiButton label={t('presence.tryAgainButton')} onPress={failure.onRetry} />
             </Panel>
           </RNView>
         ) : (
@@ -181,5 +191,32 @@ export function LivenessLive({
         )
       }
     />
+  );
+}
+
+/**
+ * The live camera drawn larger than the screen about its centre
+ * (lib/livenessCutout.ts LIVENESS_PREVIEW_MAGNIFY), so a face at a distance
+ * the front camera focuses at fills the window.
+ *
+ * By LAYOUT, not a transform: an Android SurfaceView (the preview wherever it
+ * is not blurred) is placed by the window manager and ignores a view's scale,
+ * and VisionCamera's Android fitter puts its view back at its parent's (0, 0).
+ * So the camera's parent is itself the larger box, offset by React Native, and
+ * the camera fills it as it fills any box. Both views must exist natively
+ * (`collapsable={false}`), or Android flattens them and the camera lands back
+ * in the screen-sized box (LivenessCamera's note).
+ */
+function MagnifiedPreview({ frame, children }: { frame: Size; children: React.ReactNode }): React.ReactElement {
+  const box = magnifiedBox(frame);
+  return (
+    <RNView style={{ flex: 1, overflow: 'hidden' }} collapsable={false}>
+      <RNView
+        collapsable={false}
+        style={{ position: 'absolute', left: box.x, top: box.y, width: box.width, height: box.height }}
+      >
+        {children}
+      </RNView>
+    </RNView>
   );
 }

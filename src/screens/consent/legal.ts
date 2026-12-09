@@ -1,4 +1,6 @@
 import { myazaProviderName, needsProcessorDisclosure } from '../../lib/trust-attribution';
+import { defaultText } from '../../i18n/translate';
+import type { TextFn } from '../../i18n/types';
 
 // ---------------------------------------------------------------------------
 // The consent notice above Continue, as one paragraph of text and link parts.
@@ -12,16 +14,20 @@ import { myazaProviderName, needsProcessorDisclosure } from '../../lib/trust-att
 // customisable. Pure, so the choice is unit-tested.
 // ---------------------------------------------------------------------------
 
-/** The two link labels (legal wording, never customisable). */
-export const TERMS_LABEL = 'End User Terms';
-export const PRIVACY_LABEL = 'Privacy Policy';
+/** The two link labels' text keys (legal wording, never customisable). */
+export const TERMS_LABEL_KEY = 'welcome.legal.termsLink';
+export const PRIVACY_LABEL_KEY = 'welcome.legal.privacyLink';
+
+/** The two link labels in English. */
+export const TERMS_LABEL = defaultText(TERMS_LABEL_KEY);
+export const PRIVACY_LABEL = defaultText(PRIVACY_LABEL_KEY);
 
 export type LegalPart = { kind: 'text'; text: string } | { kind: 'terms' } | { kind: 'privacy' };
 
+/** The sentence's text key: whose terms, and whether business data is named too. */
 const SENTENCE = {
-  myaza: 'By tapping Continue, you agree to the {terms} and {privacy}, and consent to your {data} being processed to verify your identity.',
-  custom:
-    'By tapping Continue, you agree to Toden’s {terms} and {privacy}, and consent to your {data} being processed to verify your identity.',
+  myaza: { person: 'welcome.legal', business: 'welcome.legal.business' },
+  custom: { person: 'welcome.legal.myaza', business: 'welcome.legal.myaza.business' },
 };
 
 export interface LegalNoticeInput {
@@ -36,7 +42,7 @@ export interface LegalNoticeInput {
   brandingCompanyName?: string;
 }
 
-export function consentLegalNotice(input: LegalNoticeInput): LegalPart[] {
+export function consentLegalNotice(input: LegalNoticeInput, t: TextFn = defaultText): LegalPart[] {
   const namesMyaza = needsProcessorDisclosure(input.attribution);
   const org = namesMyaza
     ? myazaProviderName(input.attribution, input.workflowCompanyName, input.brandingCompanyName)
@@ -44,15 +50,17 @@ export function consentLegalNotice(input: LegalNoticeInput): LegalPart[] {
   const lead = !namesMyaza
     ? ''
     : org
-      ? `Verification is processed by Toden for ${org}. `
-      : 'Verification is processed by Toden. ';
-  const data = input.isBusiness ? 'business and personal data' : 'personal data';
+      ? `${t('welcome.legal.providedFor', { org })} `
+      : `${t('welcome.legal.providedByMyaza')} `;
+  const keys = SENTENCE[namesMyaza ? 'custom' : 'myaza'];
+  // {terms} and {privacy} stay in the sentence: they become the two links.
+  const main = t(input.isBusiness ? keys.business : keys.person);
   const extra = input.capturesFace
-    ? ' This includes facial recognition and recording this session.'
+    ? ` ${t('welcome.legal.faceAndRecording')}`
     : input.recordsVideo
-      ? ' This includes recording this session.'
+      ? ` ${t('welcome.legal.recording')}`
       : '';
-  const sentence = lead + SENTENCE[namesMyaza ? 'custom' : 'myaza'].replace('{data}', data) + extra;
+  const sentence = lead + main + extra;
   return sentence
     .split(/(\{terms\}|\{privacy\})/)
     .filter((part) => part !== '')
@@ -62,8 +70,8 @@ export function consentLegalNotice(input: LegalNoticeInput): LegalPart[] {
 }
 
 /** The paragraph as plain text, with the link labels in place (tests, a11y). */
-export function legalNoticeText(parts: LegalPart[]): string {
+export function legalNoticeText(parts: LegalPart[], t: TextFn = defaultText): string {
   return parts
-    .map((p) => (p.kind === 'terms' ? TERMS_LABEL : p.kind === 'privacy' ? PRIVACY_LABEL : p.text))
+    .map((p) => (p.kind === 'terms' ? t(TERMS_LABEL_KEY) : p.kind === 'privacy' ? t(PRIVACY_LABEL_KEY) : p.text))
     .join('');
 }

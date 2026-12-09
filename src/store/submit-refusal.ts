@@ -2,6 +2,8 @@ import type { VerificationState } from './state';
 import { cancelledRefusalOf } from '../lib/session-cancelled';
 import { declinedRefusalOf } from '../lib/session-declined';
 import { repeatRefusalOf } from '../lib/repeat-refusal';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 type TerminalMarks = Pick<VerificationState, 'markCancelled' | 'markDeclined' | 'markRepeatRefused'>;
 
@@ -13,8 +15,8 @@ type TerminalMarks = Pick<VerificationState, 'markCancelled' | 'markDeclined' | 
  * marked on the store, so the flow swaps to its screen, which reports
  * `onError` once; the submitted step then shows and reports nothing itself.
  */
-export function endsOnTerminalScreen(marks: TerminalMarks, err: unknown): boolean {
-  const cancelled = cancelledRefusalOf(err);
+export function endsOnTerminalScreen(marks: TerminalMarks, err: unknown, t: TextFn = defaultText): boolean {
+  const cancelled = cancelledRefusalOf(err, t);
   if (cancelled) {
     marks.markCancelled(cancelled.message);
     return true;

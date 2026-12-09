@@ -4,12 +4,14 @@ import { Video } from 'react-native-compressor';
 
 import {
   DOCUMENT_IMAGE_QUALITY,
+  MAX_VIDEO_BYTES,
+  MIN_VIDEO_BYTES,
   SELFIE_IMAGE_QUALITY,
-  VIDEO_COMPRESS_BITRATE,
-  VIDEO_COMPRESS_MAX_SIZE,
-  VIDEO_COMPRESS_FALLBACK_SIZE,
-  VIDEO_COMPRESS_FALLBACK_BITRATE,
+  VIDEO_SHRINK_BUDGET_MS,
+  VIDEO_TARGET_BYTES,
+  VIDEO_TRANSCODE_STEPS,
 } from '../config/captureSettings';
+import { serialQueue, shrinkVideo, type VideoTranscodeStep } from '../lib/videoShrink';
 import type { PhotoPreparers } from './pickedPhoto';
 import { cardCropRect, cornerCropRect, guideCropRect, type CropRect } from './cardCrop';
 import { selfieFrameInStill, selfieOutputWidth, type StillFace } from '../lib/selfie-pick';
@@ -19,29 +21,95 @@ import { documentStillPlan, resizeToLimit } from '../lib/documentStill';
 export type { CropRect } from './cardCrop';
 
 /**
- * Transcodes a recorded clip down to a small evidence video. VisionCamera v5
- * records at the document camera's high-res 4K session format on iOS and
- * ignores the bitrate/resolution hints, so the raw file is far too large; this
- * shrinks it (mirrors the Flutter SDK's video_compress).
+ * The file to upload for a recorded clip, or null when none fits Core's upload
+ * limit (lib/videoShrink.ts decides). VisionCamera v5 records at the document
+ * camera's 4K session format on iOS and ignores the bitrate/resolution hints,
+ * so the raw file is far too large to send; a clip already small enough (an
+ * Android recording usually is) is sent as it is, without a transcode.
  *
- * A failed transcode is retried once at a smaller size. If that fails too it
- * answers null: the raw 4K file is never uploaded, because it cannot fit the
- * 5 MB ceiling and used to be dropped there without anyone being told.
+ * It used to retry only a transcode that threw: one that succeeded but stayed
+ * over the limit was sent, refused by the size check before upload, and the
+ * clip dropped with no smaller try. A transcode that never finished held the
+ * liveness step with it.
  */
 export async function compressVideo(uri: string): Promise<string | null> {
-  const attempts = [
-    { maxSize: VIDEO_COMPRESS_MAX_SIZE, bitrate: VIDEO_COMPRESS_BITRATE },
-    { maxSize: VIDEO_COMPRESS_FALLBACK_SIZE, bitrate: VIDEO_COMPRESS_FALLBACK_BITRATE },
-  ];
-  for (const { maxSize, bitrate } of attempts) {
-    try {
-      const out = await Video.compress(uri, { compressionMethod: 'manual', maxSize, bitrate });
-      return out.startsWith('file://') ? out : `file://${out}`;
-    } catch {
-      /* try the next, smaller setting */
-    }
+  try {
+    const shrunk = await shrinkVideo(
+      uri,
+      { sizeOf: fileSizeOrNull, transcode: transcodeOnce, discard: deleteQuietly, now: Date.now },
+      {
+        targetBytes: VIDEO_TARGET_BYTES,
+        maxBytes: MAX_VIDEO_BYTES,
+        minBytes: MIN_VIDEO_BYTES,
+        steps: VIDEO_TRANSCODE_STEPS,
+        budgetMs: VIDEO_SHRINK_BUDGET_MS,
+      },
+    );
+    return shrunk?.uri ?? null;
+  } catch {
+    return null;
   }
-  return null;
+}
+
+/** One transcode at a time across every clip (lib/videoShrink.ts serialQueue). */
+const transcodeQueue = serialQueue();
+
+/** How long a cancelled transcode is given to stop before the next one starts. */
+const CANCEL_SETTLE_MS = 3000;
+
+/**
+ * One transcode, given up on after [timeoutMs]: the native transcoder has no
+ * time limit, so a stuck one is cancelled and the next step tried.
+ */
+function transcodeOnce(uri: string, step: VideoTranscodeStep, timeoutMs: number): Promise<string> {
+  return transcodeQueue(async () => {
+    let cancellationId: string | null = null;
+    const work = Video.compress(uri, {
+      compressionMethod: 'manual',
+      maxSize: step.maxSize,
+      bitrate: step.bitrate,
+      stripAudio: step.stripAudio,
+      getCancellationId: (id) => {
+        cancellationId = id;
+      },
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), timeoutMs);
+    });
+    try {
+      const out = await Promise.race([work, timedOut]);
+      if (out === 'timeout') {
+        if (cancellationId) Video.cancelCompression(cancellationId);
+        await Promise.race([work.catch(() => undefined), delay(CANCEL_SETTLE_MS)]);
+        throw new Error('transcode timed out');
+      }
+      return out.startsWith('file://') ? out : `file://${out}`;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function fileSizeOrNull(uri: string): number | null {
+  try {
+    const file = new File(uri);
+    return file.exists ? file.size : null;
+  } catch {
+    return null;
+  }
+}
+
+function deleteQuietly(uri: string): void {
+  try {
+    new File(uri).delete();
+  } catch {
+    /* a temp file left behind is cleared with the cache */
+  }
 }
 
 // Post-capture still-image compression — the RN mirror of the Flutter SDK's

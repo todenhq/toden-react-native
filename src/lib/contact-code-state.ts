@@ -8,14 +8,19 @@
 // leaves the code used up: nothing changed on the server.
 
 import {
-  CODE_USED_UP_MESSAGE,
   attemptsRemaining,
+  codeUsedUpMessage,
   describeCheckError,
   isCodeUsedUp,
 } from '../services/contactErrors';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
-/** The primary button's label while the code is used up. UK English. */
-export const SEND_NEW_CODE_LABEL = 'Send a new code';
+/** The text key of the primary button's label while the code is used up. */
+export const SEND_NEW_CODE_KEY = 'contact.code.sendNew';
+
+/** That label in English. UK English. */
+export const SEND_NEW_CODE_LABEL = defaultText(SEND_NEW_CODE_KEY);
 
 export interface CodeEntryState {
   code: string;
@@ -32,7 +37,8 @@ export type CodeEntryEvent =
   | { type: 'request' }
   | { type: 'sent' }
   | { type: 'sendFailed'; message: string }
-  | { type: 'checkFailed'; err: unknown };
+  /** `t` words the message in the flow's language (English when left out). */
+  | { type: 'checkFailed'; err: unknown; t?: TextFn };
 
 export const INITIAL_CODE_ENTRY: CodeEntryState = {
   code: '',
@@ -53,13 +59,14 @@ export function codeEntryReducer(state: CodeEntryState, event: CodeEntryEvent): 
     case 'sendFailed':
       return { ...state, error: event.message, attemptsLeft: undefined };
     case 'checkFailed': {
+      const t = event.t ?? defaultText;
       if (state.usedUp || isCodeUsedUp(event.err)) {
-        return { code: '', usedUp: true, error: CODE_USED_UP_MESSAGE, attemptsLeft: undefined };
+        return { code: '', usedUp: true, error: codeUsedUpMessage(t), attemptsLeft: undefined };
       }
       return {
         code: '',
         usedUp: false,
-        error: describeCheckError(event.err),
+        error: describeCheckError(event.err, t),
         attemptsLeft: attemptsRemaining(event.err),
       };
     }

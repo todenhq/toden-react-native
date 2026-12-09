@@ -18,6 +18,8 @@ import type {
   QuestionnaireConfig,
   QuestionnaireField,
 } from '../types/workflow';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export type QuestionnaireAnswers = Record<string, QuestionnaireAnswerValue | undefined>;
 
@@ -75,13 +77,18 @@ function isEmpty(value: QuestionnaireAnswerValue | undefined): boolean {
 export function validateQuestionnaire(
   fields: QuestionnaireField[],
   answers: QuestionnaireAnswers,
+  t: TextFn = defaultText,
+  language?: string,
 ): Record<string, string> {
+  // Bounds are written the way the flow's language writes numbers; without
+  // one, the device's own way, as before languages existed.
+  const number = (n: number) => (language ? n.toLocaleString(language) : n.toLocaleString());
   const errors: Record<string, string> = {};
 
   for (const field of fields) {
     const value = answers[field.key];
     if (isEmpty(value)) {
-      if (field.required) errors[field.key] = 'This field is required.';
+      if (field.required) errors[field.key] = t('questionnaire.error.required');
       continue;
     }
 
@@ -97,7 +104,7 @@ export function validateQuestionnaire(
     if (detailOption) {
       const detail = answers[`${field.key}_other`];
       if (typeof detail !== 'string' || !detail.trim()) {
-        errors[field.key] = `Tell us more about "${detailOption.label}".`;
+        errors[field.key] = t('questionnaire.error.detailRequired', { option: detailOption.label });
         continue;
       }
     }
@@ -106,18 +113,18 @@ export function validateQuestionnaire(
       const num = Number(value);
       if (!Number.isFinite(num) || (field.type === 'money' && num < 0)) {
         errors[field.key] =
-          field.type === 'money' ? 'Enter a valid amount.' : 'Enter a valid number.';
+          field.type === 'money' ? t('questionnaire.error.invalidAmount') : t('questionnaire.error.invalidNumber');
       } else if (field.min !== undefined && num < field.min) {
-        errors[field.key] = `Must be at least ${field.min.toLocaleString()}.`;
+        errors[field.key] = t('questionnaire.error.min', { min: number(field.min) });
       } else if (field.max !== undefined && num > field.max) {
-        errors[field.key] = `Must be at most ${field.max.toLocaleString()}.`;
+        errors[field.key] = t('questionnaire.error.max', { max: number(field.max) });
       }
       continue;
     }
 
     if (field.type === 'select' && field.options && field.options.length > 0) {
       if (!field.options.some((o) => o.value === value)) {
-        errors[field.key] = 'Choose one of the listed options.';
+        errors[field.key] = t('questionnaire.error.notListed');
       }
       continue;
     }
@@ -125,7 +132,7 @@ export function validateQuestionnaire(
     if (field.type === 'multiselect' && field.options && field.options.length > 0) {
       const chosen = Array.isArray(value) ? value : [];
       if (chosen.some((v) => !field.options!.some((o) => o.value === v))) {
-        errors[field.key] = 'Choose from the listed options.';
+        errors[field.key] = t('questionnaire.error.notListedMany');
       }
     }
   }

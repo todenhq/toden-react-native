@@ -16,6 +16,7 @@ import { stepOrderOptions } from '../../store/verificationStore';
 import { deviceFixFields } from '../../services/location';
 import { savePresencePin } from '../../presence/store';
 import { usePinActions } from './use-pin-actions';
+import { useText } from '../../i18n/useText';
 import type { VerificationStep } from '../../types/config';
 import type { AddressState } from '../../store/state';
 
@@ -38,6 +39,7 @@ import type { AddressState } from '../../store/state';
 export function useAddressFlow() {
   const config = useVerificationConfig();
   const store = useVerificationStore();
+  const t = useText();
   const address = useFlowState((s) => s.address);
   const serverSearch = useFlowState((s) => s.serverConfig.addressSearch === true);
   const selectedCountry = useFlowState((s) => s.selectedCountry);
@@ -127,13 +129,13 @@ export function useAddressFlow() {
         setError(
           err instanceof Error && err.message
             ? err.message
-            : 'Upload failed. Please check your connection and try again.',
+            : t('address.photo.error.upload'),
         );
       } finally {
         setUploading(false);
       }
     },
-    [store],
+    [store, t],
   );
 
   const removePhoto = useCallback(() => {

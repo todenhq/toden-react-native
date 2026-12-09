@@ -10,6 +10,7 @@ import { UiText } from './Typography';
 import { UiButton } from './UiButton';
 import { Icon } from './Icon';
 import type { MountState, ResolvedMount } from './useWorkflowMount';
+import { useText } from '../i18n/useText';
 
 export type { ResolvedMount } from './useWorkflowMount';
 
@@ -62,6 +63,7 @@ export function WorkflowGate({
 
 function GateLoading(): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       testID="kyc.workflow-gate.loading"
@@ -76,7 +78,7 @@ function GateLoading(): React.ReactElement {
       <UiPulseLoader size={64} />
       <View style={{ height: spacing.md }} />
       <UiText variant="bodySmall" color={colors.textMuted}>
-        Preparing your verification…
+        {t('general.gate.preparing')}
       </UiText>
     </View>
   );
@@ -92,6 +94,7 @@ function GateError({
   onClose: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   // A bad key or an unpublished flow will fail identically on every attempt —
   // offering Retry there would just invite the user to keep pressing it.
   const retryable = error.code === 'network_error';
@@ -109,7 +112,7 @@ function GateError({
       <Icon name="alert" size={40} color={colors.error} />
       <View style={{ height: spacing.md }} />
       <UiText variant="heading3" style={{ textAlign: 'center' }}>
-        Verification unavailable
+        {t('general.gate.unavailableTitle')}
       </UiText>
       <View style={{ height: spacing.sm }} />
       <UiText variant="bodySmall" color={colors.textMuted} style={{ textAlign: 'center' }}>
@@ -118,11 +121,11 @@ function GateError({
       <View style={{ height: spacing.lg }} />
       {retryable ? (
         <>
-          <UiButton label="Try Again" onPress={onRetry} />
+          <UiButton label={t('general.errorBoundary.tryAgainButton')} onPress={onRetry} />
           <View style={{ height: spacing.sm }} />
         </>
       ) : null}
-      <UiButton label="Close" variant="outline" onPress={onClose} />
+      <UiButton label={t('common.close')} variant="outline" onPress={onClose} />
     </View>
   );
 }

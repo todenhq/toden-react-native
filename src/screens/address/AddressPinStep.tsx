@@ -155,7 +155,7 @@ export function AddressPinStep(): React.ReactElement {
         ) : null}
         {missingNudge && missingRequired.length > 0 ? (
           <UiText variant="bodySmall" color={colors.error} style={{ marginTop: spacing.sm }}>
-            {missingFieldsNudge(missingRequired)}
+            {missingFieldsNudge(missingRequired, t)}
           </UiText>
         ) : null}
       </StickyActions>

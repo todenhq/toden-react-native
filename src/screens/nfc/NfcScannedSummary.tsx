@@ -6,6 +6,7 @@ import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
 import { Icon, type IconName } from '../../components/Icon';
 import type { MrzScan } from '../../mrz/parse';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The document's details, shown back for checking against the printed page:
@@ -36,10 +37,11 @@ function Row({
   figures?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       accessible
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={t('nfc.summary.rowAccessibility', { label, value })}
       style={{
         flexDirection: 'row',
         gap: spacing.md,
@@ -85,10 +87,11 @@ export function NfcScannedSummary({
   source?: 'camera' | 'chip';
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const name = [scan.firstName, scan.lastName].filter(Boolean).join(' ');
   const rows: Array<{ icon: IconName; label: string; value: string; figures?: boolean }> = [
-    ...(name ? [{ icon: 'user' as const, label: source === 'chip' ? 'Name on the chip' : 'Name', value: name }] : []),
-    { icon: 'id-card', label: 'Document number', value: scan.documentNumber, figures: true },
+    ...(name ? [{ icon: 'user' as const, label: source === 'chip' ? t('nfc.summary.nameOnChip') : t('nfc.summary.name'), value: name }] : []),
+    { icon: 'id-card', label: t('nfc.summary.documentNumber'), value: scan.documentNumber, figures: true },
   ];
   return (
     <View

@@ -11,6 +11,7 @@ import { registerPresenceDevice } from './device';
 import { readJsonFile, writeJsonFile } from './fs';
 import { deviceOnly, secureStore, serially, type SecureStoreLike } from './secure-store';
 import type { UserTokenProvider } from './user-token';
+import { presenceOn } from '../config/presenceOn';
 
 export interface StoredPin {
   lat: number;
@@ -205,11 +206,11 @@ export function keepPresenceToken(
     apiKey?: string;
     devUrl?: string;
     getUserToken?: UserTokenProvider;
-    addressCollection?: { presence?: { enabled?: boolean } } | null;
+    addressCollection?: { enabled?: boolean; presence?: { enabled?: boolean } } | null;
   },
   token: unknown,
 ): Promise<void> {
-  if (config.addressCollection?.presence?.enabled === true && config.userId) {
+  if (presenceOn(config.addressCollection) && config.userId) {
     const userId = config.userId;
     return savePresenceToken(userId, token)
       .catch(() => undefined)

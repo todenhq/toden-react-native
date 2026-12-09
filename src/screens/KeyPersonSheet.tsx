@@ -10,12 +10,13 @@ import { KeyPersonForm } from './KeyPersonForm';
 import { isKeyPersonRowValid, type KeyPersonEntry } from '../config/keyPeople';
 import type { KeyPeopleSection as SectionKey } from '../config/keyPeopleSections';
 import type { KeyPersonRole } from '../types/business';
+import { useText } from '../i18n/useText';
 
-/** What the sheet calls itself, per the section that opened it. */
+/** What the sheet calls itself, per the section that opened it (text keys). */
 const ADD_TITLES: Record<SectionKey, string> = {
-  ubos: 'Add a beneficial owner',
-  shareholders: 'Add a shareholder',
-  representatives: 'Add a representative',
+  ubos: 'keyPeople.sheet.addUbo',
+  shareholders: 'keyPeople.sheet.addShareholder',
+  representatives: 'keyPeople.sheet.addRepresentative',
 };
 
 // ---------------------------------------------------------------------------
@@ -66,6 +67,7 @@ export function KeyPersonSheet({
   onClose: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const { height: screenHeight } = useWindowDimensions();
   const [draft, setDraft] = useState<KeyPersonEntry>(initial);
   const [keyboard, setKeyboard] = useState(0);
@@ -94,7 +96,7 @@ export function KeyPersonSheet({
   const fmtPct = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   const combinedPctError =
     combinedTotal > 100
-      ? `Combined ownership would be ${fmtPct(combinedTotal)}%, over by ${fmtPct(combinedTotal - 100)}%.`
+      ? t('keyPeople.form.ownership.combinedError', { total: fmtPct(combinedTotal), over: fmtPct(combinedTotal - 100) })
       : null;
 
   const canSave =
@@ -107,8 +109,8 @@ export function KeyPersonSheet({
       maxHeight={maxHeight}
       // Ride above a raised keyboard — this sheet is a form.
       bottomOffset={keyboard}
-      closeLabel="Close person editor"
-      title={mode === 'add' ? ADD_TITLES[section] : draft.isCorporate ? 'Edit company' : 'Edit person'}
+      closeLabel={t('keyPeople.sheet.close')}
+      title={mode === 'add' ? t(ADD_TITLES[section]) : t(draft.isCorporate ? 'keyPeople.sheet.editCompany' : 'keyPeople.sheet.editPerson')}
     >
       <ScrollView
         bounces={false}
@@ -128,7 +130,13 @@ export function KeyPersonSheet({
 
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md }}>
         <UiButton
-          label={mode === 'add' ? (draft.isCorporate ? 'Add company' : 'Add person') : 'Save changes'}
+          label={
+            mode === 'add'
+              ? draft.isCorporate
+                ? t('keyPeople.sheet.addCompany')
+                : t('keyPeople.sheet.addPerson')
+              : t('keyPeople.sheet.save')
+          }
           onPress={canSave ? () => onSave(draft) : undefined}
           disabled={!canSave}
         />
@@ -136,7 +144,7 @@ export function KeyPersonSheet({
           <Pressable
             onPress={onRemove}
             accessibilityRole="button"
-            accessibilityLabel="Remove this person"
+            accessibilityLabel={t('keyPeople.sheet.removePerson')}
             style={({ pressed }) => ({
               height: 44,
               alignItems: 'center',
@@ -146,7 +154,7 @@ export function KeyPersonSheet({
             })}
           >
             <UiText variant="bodyMedium" color={colors.error} style={{ fontWeight: '600' }}>
-              {draft.isCorporate ? 'Remove this company' : 'Remove this person'}
+              {draft.isCorporate ? t('keyPeople.sheet.removeCompany') : t('keyPeople.sheet.removePerson')}
             </UiText>
           </Pressable>
         ) : null}

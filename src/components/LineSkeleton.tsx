@@ -72,7 +72,7 @@ export function LineSkeleton({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          left: 0,
+          start: 0,
           width,
           height: barHeight,
           borderRadius: radius.full,

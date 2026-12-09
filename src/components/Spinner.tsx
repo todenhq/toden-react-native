@@ -3,6 +3,7 @@ import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from './runtime';
+import { useText } from '../i18n/useText';
 import { SPINNER_PATH, SPINNER_STROKE, SPINNER_TURN_MS, spinnerSize } from './spinnerShape';
 
 // ---------------------------------------------------------------------------
@@ -30,6 +31,7 @@ export interface SpinnerProps {
 
 export function Spinner({ size, color, style }: SpinnerProps): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const turn = useRef(new Animated.Value(0)).current;
   const side = spinnerSize(size);
 
@@ -45,7 +47,7 @@ export function Spinner({ size, color, style }: SpinnerProps): React.ReactElemen
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel="Loading"
+      accessibilityLabel={t('general.loading')}
       style={[{ width: side, height: side, alignSelf: 'center', transform: [{ rotate }] }, style]}
     >
       <Svg width={side} height={side} viewBox="0 0 24 24" fill="none">

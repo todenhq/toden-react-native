@@ -5,26 +5,26 @@ import type { TextFn } from '../../i18n/types';
 // customisable, as on web) and the process bullets, which carry text KEYS so
 // a workflow's own words reach them. Split from model.ts (200-line rule).
 
-export const DEFAULT_BUSINESS_DESCRIPTION =
-  "We're required to confirm your business, and we'll guide you at every step.";
+// Each is a text KEY (resolved through `t` in model.ts), so the variant
+// reads in the flow's language.
+export const DEFAULT_BUSINESS_DESCRIPTION = 'welcome.description.business';
 
+/** The variant title's text key, by scope. */
 export const SCOPE_TITLES: Record<string, string> = {
-  address: 'Address Verification',
-  'biometric-authentication': 'Face Check',
-  'biometric-enrollment': 'Face Enrolment',
-  questionnaire: 'A Few Questions',
-  contact: 'Confirm Your Contact Details',
+  address: 'welcome.title.address',
+  'biometric-authentication': 'welcome.title.faceCheck',
+  'biometric-enrollment': 'welcome.title.faceEnrolment',
+  questionnaire: 'welcome.title.questionnaire',
+  contact: 'welcome.title.contact',
 };
 
+/** The variant description's text key, by scope. */
 export const SCOPE_DESCRIPTIONS: Record<string, string> = {
-  address: "We're required to confirm your home address, and we'll guide you at every step.",
-  'biometric-authentication':
-    'A quick face check confirms it is really you. This takes a few seconds and is secure.',
-  'biometric-enrollment':
-    'A quick selfie sets up face checks for next time, so you will not have to prove your identity again. This takes a few seconds and is secure.',
-  questionnaire: 'A few questions keep your account details up to date.',
-  contact:
-    'We need to re-confirm the email address and phone number on your account. This takes a minute and is secure.',
+  address: 'welcome.description.address',
+  'biometric-authentication': 'welcome.description.faceCheck',
+  'biometric-enrollment': 'welcome.description.faceEnrolment',
+  questionnaire: 'welcome.description.questionnaire',
+  contact: 'welcome.description.contact',
 };
 
 // The address scope's bullets are NOT a fixed pair: it verifies an address by

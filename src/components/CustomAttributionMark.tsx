@@ -3,6 +3,7 @@ import { Image, View } from 'react-native';
 
 import { CUSTOM_LOGO_HEIGHT, CUSTOM_LOGO_MAX_WIDTH, customLogoLabel, customLogoWidth } from '../lib/trust-attribution';
 import { UiText } from './Typography';
+import { useText } from '../i18n/useText';
 
 // The org's own logo in place of the Myaza Trust lockup (custom attribution).
 // Mirrors the web SDK's TrustAttributionMark custom branch: sized like the
@@ -20,6 +21,7 @@ export function CustomAttributionMark({
   companyName?: string;
   markColor: string;
 }): React.ReactElement | null {
+  const t = useText();
   // Keyed on the URL, so a new logo gets a fresh attempt.
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const [size, setSize] = useState<{ uri: string; width: number } | null>(null);
@@ -30,7 +32,7 @@ export function CustomAttributionMark({
         <Image
           source={{ uri: logo }}
           accessibilityRole="image"
-          accessibilityLabel={customLogoLabel(companyName)}
+          accessibilityLabel={customLogoLabel(companyName, t)}
           resizeMode="contain"
           style={{
             height: CUSTOM_LOGO_HEIGHT,

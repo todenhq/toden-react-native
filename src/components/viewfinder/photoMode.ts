@@ -7,20 +7,28 @@
 // always enabled and takes the photo as it is.
 // ---------------------------------------------------------------------------
 
+import { defaultText } from '../../i18n/translate';
+import type { TextFn } from '../../i18n/types';
+
 /**
- * Photo mode's own words. Hard-coded beside the scan's camera captions
- * (ImmersiveBottomBar's "Upload", "Light"): a catalogue key would have to be
- * added to the shared customisable-texts contract, which every SDK must match.
+ * Photo mode's own words, in the flow's language. Fixed texts like the scan's
+ * camera captions (ImmersiveBottomBar's "Upload", "Light"), outside the shared
+ * customisable-texts contract every SDK must match.
  */
-export const PHOTO_COPY = {
-  /** The upload button's screen-reader hint: the photo may not be of a document. */
-  uploadHint: 'Choose a photo instead of using the camera.',
-  /** The instruction for a document photo. */
-  fitDocument: 'Fit the whole document in view',
-  /** The entrance photo's title and instruction. */
-  entranceTitle: 'Entrance photo',
-  fitEntrance: 'Fit the door and the house number in the frame',
-} as const;
+export function photoCopy(t: TextFn = defaultText) {
+  return {
+    /** The upload button's screen-reader hint: the photo may not be of a document. */
+    uploadHint: t('uploadDocument.photo.uploadHint'),
+    /** The instruction for a document photo. */
+    fitDocument: t('uploadDocument.photo.fitDocument'),
+    /** The entrance photo's title and instruction. */
+    entranceTitle: t('uploadDocument.photo.entranceTitle'),
+    fitEntrance: t('uploadDocument.photo.fitEntrance'),
+  } as const;
+}
+
+/** Photo mode's words in English (photoCopy). */
+export const PHOTO_COPY = photoCopy();
 
 /**
  * A photo off the in-SDK camera, in the shape `launchCameraAsync` handed back

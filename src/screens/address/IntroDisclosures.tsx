@@ -174,8 +174,8 @@ function DisclosureRow({
             left: 0,
             right: 0,
             top: 0,
-            paddingLeft: spacing.md + 40 + spacing.md,
-            paddingRight: spacing.md,
+            paddingStart: spacing.md + 40 + spacing.md,
+            paddingEnd: spacing.md,
             paddingBottom: spacing.md,
           }}
         >

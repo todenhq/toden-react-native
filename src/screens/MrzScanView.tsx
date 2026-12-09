@@ -18,6 +18,7 @@ import { recognizeMrzLines, MRZ_BAND_FRACTION } from '../mrz/textRecognizer';
 import { useTextModelReady } from '../mrz/useTextModelReady';
 import type { MrzScan } from '../mrz/parse';
 import { recordCameraError, recordJourneyEvent } from '../lib/step-log';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // Live MRZ scan — the camera fallback that unlocks the chip.
@@ -44,6 +45,7 @@ export function MrzScanView({
   onScanned: (scan: MrzScan) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const device = useCameraDevice('back');
   const { hasPermission, requestPermission } = useCameraPermission();
   const [denied, setDenied] = useState(false);
@@ -99,14 +101,12 @@ export function MrzScanView({
     return (
       <Centered>
         <UiText variant="bodyMedium" style={{ textAlign: 'center' }}>
-          {denied
-            ? 'Camera access is off, so the printed code cannot be read. You can still continue without the chip.'
-            : 'We need the camera to read the printed code on your document.'}
+          {denied ? t('mrz.camera.denied') : t('mrz.camera.ask')}
         </UiText>
         {denied ? null : (
           <>
             <View style={{ height: spacing.md }} />
-            <UiButton label="Allow camera" onPress={askForCamera} />
+            <UiButton label={t('mrz.camera.allow')} onPress={askForCamera} />
           </>
         )}
       </Centered>
@@ -117,7 +117,7 @@ export function MrzScanView({
     return (
       <Centered>
         <UiText variant="bodyMedium" color={colors.error} style={{ textAlign: 'center' }}>
-          No camera is available on this device.
+          {t('mrz.camera.none')}
         </UiText>
       </Centered>
     );
@@ -131,8 +131,7 @@ export function MrzScanView({
     return (
       <Centered>
         <UiText variant="bodyMedium" style={{ textAlign: 'center' }}>
-          The text reader could not be set up on this device, so the printed code
-          cannot be read. You can still continue without the chip.
+          {t('mrz.reader.unavailable')}
         </UiText>
       </Centered>
     );
@@ -144,7 +143,7 @@ export function MrzScanView({
         <UiPulseLoader size={24} />
         <View style={{ height: spacing.md }} />
         <UiText variant="bodyMedium" style={{ textAlign: 'center' }}>
-          Getting the text reader ready. This only happens once.
+          {t('mrz.reader.preparing')}
         </UiText>
       </Centered>
     );

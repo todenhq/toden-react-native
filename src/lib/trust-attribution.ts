@@ -8,6 +8,9 @@
 // parsing and the choices are unit-tested.
 // ---------------------------------------------------------------------------
 
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+
 /** What the server sends. Missing (older servers) means Myaza. */
 export type SdkTrustAttribution =
   | { mode: 'myaza' }
@@ -61,8 +64,8 @@ export function myazaProviderName(
 }
 
 /** The accessible name for the org's logo. */
-export function customLogoLabel(companyName: string | undefined): string {
-  return companyName ? `${companyName} logo` : 'Organisation logo';
+export function customLogoLabel(companyName: string | undefined, t: TextFn = defaultText): string {
+  return companyName ? t('general.attribution.logoNamed', { companyName }) : t('general.attribution.logo');
 }
 
 /** The custom logo's box: the Myaza wordmark's height, the web's max-width. */

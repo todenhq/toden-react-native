@@ -6,7 +6,7 @@ import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon } from '../components/Icon';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
-import { CHANNEL_LABELS, type PhoneOtpChannel } from '../config/contact';
+import { channelLabel, type PhoneOtpChannel } from '../config/contact';
 import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
@@ -21,9 +21,10 @@ import { useText } from '../i18n/useText';
 // step reads the same on every platform.
 // ---------------------------------------------------------------------------
 
+/** The line under each channel's name, by its text key. */
 const HINTS: Record<PhoneOtpChannel, string> = {
-  sms: 'Text message',
-  whatsapp: 'Needs WhatsApp',
+  sms: 'contact.channel.smsHint',
+  whatsapp: 'contact.channel.whatsappNeeded',
 };
 
 /** WhatsApp needs its own brand mark; SMS reads fine as a generic glyph. */
@@ -90,13 +91,15 @@ function ChannelTile({
   onPress: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const label = channelLabel(channel, t);
 
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={CHANNEL_LABELS[channel]}
+      accessibilityLabel={label}
       style={{
         flex: 1,
         flexDirection: 'row',
@@ -124,10 +127,10 @@ function ChannelTile({
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <UiText variant="bodyMedium" style={{ fontWeight: "600" }}>
-          {CHANNEL_LABELS[channel]}
+          {label}
         </UiText>
         <UiText variant="bodySmall" color={colors.textMuted} numberOfLines={1}>
-          {HINTS[channel]}
+          {t(HINTS[channel])}
         </UiText>
       </View>
     </Pressable>

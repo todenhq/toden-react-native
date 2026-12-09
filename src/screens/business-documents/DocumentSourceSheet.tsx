@@ -4,6 +4,7 @@ import { MediaSourceSheet } from '../../components/MediaSourceSheet';
 import { documentPickerAvailable } from '../../services/documentPicker';
 import { documentSourceOptions } from '../documentSourceOptions';
 import type { GroupSlot } from './useGroupUpload';
+import { useText } from '../../i18n/useText';
 
 // THE SAME sheet as the Proof of Address step: identical title, options, icons
 // and captions, so uploading a document feels the same everywhere in the flow.
@@ -26,6 +27,7 @@ export function DocumentSourceSheet({
   choosePhoto: (slot: GroupSlot) => Promise<void>;
   chooseFile: (slot: GroupSlot) => Promise<void>;
 }): React.ReactElement {
+  const t = useText();
   const run = (pick: (slot: GroupSlot) => Promise<void>) => () => {
     const picking = slot;
     onClose();
@@ -34,12 +36,13 @@ export function DocumentSourceSheet({
   return (
     <MediaSourceSheet
       open={slot !== null}
-      title="Upload your document"
+      title={t('business.documents.sourceTitle')}
       onClose={onClose}
       options={documentSourceOptions(
         { choosePhoto: run(choosePhoto), takePhoto: run(takePhoto), chooseFile: run(chooseFile) },
         documentPickerAvailable(),
         withCamera,
+        t,
       )}
     />
   );

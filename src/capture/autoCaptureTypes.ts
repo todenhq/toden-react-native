@@ -62,6 +62,12 @@ export interface AutoCaptureOptions {
    * found much larger than it is held too close (documentCorners exceedsGuide).
    */
   guide?: { x: number; y: number; width: number; height: number };
+  /**
+   * Whether the camera colour check runs (liveness/cameraColour.ts). False
+   * when the platform switched it off (lib/camera-colour-switch.ts): no frame
+   * colour is read and nothing is held for it. Default true.
+   */
+  colourCheck?: boolean;
 }
 
 export interface AutoCaptureState {
@@ -76,8 +82,13 @@ export interface AutoCaptureState {
   reset: () => void;
   /** The four-corner gate's hint while it holds capture, else null. */
   cornerHint: DocumentHint | null;
-  /** Whether the four-corner gate holds the MANUAL shutter right now. */
+  /** Whether the four-corner gate, or the colour check, holds the MANUAL shutter right now. */
   shutterBlocked: () => boolean;
+  /**
+   * The camera shows no colour (an infrared or black and white feed,
+   * liveness/cameraColour.ts): both routes are held until it does.
+   */
+  noColour: boolean;
   /** The corners that last passed, for cropping the photo with space around them. */
   cornerFraming: () => CornerFraming | null;
   /**

@@ -22,10 +22,17 @@ export interface FaceWindow {
   centreY?: number;
 }
 
-/** A face wider than this share of the window is spilling over its edges. */
-export const FACE_WINDOW_MAX_FILL = 0.84;
-/** A face narrower than this share of the window is too far to judge. */
-export const FACE_WINDOW_MIN_FILL = 0.46;
+/** A face wider than this share of the window is spilling over its edges.
+ *  The detector's box runs cheek to cheek, narrower than the head, so a head
+ *  that fills the window reads about 0.85 here: at 0.84 people were sent well
+ *  back from the window to pass (user report, 2026-12-07). A face may reach
+ *  the window's edges. The camera is drawn magnified behind the window
+ *  (livenessCutout.ts LIVENESS_PREVIEW_MAGNIFY), so this is the old 0.84 at
+ *  the old distance: the window looks filled, the face is no nearer. */
+export const FACE_WINDOW_MAX_FILL = 1.0;
+/** A face narrower than this share of the window is too far to judge: the old
+ *  0.46 times the magnification, so "move closer" comes at the old distance. */
+export const FACE_WINDOW_MIN_FILL = 0.55;
 /** How far the face's centre may sit from the window's, as a share of the
  *  window's own width and height. */
 export const FACE_WINDOW_MAX_DRIFT = 0.2;
@@ -35,15 +42,18 @@ export type FaceWindowGuidance = 'too_close' | 'too_far' | 'off_centre';
 /**
  * How much of the frame the window covers, and where its middle sits, for a
  * frame of [frameAspect] (width over height, upright) drawn cover-fit in
- * [frame] with [window] centred across and [drop] points below the centre.
+ * [frame], then [magnify] times larger about its centre, with [window]
+ * centred across and [drop] points below the centre.
  */
 export function faceWindowFor(input: {
   frame: { width: number; height: number };
   window: { width: number; height: number };
   frameAspect: number;
   drop?: number;
+  magnify?: number;
 }): FaceWindow {
-  const shownWidth = Math.max(input.frame.width, input.frame.height * input.frameAspect);
+  const shownWidth =
+    Math.max(input.frame.width, input.frame.height * input.frameAspect) * (input.magnify ?? 1);
   const shownHeight = shownWidth / input.frameAspect;
   return {
     width: input.window.width / shownWidth,

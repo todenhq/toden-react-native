@@ -9,6 +9,7 @@ import { useScrollLock } from './ScrollLock';
 import { TouchGuard } from './TouchGuard';
 import { useReduceMotion } from './StaggerIn';
 import { UiText } from './Typography';
+import { useText } from '../i18n/useText';
 import {
   hasSignature,
   MAX_POINTS,
@@ -65,6 +66,7 @@ export function SignaturePad({
   onChange: (drawing: SignatureDrawing, ready: boolean) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const [strokes, setStrokes] = useState<SignatureStroke[]>(() =>
     initial ? initial.strokes.map((stroke) => [...stroke]) : [],
   );
@@ -226,14 +228,14 @@ export function SignaturePad({
         <Pressable
           onPress={() => setExpanded((on) => !on)}
           accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Collapse the signature box' : 'Expand the signature box'}
+          accessibilityLabel={expanded ? t('supportingDocuments.signature.shrinkLabel') : t('supportingDocuments.signature.expandLabel')}
           accessibilityState={{ expanded }}
           // Small to look at; the slop keeps the tap area generous.
           hitSlop={10}
           style={({ pressed }) => ({
             position: 'absolute',
             top: 8,
-            right: 8,
+            end: 8,
             height: 28,
             flexDirection: 'row',
             alignItems: 'center',
@@ -254,9 +256,9 @@ export function SignaturePad({
           <UiText
             variant="bodySmall"
             color="#262626"
-            style={{ fontWeight: '600', fontSize: 11, lineHeight: 13, marginLeft: 4 }}
+            style={{ fontWeight: '600', fontSize: 11, lineHeight: 13, marginStart: 4 }}
           >
-            {expanded ? 'Collapse' : 'Expand'}
+            {expanded ? t('supportingDocuments.signature.shrink') : t('supportingDocuments.signature.expand')}
           </UiText>
         </Pressable>
         {/* Clear in the other top corner, and only once there is ink: on a row
@@ -273,7 +275,7 @@ export function SignaturePad({
             style={({ pressed }) => ({
               position: 'absolute',
               top: 8,
-              left: 8,
+              start: 8,
               height: 28,
               flexDirection: 'row',
               alignItems: 'center',
@@ -294,7 +296,7 @@ export function SignaturePad({
             <UiText
               variant="bodySmall"
               color="#262626"
-              style={{ fontWeight: '600', fontSize: 11, lineHeight: 13, marginLeft: 4 }}
+              style={{ fontWeight: '600', fontSize: 11, lineHeight: 13, marginStart: 4 }}
             >
               {clearLabel}
             </UiText>

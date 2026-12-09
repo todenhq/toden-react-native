@@ -65,6 +65,9 @@ function Tint({
   );
 }
 
+/** The backdrop's own direction, whatever the flow's language. */
+const BACKDROP_DIRECTION = { direction: 'ltr' } as const;
+
 export function CameraBackdrop({
   camera,
   frame,
@@ -89,7 +92,10 @@ export function CameraBackdrop({
       ? LIVENESS_TINT
       : LIVENESS_FLAT_TINT;
   return (
-    <View pointerEvents="none" style={StyleAbsFill} collapsable={false}>
+    // Always left to right: the camera picture and its centred window have no
+    // reading direction, and on Android the native blur crashed the app as
+    // soon as the flow was laid out right to left around it (Arabic, 2026-12-08).
+    <View pointerEvents="none" style={[StyleAbsFill, BACKDROP_DIRECTION]} collapsable={false}>
       {/* The blur's two rules (components/BackdropBlur): this view comes just
           before it, and holds one child that is never swapped. The camera
           comes and goes INSIDE that child. */}

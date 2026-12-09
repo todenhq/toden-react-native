@@ -6,7 +6,8 @@ import { Icon } from '../components/Icon';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { radius, spacing } from '../config/theme';
-import { KEY_PERSON_ROLE_LABELS, type KeyPersonEntry } from '../config/keyPeople';
+import { keyPersonRoleLabel, type KeyPersonEntry } from '../config/keyPeople';
+import { useText } from '../i18n/useText';
 import { SECTION_ROLE, type KeyPeopleSection as SectionKey } from '../config/keyPeopleSections';
 import { KeyPersonCard } from './KeyPersonCard';
 import type { KeyPersonRole } from '../types/business';
@@ -51,6 +52,7 @@ export function KeyPeopleSection({
   notice?: React.ReactNode;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View>
       <UiText variant="heading3">{title}</UiText>
@@ -68,7 +70,7 @@ export function KeyPeopleSection({
               emailRequiredFor={emailRequiredFor}
               // The card names the hat THIS section is about, so the same
               // person reads "Beneficial owner" here and "Director" there.
-              roleLabel={KEY_PERSON_ROLE_LABELS[SECTION_ROLE[section]]}
+              roleLabel={keyPersonRoleLabel(SECTION_ROLE[section], t) ?? undefined}
               onPress={() => onEdit(index)}
               onRemove={() => onRemove(index)}
             />
@@ -83,7 +85,7 @@ export function KeyPeopleSection({
             color={colors.textSecondary}
             style={{ textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '600' }}
           >
-            Quick add from people you already entered
+            {t('keyPeople.section.quickAdd')}
           </UiText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.sm }}>
             {quickAdd.map((index) => {
@@ -101,8 +103,8 @@ export function KeyPeopleSection({
                     borderColor: colors.border,
                     borderRadius: 999,
                     paddingVertical: 6,
-                    paddingLeft: 12,
-                    paddingRight: 8,
+                    paddingStart: 12,
+                    paddingEnd: 8,
                   }}
                 >
                   <Icon

@@ -9,6 +9,7 @@ import { SignedSignatureRow } from './SignedSignatureRow';
 import { SupportingDocumentSignature } from './SupportingDocumentSignature';
 import type { SignatureDrawing } from '../lib/signature';
 import { DocumentMarker, DocumentReads, DocumentStatePill } from './supportingDocumentParts';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // One requested supporting document: what it is, what it is being taken FOR,
@@ -65,6 +66,7 @@ export function SupportingDocumentCard({
   onSign?: (drawing: SignatureDrawing) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   // Where the workflow offers both, the pad comes first: it is the shorter way.
   const [uploadInstead, setUploadInstead] = useState(false);
   const signing =
@@ -140,7 +142,7 @@ export function SupportingDocumentCard({
           <BusinessDocumentSlot
             label={label}
             required={required}
-            fileName={drawn && fileName !== null ? 'Signed on screen' : fileName}
+            fileName={drawn && fileName !== null ? t('supportingDocuments.signature.saved') : fileName}
             uploading={uploading}
             previewUri={previewUri}
             isPdf={isPdf}
@@ -162,7 +164,7 @@ export function SupportingDocumentCard({
             })}
           >
             <UiText variant="label" color={colors.primary}>
-              {'Sign on screen instead'}
+              {t('supportingDocuments.signature.drawInstead')}
             </UiText>
           </Pressable>
         ) : null}

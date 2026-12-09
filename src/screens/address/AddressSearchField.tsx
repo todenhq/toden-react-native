@@ -6,6 +6,8 @@ import { useTheme } from '../../components/runtime';
 import { useInputFontFamily } from '../../components/fonts';
 import { Icon } from '../../components/Icon';
 import { Spinner } from '../../components/Spinner';
+import { useText } from '../../i18n/useText';
+import { useFlowLanguage } from '../../i18n/useFlowLanguage';
 
 /**
  * The address search box.
@@ -35,6 +37,8 @@ export function AddressSearchField({
   onSubmit: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { rtl } = useFlowLanguage();
   const fontFamily = useInputFontFamily();
 
   return (
@@ -56,9 +60,9 @@ export function AddressSearchField({
         <TextInput
           value={value}
           onChangeText={onChangeText}
-          placeholder="Search your address, e.g. 12 Adeola Odeku Street"
+          placeholder={t('address.search.placeholder')}
           placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Search your address"
+          accessibilityLabel={t('address.search.label')}
           autoCapitalize="none"
           // An address is a proper noun: iOS autocorrect rewrites street names
           // right before the person submits.
@@ -71,7 +75,9 @@ export function AddressSearchField({
           style={{
             flex: 1,
             height: '100%',
-            marginLeft: spacing.sm,
+            marginStart: spacing.sm,
+            // A text field aligns by the app's direction, not the flow's.
+            textAlign: rtl ? 'right' : undefined,
             color: colors.textDark,
             fontSize: 16,
             fontFamily,
@@ -85,7 +91,7 @@ export function AddressSearchField({
           onPress={canSubmit ? onSubmit : undefined}
           disabled={!canSubmit}
           accessibilityRole="button"
-          accessibilityLabel="Search"
+          accessibilityLabel={t('address.search.button')}
           // Web's OUTLINE button (`variant="outline" h-11 w-11 rounded-xl`),
           // which Flutter draws too: a bordered box whose glyph takes the
           // primary once the query is long enough, never a filled button.

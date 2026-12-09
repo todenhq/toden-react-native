@@ -2,12 +2,13 @@ import React from 'react';
 import { View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
-import { resolveIdTypeDefinition } from '../config/idTypes';
+import { documentName, resolveIdTypeDefinition } from '../config/idTypes';
 import type { MultiIdPlan } from '../lib/multi-id';
 import type { MultiIdSlot } from '../store/state';
 import { useEffectiveCountry, useFlowState, useTheme } from './runtime';
 import { UiText } from './Typography';
 import { Icon } from './Icon';
+import { useText } from '../i18n/useText';
 
 // The multi-ID run's position strip: one chip per check, filling in with the
 // picked ID's name as each check commits, the current one highlighted.
@@ -19,6 +20,7 @@ import { Icon } from './Icon';
 
 export function MultiIdProgress({ plan }: { plan: MultiIdPlan }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const country = useEffectiveCountry();
   const serverConfig = useFlowState((s) => s.serverConfig);
   const committedSlots: MultiIdSlot[] = useFlowState((s) => s.multiIdSlots);
@@ -32,17 +34,18 @@ export function MultiIdProgress({ plan }: { plan: MultiIdPlan }): React.ReactEle
     const row = serverConfig.idTypes.find(
       (r) => r.country === country && r.idType === idType,
     );
-    return resolveIdTypeDefinition(country, idType, {
+    const label = resolveIdTypeDefinition(country, idType, {
       label: row?.label,
       requiresDocumentCapture: row?.requiresDocumentCapture,
       scanSides: row?.scanSides,
       supportsNfc: row?.supportsNfc,
     }).label;
+    return documentName(label, t);
   };
 
   return (
     <View
-      accessibilityLabel={`ID ${Math.min(plan.index + 1, plan.count)} of ${plan.count}`}
+      accessibilityLabel={t('selectDocument.multiId.progress', { current: Math.min(plan.index + 1, plan.count), total: plan.count })}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -104,7 +107,7 @@ export function MultiIdProgress({ plan }: { plan: MultiIdPlan }): React.ReactEle
               color={active ? colors.textDark : colors.textMuted}
               numberOfLines={1}
             >
-              {committed ? labelFor(committed.idType) : `ID ${i + 1}`}
+              {committed ? labelFor(committed.idType) : t('selectDocument.multiId.slot', { number: i + 1 })}
             </UiText>
           </View>
         );

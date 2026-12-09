@@ -2,13 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
-import { groupCountriesByRegion, pinGeoRow, regionCountryName } from '../config/regions';
+import { groupCountriesByRegion, pinSuggestedRows, regionCountryName } from '../config/regions';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { UiInput } from './UiInput';
 import { FlagMark } from './CountryFlag';
 import { Icon } from './Icon';
 import { GeoBadge } from './GeoBadge';
+import { regionLabel, taggedRowLabel, upperIn } from './regionLabel';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // Searchable, region-grouped country picker for the country-select step. Used
@@ -24,27 +27,23 @@ import { GeoBadge } from './GeoBadge';
 export function CountryRegionPicker({
   countries,
   selected,
-  geoCountry,
-  appCountry,
+  suggested,
   onPick,
 }: {
   countries: string[];
   selected: string | null;
   /**
-   * The visitor's IP country. Lifted out of its continent to the very top and
-   * tagged, so the one country most likely to be theirs is the first thing
-   * they see rather than something to scroll for.
+   * The likely countries for the ID (lib/id-country-suggestions.ts): lifted
+   * out of their continents to the very top and tagged "Suggested", so the
+   * countries most likely to be the person's are the first thing they see
+   * rather than something to scroll for. None is picked for them.
    */
-  geoCountry?: string | null;
-  /**
-   * The country the app passed (lib/app-country.ts). It takes the top row in
-   * place of the location guess, without the "Your location" tag: the app said
-   * so, the visitor's IP did not.
-   */
-  appCountry?: string | null;
+  suggested: readonly string[];
   onPick: (country: string) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   const [query, setQuery] = useState('');
 
   const { pinned, groups } = useMemo(() => {
@@ -53,14 +52,15 @@ export function CountryRegionPicker({
       ? countries.filter(
           (code) =>
             code.toLowerCase().includes(needle) ||
+            regionCountryName(code, language).toLowerCase().includes(needle) ||
             regionCountryName(code).toLowerCase().includes(needle),
         )
       : countries;
-    const split = pinGeoRow(visible, appCountry ?? geoCountry, (code) => code);
-    return { pinned: split.pinned, groups: groupCountriesByRegion(split.rest) };
-  }, [countries, query, geoCountry, appCountry]);
+    const split = pinSuggestedRows(visible, suggested);
+    return { pinned: split.pinned, groups: groupCountriesByRegion(split.rest, language) };
+  }, [countries, query, suggested, language]);
 
-  const empty = groups.length === 0 && pinned === null;
+  const empty = groups.length === 0 && pinned.length === 0;
 
   return (
     // The search box stays put and the list owns its own scroll, so a
@@ -72,7 +72,7 @@ export function CountryRegionPicker({
       <UiInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Search countries…"
+        placeholder={t('selectDocument.country.search')}
         autoCapitalize="none"
         prefix={<Icon name="search" size={18} color={colors.textSecondary} />}
       />
@@ -80,7 +80,7 @@ export function CountryRegionPicker({
 
       {empty ? (
         <UiText variant="bodyMedium" style={{ textAlign: 'center', marginTop: spacing.lg }}>
-          No countries match your search.
+          {t('general.country.noMatchSearch')}
         </UiText>
       ) : (
         // `nestedScrollEnabled` stays: Android refuses to scroll a nested
@@ -91,15 +91,16 @@ export function CountryRegionPicker({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {pinned ? (
+          {pinned.map((code) => (
             <CountryRow
-              code={pinned}
-              name={regionCountryName(pinned)}
-              selected={pinned === selected}
-              badge={appCountry ? undefined : 'Your location'}
-              onPress={() => onPick(pinned)}
+              key={code}
+              code={code}
+              name={regionCountryName(code, language)}
+              selected={code === selected}
+              badge={t('selectDocument.country.suggested')}
+              onPress={() => onPick(code)}
             />
-          ) : null}
+          ))}
           {groups.map((group) => (
             <View key={group.region}>
               {/* Uppercase, tracked-out section label — Flutter's region
@@ -115,7 +116,7 @@ export function CountryRegionPicker({
                   paddingVertical: spacing.sm,
                 }}
               >
-                {group.region.toUpperCase()}
+                {upperIn(regionLabel(group.region, t), language)}
               </UiText>
               {group.countries.map((entry) => (
                 <CountryRow
@@ -153,12 +154,14 @@ export function CountryRow({
   onPress: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={badge ? `${name}, ${badge.toLowerCase()}` : name}
+      accessibilityLabel={taggedRowLabel(name, badge, language, t)}
       // Matches the Flutter SDK's CountryOptionTile exactly: a 40px flag and
       // 16px padding make a 72px row, big enough for a thumb to land on the
       // row it aimed at. The two had drifted once (24px flag / 12px padding

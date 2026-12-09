@@ -1,4 +1,5 @@
 import type { KeyPeopleSection } from './keyPeopleSections';
+import { defaultText } from '../i18n/translate';
 
 // Shareholders the register has not sent yet. Mirrors the web SDK's
 // lib/ownership-pending.ts and the Flutter SDK's config/ownership_pending.dart:
@@ -63,10 +64,8 @@ export function ownershipNoteSection(
   return null;
 }
 
-/** The note on the key-people step. */
-export const OWNERSHIP_PENDING_STEP_NOTE =
-  'We are still getting the shareholders from the register. You can add them now, or they will be added when they arrive.';
+/** The note on the key-people step, in English (the screen reads its key through t()). */
+export const OWNERSHIP_PENDING_STEP_NOTE = defaultText('keyPeople.hints.ownershipPending');
 
-/** The line under the key-people list on the success screen. */
-export const OWNERSHIP_PENDING_SUBMITTED_NOTE =
-  'Shareholders from the register are still on their way. Their invite links will appear here when they arrive.';
+/** The line under the key-people list on the success screen, in English. */
+export const OWNERSHIP_PENDING_SUBMITTED_NOTE = defaultText('keyPeople.await.ownershipPending');

@@ -1,4 +1,5 @@
 import type { FaceWindow } from '../lib/faceWindow';
+import type { SpokenLanguage } from './speech';
 import type {
   LivenessChallenge,
   LivenessConfig,
@@ -10,8 +11,10 @@ import type {
 import type { FlashResult } from './flashDetector';
 import type { PromptTime } from './promptTimeline';
 import type { TextFn } from '../i18n/types';
+import { defaultText } from '../i18n/translate';
 import type { DirectionPlan, PlanRequest } from './directionPlan';
 import type { DirectionSides } from './directions';
+import type { ColourState } from './cameraColour';
 
 // ---------------------------------------------------------------------------
 // The liveness machine's vocabulary: its UI state, its options, its guidance
@@ -27,7 +30,7 @@ import type { DirectionSides } from './directions';
 export const INTEGRITY_FAILED_PATCH = {
   phase: 'failed' as const,
   failureReason: 'face_swap' as const,
-  instruction: 'Let\u2019s start over. Please stay in frame.',
+  instruction: defaultText('presence.failed.restart'),
   activeChallenge: null,
   positionGuidance: null,
 };
@@ -40,15 +43,17 @@ import type { VoiceGuidanceOption } from '../types/config';
 export const CHALLENGE_PASSED_MS = 700; // brief "Good." before the next challenge
 export const POSITION_TOO_FAR = 'too_far';
 export const POSITION_TOO_CLOSE = 'too_close';
-export const MULTIPLE_FACES_GUIDANCE = 'Make sure only your face is visible';
+export const MULTIPLE_FACES_GUIDANCE = defaultText('presence.position.multipleFaces');
 
-// The machine's own lines, shown and spoken. Each is the exact text of a Toden
-// voice clip (kyc-core docs/VOICE_GUIDANCE.md); a change here sends that line
-// to the device voice until the clip is regenerated.
-export const CHALLENGE_PASSED_LINE = 'Good.';
-export const FLASH_HOLD_INSTRUCTION = 'Hold still. The screen will flash briefly';
-export const TIMEOUT_LINE = "Time's up. Please try again.";
-export const FACE_LOST_LINE = 'Face lost. Please try again.';
+// The machine's own lines, shown and spoken, by key (i18n/fixed/liveness.ts).
+// Each English text is the exact text of a Toden voice clip
+// (kyc-core docs/VOICE_GUIDANCE.md); a change there sends that line to the
+// device voice until the clip is regenerated. The constants are the English,
+// for the voice contract's tests; the machine reads the keys through `t`.
+export const CHALLENGE_PASSED_LINE = defaultText('presence.challenge.passed');
+export const FLASH_HOLD_INSTRUCTION = defaultText('presence.challenge.flash');
+export const TIMEOUT_LINE = defaultText('presence.failed.timeout');
+export const FACE_LOST_LINE = defaultText('presence.failed.faceLost');
 
 /** Full screen only: the face is beside the window, not in it. */
 export const POSITION_OFF_CENTRE = 'off_centre';
@@ -68,6 +73,11 @@ export interface LivenessUiState {
   totalCount: number;
   positionGuidance: PositionGuidance | null;
   lightingGuidance: LightingGuidance | null;
+  /**
+   * The camera shows no colour (an infrared or black and white feed,
+   * liveness/cameraColour.ts): the check does not start until it does.
+   */
+  noColour: boolean;
   multipleFaces: boolean;
   wrongGesture: boolean;
   faceDetected: boolean;
@@ -121,6 +131,13 @@ export interface UseLivenessOptions {
   /** The workflow's copy for the challenge and positioning prompts (shown AND spoken). */
   t?: TextFn;
   /**
+   * The language the screen is shown in, for the voice (liveness/voiceText.ts
+   * spokenLanguageOf): a Toden voice or the device says the line in it where
+   * one can, else its English. Read once, when the step opens. Absent or null:
+   * the screen is in English.
+   */
+  spokenLanguage?: SpokenLanguage | null;
+  /**
    * Asks Core for the gestures of one attempt, head directions or classic
    * (liveness/directionPlan.ts). Called once per attempt with gestures; null
    * or a failure leaves the SDK's own pick in place, with no plan named.
@@ -142,6 +159,11 @@ export interface UseLivenessReturn extends LivenessUiState {
   awaitFreshFace: (timeoutMs: number) => Promise<boolean>;
   /** Feed live lighting quality (null = ok). */
   setLighting: (guidance: LightingGuidance | null) => void;
+  /**
+   * Feed the camera's colour verdict (liveness/cameraColour.ts). While it
+   * holds, the check stays in positioning; it matters only before it starts.
+   */
+  setCameraColour: (colour: ColourState) => void;
   /**
    * The full-screen camera's window onto the frame, or null in the sheet,
    * where the circle shows the whole frame. With one set, the face is judged
@@ -213,19 +235,17 @@ export interface UseLivenessReturn extends LivenessUiState {
 export type SelfieChoice = { source: 'live'; face: LivenessFaceData } | { source: 'best'; selfie: HeldSelfie };
 
 /** Position guidance text (spoken + shown), the voice contract's wording on every SDK. */
-export function positionGuidanceText(g: PositionGuidance): string {
-  if (g === POSITION_OFF_CENTRE) return 'Centre your face';
-  return g === POSITION_TOO_FAR ? 'Move closer' : 'Move further away';
+export function positionGuidanceText(g: PositionGuidance, t: TextFn = defaultText): string {
+  if (g === POSITION_OFF_CENTRE) return t('presence.position.centerFace');
+  return g === POSITION_TOO_FAR ? t('presence.position.moveCloser') : t('presence.position.moveAway');
 }
 /** Lighting warning banner text — the full Flutter strings (shown; the short line below is spoken). */
-export function lightingGuidanceText(g: LightingGuidance): string {
-  return g === 'dark'
-    ? 'It looks dark here. Move to a brighter area or near a light source for better detection.'
-    : 'Too bright. Reduce glare or move away from direct light for better detection.';
+export function lightingGuidanceText(g: LightingGuidance, t: TextFn = defaultText): string {
+  return g === 'dark' ? t('presence.lighting.darkNotice') : t('presence.lighting.brightNotice');
 }
 /** The short lighting line spoken when the banner appears, as web and Flutter say it. */
-export function lightingSpokenText(g: LightingGuidance): string {
-  return g === 'dark' ? 'Move to a brighter area' : 'Too bright. Reduce the glare';
+export function lightingSpokenText(g: LightingGuidance, t: TextFn = defaultText): string {
+  return g === 'dark' ? t('presence.lighting.tooDark') : t('presence.lighting.tooBright');
 }
 
 /**

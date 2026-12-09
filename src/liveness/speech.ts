@@ -11,7 +11,7 @@
 
 import * as Speech from 'expo-speech';
 
-import { resolveVoiceGuidance } from '../config/voiceGuidance';
+import { primaryLanguage, resolveVoiceGuidance } from '../config/voiceGuidance';
 import type { VoiceGuidanceOption } from '../types/config';
 import { VoiceClips } from './voiceClips';
 import { voiceApplicant } from './voiceApplicant';
@@ -29,6 +29,22 @@ export function pickDeviceVoice(voices: readonly Speech.Voice[], language: strin
     (v) => (v.quality as string) === 'Enhanced' && v.language.replace(/_/g, '-').toLowerCase() === wanted,
   );
   return enhanced?.identifier;
+}
+
+/** Whether the device has any voice for `language` (its primary subtag). */
+export function deviceSpeaks(voices: readonly Speech.Voice[], language: string): boolean {
+  const wanted = primaryLanguage(language);
+  return voices.some((v) => primaryLanguage(v.language) === wanted);
+}
+
+/**
+ * The flow's language, for a voice that may speak it: the language the screen
+ * is shown in (a pack code, e.g. `fr`) and the English line for each of its
+ * lines, for when nothing can say it in that language.
+ */
+export interface SpokenLanguage {
+  language: string;
+  toEnglish: (text: string) => string;
 }
 
 /**
@@ -86,14 +102,29 @@ export class LivenessSpeaker {
   /** The pause after a phrase, or the watchdog that ends a phrase whose end never came. */
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly clipGraceMs: number;
+  /**
+   * The flow's language where it is not the voice's own (`language`): what is
+   * said is the screen's line in it, by a Toden voice that speaks it, else by
+   * the device in it, else the English line as before (docs/VOICE_GUIDANCE.md,
+   * "Other languages", 2026-12-07). Null where the screen is in English.
+   */
+  private readonly flow: SpokenLanguage | null;
+  private deviceFlowVoice: string | undefined;
+  /** The device has a voice for the flow's language; false until the device says so. */
+  private deviceSpeaksFlow = false;
 
-  constructor(option: VoiceGuidanceOption | undefined, options: { clipGraceMs?: number } = {}) {
+  constructor(
+    option: VoiceGuidanceOption | undefined,
+    options: { clipGraceMs?: number; flow?: SpokenLanguage | null } = {},
+  ) {
     this.clipGraceMs = options.clipGraceMs ?? CLIP_GRACE_MS;
     const resolved = resolveVoiceGuidance(option);
     this.enabled = resolved.enabled;
     this.language = resolved.language;
     this.voice = resolved.voice;
     this.guidance = resolved;
+    const flow = options.flow;
+    this.flow = flow && primaryLanguage(flow.language) !== primaryLanguage(resolved.language) ? flow : null;
     if (this.enabled) {
       // Warm the engine NOW, not at the first phrase. Android's TextToSpeech
       // initialises asynchronously, and when the user is well-positioned from
@@ -106,6 +137,10 @@ export class LivenessSpeaker {
       void Speech.getAvailableVoicesAsync()
         .then((voices) => {
           this.deviceVoice = pickDeviceVoice(voices ?? [], this.language);
+          if (this.flow) {
+            this.deviceSpeaksFlow = deviceSpeaks(voices ?? [], this.flow.language);
+            this.deviceFlowVoice = pickDeviceVoice(voices ?? [], this.flow.language);
+          }
         })
         .catch(() => undefined);
     }
@@ -126,7 +161,8 @@ export class LivenessSpeaker {
     void this.clips.load({
       server,
       voice: this.voice,
-      language: this.language,
+      language: this.flow?.language ?? this.language,
+      ...(this.flow ? { fallbackLanguage: this.language } : {}),
       applicant: voiceApplicant(this.guidance, person),
     });
   }
@@ -193,21 +229,46 @@ export class LivenessSpeaker {
     // An end event that never comes (an engine that drops its callback, a
     // clip the player never finishes) must not silence every prompt after it.
     const clips = this.clips;
-    const grace = clips?.pending(text) ? this.clipGraceMs : 0;
+    const grace = clips && this.mayHaveClip(clips, text) ? this.clipGraceMs : 0;
     this.setTurnTimer(finished, longestPhraseMs(text) + grace);
     this.silenceLeftovers();
-    if (clips?.play(text, finished)) return;
+    if (this.playClip(clips, text, finished)) return;
     if (!clips || grace === 0) {
       this.sayWithDeviceVoice(text, finished);
       return;
     }
     // Its clip is still landing: give it a moment rather than say this one in
     // a different voice from the rest. Stopped or overtaken meanwhile, nothing.
-    void clips.waitFor(text, grace).then(() => {
+    void clips.waitFor(this.clipWords(clips, text) ?? text, grace).then(() => {
       if (turn !== this.turn || this.speakingText !== text) return;
-      if (this.clips === clips && clips.play(text, finished)) return;
+      if (this.clips === clips && this.playClip(clips, text, finished)) return;
       this.sayWithDeviceVoice(text, finished);
     });
+  }
+
+  /**
+   * The words a clip would say for the screen's `text`: the line itself, or
+   * its English where the clips are English (no Toden voice speaks the flow's
+   * language). Null where no clip should: the clips are English but the
+   * device can say the line in the flow's language, which a person reading it
+   * follows better. While the manifest is coming, the line itself.
+   */
+  private clipWords(clips: VoiceClips, text: string): string | null {
+    const flow = this.flow;
+    if (!flow) return text;
+    const language = clips.language();
+    if (language === undefined || language === flow.language) return text;
+    return this.deviceSpeaksFlow ? null : flow.toEnglish(text);
+  }
+
+  private mayHaveClip(clips: VoiceClips, text: string): boolean {
+    const words = this.clipWords(clips, text);
+    return words !== null && clips.pending(words);
+  }
+
+  private playClip(clips: VoiceClips | null, text: string, finished: () => void): boolean {
+    const words = clips ? this.clipWords(clips, text) : null;
+    return words !== null && clips!.play(words, finished);
   }
 
   /** The phrase has been said: pause, then say the one waiting, if any. */
@@ -221,12 +282,21 @@ export class LivenessSpeaker {
     }, PAUSE_BETWEEN_PHRASES_MS);
   }
 
+  /**
+   * The device says the line: in the flow's language where it has a voice for
+   * it, else the English line in the voice's own language.
+   */
   private sayWithDeviceVoice(text: string, finished: () => void): void {
+    const flow = this.flow;
+    const inFlow = !flow || this.deviceSpeaksFlow;
+    const words = inFlow ? text : flow.toEnglish(text);
+    const language = flow && inFlow ? flow.language : this.language;
+    const voice = flow && inFlow ? this.deviceFlowVoice : this.deviceVoice;
     try {
       this.spokeBefore = true;
-      Speech.speak(text, {
-        language: this.language,
-        ...(this.deviceVoice ? { voice: this.deviceVoice } : {}),
+      Speech.speak(words, {
+        language,
+        ...(voice ? { voice } : {}),
         onDone: finished,
         onStopped: finished,
         onError: finished,

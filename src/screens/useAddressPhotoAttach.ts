@@ -6,6 +6,8 @@ import { IMAGE_MAX_BYTES } from '../config/uploadLimits';
 import { documentPhotoPreparers } from '../services/mediaCompress';
 import { asJpegName, preparePickedPhoto, type PickedPhoto } from '../services/pickedPhoto';
 import type { CapturedPhoto } from '../components/viewfinder/photoMode';
+import { useText } from '../i18n/useText';
+import type { UploadCapture } from '../services/api-types';
 
 // ---------------------------------------------------------------------------
 // Getting the door photo off the device — the address step's slim sibling of
@@ -21,6 +23,8 @@ export interface AddressPhotoPick {
   uri: string;
   mimeType: string | undefined;
   name: string;
+  /** The SDK's camera took it, or the person picked it from the library. */
+  capture: UploadCapture;
 }
 
 type UploadFn = (pick: AddressPhotoPick) => Promise<void>;
@@ -39,31 +43,36 @@ export function useAddressPhotoAttach(
   /** Spread onto the step's PhotoCamera. */
   photoCamera: { open: boolean; onDismiss: () => void; onPhoto: (photo: CapturedPhoto) => void };
 } {
+  const t = useText();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pick = useCallback(() => setSheetOpen(true), []);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   const accept = useCallback(
-    async (asset: (PickedPhoto & { fileName?: string | null }) | undefined, fallbackName: string) => {
+    async (
+      asset: (PickedPhoto & { fileName?: string | null }) | undefined,
+      fallbackName: string,
+      capture: UploadCapture,
+    ) => {
       if (!asset) return;
       onPreparing?.(true);
       const prepared = await preparePickedPhoto(asset, documentPhotoPreparers).finally(() =>
         onPreparing?.(false),
       );
       if (typeof prepared.size === 'number' && prepared.size > IMAGE_MAX_BYTES) {
-        setError('Photo is too large (max 5 MB).');
+        setError(t('address.photo.error.tooLarge'));
         return;
       }
       // The picker's media filter is advisory on some platforms, so what came
       // back is re-checked rather than trusted.
       if (!isAcceptedAddressPhotoMimeType(prepared.mimeType)) {
-        setError('Please choose a photo (JPEG, PNG or WebP).');
+        setError(t('address.photo.error.choose'));
         return;
       }
       const name = asJpegName(asset.fileName ?? fallbackName);
-      await upload({ uri: prepared.uri, mimeType: prepared.mimeType, name });
+      await upload({ uri: prepared.uri, mimeType: prepared.mimeType, name, capture });
     },
-    [onPreparing, setError, upload],
+    [onPreparing, setError, t, upload],
   );
 
   // The SDK's own camera, rendered by the step; it owns the permission ask.
@@ -75,7 +84,7 @@ export function useAddressPhotoAttach(
   const dismissCamera = useCallback(() => setCameraOpen(false), []);
   // Named for what it is, as the system camera's nameless photo was.
   const cameraPhoto = useCallback(
-    (photo: CapturedPhoto) => void accept({ ...photo, fileName: null }, 'address-photo.jpg'),
+    (photo: CapturedPhoto) => void accept({ ...photo, fileName: null }, 'address-photo.jpg', 'camera'),
     [accept],
   );
 
@@ -85,7 +94,7 @@ export function useAddressPhotoAttach(
       mediaTypes: ['images'],
       quality: 1,
     });
-    await accept(result.canceled ? undefined : result.assets[0], 'address-photo.jpg');
+    await accept(result.canceled ? undefined : result.assets[0], 'address-photo.jpg', 'upload');
   }, [accept]);
 
   return {

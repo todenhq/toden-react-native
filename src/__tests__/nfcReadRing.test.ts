@@ -3,6 +3,8 @@
 // captured side shows once read, in place of a five-line checklist.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { defaultText } from '../i18n/translate';
 import { NFC_RING_STEPS, nfcRingProgress } from '../screens/nfc/nfcRingProgress';
 
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
@@ -41,9 +43,11 @@ describe('the chip success screen', () => {
   const card = read('screens/nfc/NfcScannedSummary.tsx');
 
   it('leads with the chip photo, ringed, and a plain title read as a heading', () => {
-    expect(panel).toMatch(/accessibilityLabel="Photo from the document's chip"/);
+    expect(panel).toMatch(/accessibilityLabel=\{t\('nfc\.success\.portrait'\)\}/);
+    expect(defaultText('nfc.success.portrait')).toBe("Photo from the document's chip");
     expect(panel).toMatch(/borderColor: `\$\{colors\.success\}66`/);
-    expect(panel).toMatch(/accessibilityRole="header"[^>]*>\s*Chip read\s*</);
+    expect(panel).toMatch(/accessibilityRole="header"[^>]*>\s*\{t\('nfc\.chipRead'\)\}\s*</);
+    expect(defaultText('nfc.chipRead')).toBe('Chip read');
   });
 
   it('does not repeat the name in the sentence: the card shows it', () => {
@@ -53,7 +57,8 @@ describe('the chip success screen', () => {
   it('says an incomplete read as an alert with an icon and words, and offers a rescan', () => {
     expect(panel).toMatch(/accessibilityRole="alert"/);
     expect(panel).toMatch(/<Icon name="alert"/);
-    expect(panel).toMatch(/label="Scan again"/);
+    expect(panel).toMatch(/label=\{t\('nfc\.success\.scanAgain'\)\}/);
+    expect(defaultText('nfc.success.scanAgain')).toBe('Scan again');
   });
 
   it('keeps Continue at the foot of the sheet', () => {
@@ -62,8 +67,10 @@ describe('the chip success screen', () => {
 
   it('shows the details as the chip intro\'s grouped card, each row one item', () => {
     expect(card).toMatch(/alignSelf: 'stretch'/);
-    expect(card).toMatch(/Name on the chip/);
-    expect(card).toMatch(/accessibilityLabel=\{`\$\{label\}, \$\{value\}`\}/);
+    expect(card).toMatch(/t\('nfc\.summary\.nameOnChip'\)/);
+    expect(defaultText('nfc.summary.nameOnChip')).toBe('Name on the chip');
+    expect(card).toMatch(/accessibilityLabel=\{t\('nfc\.summary\.rowAccessibility', \{ label, value \}\)\}/);
+    expect(defaultText('nfc.summary.rowAccessibility', { label: 'Name', value: 'ADA' })).toBe('Name, ADA');
     expect(card).toMatch(/backgroundColor: `\$\{colors\.primary\}24`/);
     expect(card).toMatch(/fontVariant: \['tabular-nums'\]/);
     expect(card).not.toMatch(/toUpperCase\(\)/);
@@ -95,6 +102,7 @@ describe('the chip illustration', () => {
 
   it('stands still with reduced motion, and is described to a screen reader', () => {
     expect(art).toMatch(/if \(reduceMotion\) \{\s*arrive\.setValue\(1\);\s*fieldIn\.setValue\(1\);\s*lean\.setValue\(0\);/);
-    expect(art).toMatch(/accessibilityLabel="A phone held close to the chip in your document"/);
+    expect(art).toMatch(/accessibilityLabel=\{t\('nfc\.illustration'\)\}/);
+    expect(defaultText('nfc.illustration')).toBe('A phone held close to the chip in your document');
   });
 });

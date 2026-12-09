@@ -12,6 +12,9 @@
 // keep the two in step.
 // ---------------------------------------------------------------------------
 
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+
 export type NfcReadStage =
   /** Session open, waiting for the user to actually present the chip. */
   | 'waiting'
@@ -40,22 +43,22 @@ export const NFC_STAGE_ORDER: NfcReadStage[] = [
 ];
 
 /** Short label for the step list. */
-export function nfcStageLabel(stage: NfcReadStage): string {
+export function nfcStageLabel(stage: NfcReadStage, t: TextFn = defaultText): string {
   switch (stage) {
     case 'waiting':
-      return 'Waiting for the chip';
+      return t('nfc.waiting');
     case 'authenticating':
-      return 'Unlocking the chip';
+      return t('nfc.stage.authenticating');
     case 'readingData':
-      return 'Reading document details';
+      return t('nfc.stage.readingData');
     case 'readingSecurity':
-      return 'Reading security data';
+      return t('nfc.stage.readingSecurity');
     case 'readingPhoto':
-      return 'Reading photo';
+      return t('nfc.stage.readingPhoto');
     case 'readingDetails':
-      return 'Reading extra details';
+      return t('nfc.stage.readingDetails');
     case 'done':
-      return 'Chip read complete';
+      return t('nfc.stage.done');
   }
 }
 
@@ -66,22 +69,22 @@ export function nfcStageLabel(stage: NfcReadStage): string {
  * stops a pause reading as a failure and prompting the user to lift the
  * document.
  */
-export function nfcStageDetail(stage: NfcReadStage): string {
+export function nfcStageDetail(stage: NfcReadStage, t: TextFn = defaultText): string {
   switch (stage) {
     case 'waiting':
-      return 'Hold the top edge of your document flat against the back of your phone.';
+      return t('nfc.stageDetail.waiting');
     case 'authenticating':
-      return 'Opening a secure session using the code printed on your photo page.';
+      return t('nfc.stageDetail.authenticating');
     case 'readingData':
-      return 'Copying the details stored on the chip.';
+      return t('nfc.stageDetail.readingData');
     case 'readingSecurity':
-      return 'Downloading the chip’s digital signature. This is the largest part and takes the longest. Keep holding.';
+      return t('nfc.stageDetail.readingSecurity');
     case 'readingPhoto':
-      return 'Copying the photo stored on the chip.';
+      return t('nfc.stageDetail.readingPhoto');
     case 'readingDetails':
-      return 'Copying the optional details stored on the chip. These are small and quick.';
+      return t('nfc.stageDetail.readingDetails');
     case 'done':
-      return 'Everything was read successfully.';
+      return t('nfc.stageDetail.done');
   }
 }
 
@@ -99,31 +102,30 @@ export type ChipDocument = 'passport' | 'card';
  * 2026-12-02). A percentage rather than a bar of symbols: VoiceOver reads it
  * as words.
  */
-export function nfcSheetMessage(stage: NfcReadStage, document: ChipDocument = 'passport'): string {
-  const percent = `${Math.round(nfcStageProgress(stage) * 100)}% done`;
+export function nfcSheetMessage(stage: NfcReadStage, document: ChipDocument = 'passport', t: TextFn = defaultText): string {
+  // A line break before the progress, in every language: each template keeps it.
+  const percent = Math.round(nfcStageProgress(stage) * 100);
   switch (stage) {
     case 'waiting':
-      return nfcSheetWaitingMessage(document);
+      return nfcSheetWaitingMessage(document, t);
     case 'authenticating':
-      return `Chip found. Unlocking it…\n${percent}`;
+      return t('nfc.sheet.authenticating', { percent });
     case 'readingData':
-      return `Reading your details…\n${percent}`;
+      return t('nfc.sheet.readingData', { percent });
     case 'readingSecurity':
-      return `Checking the security data. Keep holding…\n${percent}`;
+      return t('nfc.sheet.readingSecurity', { percent });
     case 'readingPhoto':
-      return `Reading your photo. Keep holding…\n${percent}`;
+      return t('nfc.sheet.readingPhoto', { percent });
     case 'readingDetails':
-      return `Almost done. Keep holding…\n${percent}`;
+      return t('nfc.sheet.readingDetails', { percent });
     case 'done':
-      return 'Chip read';
+      return t('nfc.chipRead');
   }
 }
 
 /** The sheet's opening line: which document, and where the phone goes. */
-export function nfcSheetWaitingMessage(document: ChipDocument = 'passport'): string {
-  return document === 'card'
-    ? 'Hold the top of your phone flat against your ID card'
-    : 'Hold the top of your phone flat against your passport';
+export function nfcSheetWaitingMessage(document: ChipDocument = 'passport', t: TextFn = defaultText): string {
+  return document === 'card' ? t('nfc.sheet.waitingCard') : t('nfc.sheet.waitingPassport');
 }
 
 /** The sheet's line when it opens again to finish a read that missed its security file. */
@@ -131,6 +133,16 @@ export const NFC_SHEET_FINISHING = 'Almost done. Keep your document against your
 
 /** The sheet's closing line on a read that worked: the in-app tick's words. */
 export const NFC_SHEET_DONE = 'Chip read';
+
+/** NFC_SHEET_FINISHING in the flow's language. */
+export function nfcSheetFinishing(t: TextFn = defaultText): string {
+  return t('nfc.sheet.finishing');
+}
+
+/** NFC_SHEET_DONE in the flow's language. */
+export function nfcSheetDone(t: TextFn = defaultText): string {
+  return t('nfc.chipRead');
+}
 
 /** Position in the read, 0..1 — drives the progress bar. */
 export function nfcStageProgress(stage: NfcReadStage): number {

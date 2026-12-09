@@ -48,7 +48,7 @@ export function ContactDestinationField({
         label={t(businessKey('contact.email.label', scopedBusiness))}
         value={email}
         onChangeText={onEmailChange}
-        placeholder="you@example.com"
+        placeholder={t('contact.email.placeholder')}
         keyboardType="email-address"
         autoCapitalize="none"
         error={error}

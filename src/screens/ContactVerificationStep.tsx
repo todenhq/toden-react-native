@@ -17,6 +17,7 @@ import {
   type PhoneOtpChannel,
 } from '../config/contact';
 import { describeSendError } from '../services/contactErrors';
+import { useText } from '../i18n/useText';
 import { stepAfterContactVerified } from '../lib/contact-recovery';
 import { INITIAL_CODE_ENTRY, codeEntryReducer } from '../lib/contact-code-state';
 import { declinedRefusalOf } from '../lib/session-declined';
@@ -44,6 +45,7 @@ export function ContactVerificationStep({
   const contact = useFlowState((s) => s.contact);
   const serverConfig = useFlowState((s) => s.serverConfig);
   const sessionId = useFlowState((s) => s.sessionId);
+  const t = useText();
 
   const isEmail = channel === 'email';
   const stepConfig = isEmail ? config.emailVerification : config.phoneVerification;
@@ -144,7 +146,7 @@ export function ContactVerificationStep({
         store.getState().markDeclined(declined, channel);
         return;
       }
-      dispatch({ type: 'sendFailed', message: describeSendError(err) });
+      dispatch({ type: 'sendFailed', message: describeSendError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -174,7 +176,7 @@ export function ContactVerificationStep({
       if (err instanceof VerificationApiError && (err.code === 'invalid_code' || err.code === 'too_many_attempts')) {
         recordJourneyEvent('code_invalid', isEmail ? 'email' : 'phone');
       }
-      dispatch({ type: 'checkFailed', err });
+      dispatch({ type: 'checkFailed', err, t });
     } finally {
       setBusy(false);
     }

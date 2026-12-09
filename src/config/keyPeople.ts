@@ -16,6 +16,8 @@ export type { KeyPersonOwnerEntry } from './keyPeopleOwnerTypes';
 import type { KeyPersonOwnerEntry } from './keyPeopleOwnerTypes';
 import type { KeyPersonRole, WorkflowBusinessConfig } from '../types/business';
 import { isValidContactEmail } from './contact';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 /** UI cap on applicant-entered rows (the server accepts ≤20). */
 export const MAX_KEY_PEOPLE_ROWS = 10;
@@ -26,6 +28,24 @@ export const KEY_PERSON_ROLE_LABELS: Record<KeyPersonRole, string> = {
   signatory: 'Signatory',
   shareholder: 'Shareholder',
 };
+
+/** The text key for each role's name (the web SDK's keyPeople.role.*), and the applicant's extra role. */
+const ROLE_LABEL_KEYS: Readonly<Record<string, string>> = {
+  director: 'keyPeople.role.director',
+  beneficial_owner: 'keyPeople.role.beneficialOwner',
+  signatory: 'keyPeople.role.signatory',
+  shareholder: 'keyPeople.role.shareholder',
+  authorized_representative: 'business.applicant.role.authorizedRepresentative',
+};
+
+/**
+ * A key person's or applicant's role in the flow's language, or null for a
+ * role this build does not know.
+ */
+export function keyPersonRoleLabel(role: string, t: TextFn = defaultText): string | null {
+  const key = ROLE_LABEL_KEYS[role];
+  return key ? t(key) : null;
+}
 
 export const KEY_PERSON_ROLES: KeyPersonRole[] = [
   'director',

@@ -12,8 +12,10 @@
 
 import type { BusinessDocumentKey, WorkflowBusinessConfig } from '../types/business';
 import type { VerificationStep } from '../types/config';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
-/** Default display labels per document key (server contract). */
+/** Default English labels per document key (server contract); the screens read BUSINESS_DOCUMENT_LABEL_KEYS. */
 export const BUSINESS_DOCUMENT_LABELS: Record<BusinessDocumentKey, string> = {
   incorporation_certificate: 'Certificate of incorporation',
   memart: 'Memorandum and articles / company constitution',
@@ -34,6 +36,34 @@ export const BUSINESS_DOCUMENT_LABELS: Record<BusinessDocumentKey, string> = {
   authorization_letter: 'Letter of authorisation',
   financial_statements: 'Financial statements or audited accounts',
 };
+
+/** The text key for each document's label (the web SDK's business.documents.type.*). */
+export const BUSINESS_DOCUMENT_LABEL_KEYS: Record<BusinessDocumentKey, string> = {
+  incorporation_certificate: 'business.documents.type.incorporationCertificate',
+  memart: 'business.documents.type.memart',
+  proof_of_address: 'business.documents.type.proofOfAddress',
+  tax_document: 'business.documents.type.taxDocument',
+  regulatory_license: 'business.documents.type.regulatoryLicense',
+  board_resolution: 'business.documents.type.boardResolution',
+  other: 'business.documents.type.other',
+  business_registration: 'business.documents.type.businessRegistration',
+  good_standing_certificate: 'business.documents.type.goodStandingCertificate',
+  registry_extract: 'business.documents.type.registryExtract',
+  annual_return: 'business.documents.type.annualReturn',
+  register_of_directors: 'business.documents.type.registerOfDirectors',
+  shareholder_register: 'business.documents.type.shareholderRegister',
+  share_certificate: 'business.documents.type.shareCertificate',
+  ubo_declaration: 'business.documents.type.uboDeclaration',
+  power_of_attorney: 'business.documents.type.powerOfAttorney',
+  authorization_letter: 'business.documents.type.authorizationLetter',
+  financial_statements: 'business.documents.type.financialStatements',
+};
+
+/** A document's label in the flow's language; a key this build does not know reads as itself. */
+export function businessDocumentLabel(key: string, t: TextFn = defaultText): string {
+  const textKey = BUSINESS_DOCUMENT_LABEL_KEYS[key as BusinessDocumentKey];
+  return textKey ? t(textKey) : key;
+}
 
 /** Whether the flow collects key people from the applicant. */
 export function hasKeyPeopleCollection(business: WorkflowBusinessConfig | undefined): boolean {
@@ -64,6 +94,7 @@ export interface ResolvedBusinessDocumentType {
  */
 export function resolveBusinessDocumentTypes(
   business: WorkflowBusinessConfig | undefined,
+  t: TextFn = defaultText,
 ): ResolvedBusinessDocumentType[] {
   if (!hasBusinessDocumentsStep(business)) return [];
   const types = business?.documents?.types;
@@ -71,17 +102,17 @@ export function resolveBusinessDocumentTypes(
     return [
       {
         key: 'incorporation_certificate',
-        label: BUSINESS_DOCUMENT_LABELS.incorporation_certificate,
+        label: businessDocumentLabel('incorporation_certificate', t),
         required: true,
         maxAgeMonths: null,
       },
     ];
   }
-  return types.map((t) => ({
-    key: t.key,
-    label: t.label ?? BUSINESS_DOCUMENT_LABELS[t.key] ?? t.key,
-    required: t.required === true,
-    maxAgeMonths: typeof t.maxAgeMonths === 'number' ? t.maxAgeMonths : null,
+  return types.map((type) => ({
+    key: type.key,
+    label: type.label ?? businessDocumentLabel(type.key, t),
+    required: type.required === true,
+    maxAgeMonths: typeof type.maxAgeMonths === 'number' ? type.maxAgeMonths : null,
   }));
 }
 

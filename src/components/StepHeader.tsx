@@ -7,6 +7,7 @@ import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { GlassIconButton } from './GlassIconButton';
 import { FlagMark } from './CountryFlag';
+import { useText } from '../i18n/useText';
 
 // Step title row — 1:1 with the Flutter SDK's StepHeader: optional back button,
 // title (heading2) + optional country flag, then an optional description below
@@ -30,11 +31,12 @@ export interface StepHeaderProps {
 
 export function StepHeader({ title, description, onBack, country }: StepHeaderProps): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {onBack ? (
-          <View style={{ marginRight: spacing.sm }}>
+          <View style={{ marginEnd: spacing.sm }}>
             {/* Same 40pt footprint as the theme/close chrome above it — a
                 smaller glass circle here read as a different class of control,
                 and 28pt was under the 44pt minimum touch target even with
@@ -44,7 +46,7 @@ export function StepHeader({ title, description, onBack, country }: StepHeaderPr
               onPress={onBack}
               size={BACK_SIZE}
               iconSize={22}
-              accessibilityLabel="Back"
+              accessibilityLabel={t('general.header.back')}
             />
           </View>
         ) : null}
@@ -65,7 +67,7 @@ export function StepHeader({ title, description, onBack, country }: StepHeaderPr
             // the type scale moves.
             <View
               style={{
-                marginLeft: spacing.sm,
+                marginStart: spacing.sm,
                 height: FLAG_LINE_HEIGHT,
                 justifyContent: 'center',
               }}
@@ -80,7 +82,7 @@ export function StepHeader({ title, description, onBack, country }: StepHeaderPr
         <UiText
           variant="bodyMedium"
           color={colors.textSecondary}
-          style={{ marginTop: spacing.xs, marginLeft: onBack ? BACK_FOOTPRINT : 0 }}
+          style={{ marginTop: spacing.xs, marginStart: onBack ? BACK_FOOTPRINT : 0 }}
         >
           {description}
         </UiText>

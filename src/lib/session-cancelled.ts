@@ -9,29 +9,36 @@
 // call site reads the refusal the same way.
 
 import { repeatRefusalOf } from './repeat-refusal';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export const SESSION_CANCELLED_CODE = 'session_cancelled';
 
-/** Shown when the server sent no message of its own. UK English, no em dashes. */
-export const DEFAULT_CANCELLED_MESSAGE =
-  'This verification was cancelled. Contact the organisation that sent it if you think this is a mistake.';
+/** The text key of the message shown when the server sent none. */
+export const CANCELLED_MESSAGE_KEY = 'general.sessionCancelled.description';
 
-/** The title of the cancelled screen. */
-export const CANCELLED_TITLE = 'This verification was cancelled';
+/** The text key of the cancelled screen's title. */
+export const CANCELLED_TITLE_KEY = 'general.sessionCancelled.title';
+
+/** Shown when the server sent no message of its own, in English. UK English, no em dashes. */
+export const DEFAULT_CANCELLED_MESSAGE = defaultText(CANCELLED_MESSAGE_KEY);
+
+/** The title of the cancelled screen, in English. */
+export const CANCELLED_TITLE = defaultText(CANCELLED_TITLE_KEY);
 
 /**
  * The cancellation an API failure carries, or null when it is anything else.
  * Read off the server's own code (never the status alone: a 409 also means
  * other things, such as a session already submitted).
  */
-export function cancelledRefusalOf(err: unknown): { message: string } | null {
+export function cancelledRefusalOf(err: unknown, t: TextFn = defaultText): { message: string } | null {
   // Read structurally (a VerificationApiError carries `code` and `body`), so this never
   // depends on which copy of the error class a caller holds.
   if (err === null || typeof err !== 'object') return null;
   const { code, body } = err as { code?: unknown; body?: { message?: unknown } | null };
   if (code !== SESSION_CANCELLED_CODE) return null;
   const sent = typeof body?.message === 'string' ? body.message.trim() : '';
-  return { message: sent || DEFAULT_CANCELLED_MESSAGE };
+  return { message: sent || t(CANCELLED_MESSAGE_KEY) };
 }
 
 /**

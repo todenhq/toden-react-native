@@ -1,5 +1,7 @@
 import type { AddressParts } from '../services/api';
 import type { LocationFailure } from '../services/location';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // ---------------------------------------------------------------------------
 // The device's current location, fetched ONCE per verification and shared by
@@ -70,15 +72,20 @@ export function currentFixFailure(): LocationFailure | null {
  * web SDK's locationFailureMessage and Flutter's.
  */
 export function locationFailureMessage(reason: LocationFailure | null): string {
+  return locationFailureText(reason, defaultText);
+}
+
+/** locationFailureMessage in the flow's language. */
+export function locationFailureText(reason: LocationFailure | null, t: TextFn): string {
   switch (reason) {
     case 'denied':
-      return "Location access is blocked for this app. Allow it in your phone's Settings, then try again, or place the pin yourself.";
+      return t('address.location.denied.app');
     case 'unavailable':
-      return 'Your phone could not work out where it is right now. Check that location is switched on, then try again, or place the pin yourself.';
+      return t('address.location.unavailable.phone');
     case 'timeout':
-      return 'Finding your location took too long. Try again, or place the pin yourself.';
+      return t('address.location.timeout');
     default:
-      return 'This device cannot share its location. Place the pin yourself.';
+      return t('address.location.unsupported.device');
   }
 }
 

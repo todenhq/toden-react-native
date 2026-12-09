@@ -57,7 +57,7 @@ export function ConsentStep(): React.ReactElement {
           <Icon name="refresh" size={16} color={colors.warning} />
           <View style={{ flex: 1, gap: 2 }}>
             <UiText variant="bodyMedium" color={colors.warning}>
-              A few things to redo
+              {t('welcome.redo.title')}
             </UiText>
             <UiText variant="bodySmall" color={colors.textSecondary}>
               {redoNote}

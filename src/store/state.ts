@@ -429,6 +429,14 @@ export interface VerificationState {
    */
   documentCountryHint: import('./document-country').DocumentCountryHint | null;
   /**
+   * The holder's nationality where the document names one other than its own
+   * country (a residence card), from the server's capture check (ISO-2). The
+   * liveness voice speaks that accent rather than the issuer's (kyc-core
+   * docs/VOICE_GUIDANCE.md, "Who speaks", 2026-12-08). Personal data: never
+   * logged, never sent anywhere; cleared with the document.
+   */
+  holderNationality: string | null;
+  /**
    * The captured selfie's local file path, kept CENTRALLY (the liveness
    * screen's own state dies with it on unmount) so leaving the step and
    * returning restores the review screen instead of re-running the whole
@@ -458,6 +466,13 @@ export interface VerificationState {
   /** Sub-phase of the document-capture step — synced by the screen so the header
    *  title/description can be phase-aware (mirrors Flutter's docReviewPhase). */
   documentCapturePhase: DocumentCapturePhase;
+  /**
+   * The liveness step is handing over on a loading screen ("Checking your
+   * selfie", then the submitted step's own): the header goes empty, as the
+   * submitted step's is, so the loading screen does not jump when the step
+   * changes (user report 2026-12-08). Synced by the screen.
+   */
+  selfieHandingOver: boolean;
   /**
    * True while a full-bleed camera owns the screen.
    *
@@ -659,6 +674,15 @@ export interface VerificationState {
   setMediaId: (key: MediaIdKey, mediaId: string) => void;
   /** Drop uploaded media ids, e.g. a document capture's before it is uploaded again. */
   clearMediaIds: (keys: MediaIdKey[]) => void;
+  /** A document recording that landed: filed beside the still it was captured
+   *  with, wherever that still is held (a committed multi-ID check included);
+   *  dropped when no capture holds that still any more. */
+  attachDocumentRecording: (side: 'front' | 'back', stillMediaId: string, recordingMediaId: string) => void;
+  /** A document recording upload still on its way: the submission waits for
+   *  it, bounded (lib/documentRecordingUploads.ts). */
+  trackDocumentRecording: (pending: import('../lib/documentRecordingUploads').PendingDocumentRecording) => void;
+  /** Forget the tracked recording uploads whose capture was retaken. */
+  forgetStaleDocumentRecordings: () => void;
   /** Record the SHA-256 of the bytes an upload sent, under the media id it got. */
   setUploadSha256: (mediaId: string, sha256: string) => void;
   /** Record the captured selfie's local path (null on retake). */
@@ -748,6 +772,8 @@ export interface VerificationState {
    * stays (one of unknown side goes).
    */
   clearMrzScan: (retakenSide?: DocumentCaptureSide) => void;
+  /** The holder's nationality from the latest capture check (null when it named none). */
+  setHolderNationality: (code: string | null) => void;
   setChipData: (data: EmrtdReadResult) => void;
   setProofOfAddress: (mediaId: string, docType: PoaDocumentType, fileName: string) => void;
   /** The kind picked on the Proof of Address step, before (or without) a file. */
@@ -781,6 +807,7 @@ export interface VerificationState {
    *  pinned. */
   clearAddress: () => void;
   setDocumentCapturePhase: (phase: DocumentCapturePhase) => void;
+  setSelfieHandingOver: (handingOver: boolean) => void;
   setContactChallenge: (challenge: ContactChallenge | null) => void;
   setImmersiveCapture: (immersive: boolean) => void;
   setFlashPaint: (paint: { color: string | null; hole: FlashHole | null } | null) => void;

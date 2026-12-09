@@ -62,10 +62,6 @@ export function businessSearchRefusal(err: unknown): { code: string; message: st
   return { code, message };
 }
 
-/** What the details step says when search was refused and the server sent no message. */
-export const SEARCH_REFUSED_FALLBACK =
-  'Search by name is not available for this verification. Enter the registration number.';
-
 export interface BusinessPickView {
   /** The registration number box (search off, refused, or "enter the number"). */
   numberEntry: boolean;

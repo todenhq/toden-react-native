@@ -1,4 +1,6 @@
 import { businessCountryName, type BusinessProductDef } from './business';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // ---------------------------------------------------------------------------
 // Country-aware guidance for the registration-number input.
@@ -24,21 +26,11 @@ export interface RegistrationHint {
 
 const NG_PREFIX_RE = /^(RC|BN|IT|LP|LLP)\d+$/i;
 
-const NG_TIP =
-  'Prefix your registration number with RC for private companies limited by shares, ' +
-  'BN for business names, IT for incorporated trustees, LP for limited partnerships or ' +
-  'LLP for limited liability partnerships — with no space or character between the ' +
-  'prefix and the number, e.g. RC0000000.';
-
-// Countries whose English name takes a definite article ("the United States").
+// Countries whose English name takes a definite article ("the United States"):
+// their generic tip has its own sentence, so a translation can say it its way.
 const THE_COUNTRIES = new Set([
   'US', 'GB', 'AE', 'NL', 'PH', 'CZ', 'GM', 'BS', 'MV', 'CD', 'CF', 'DO', 'KM', 'MH', 'SB', 'CG',
 ]);
-
-function countryName(code: string): string {
-  const name = businessCountryName(code);
-  return THE_COUNTRIES.has(code.toUpperCase()) ? `the ${name}` : name;
-}
 
 const COUNTRY_EXAMPLES: Record<string, string> = {
   // Ghana's Office of the Registrar of Companies: CS (company), BN (business
@@ -48,21 +40,30 @@ const COUNTRY_EXAMPLES: Record<string, string> = {
   ZA: '201133333323',
 };
 
-const COUNTRY_TIPS: Record<string, string> = {
-  GH: 'Your registration number from the Office of the Registrar of Companies: CS for a company, BN for a business name or PL for a public company, followed by the digits, e.g. CS043840225.',
-  KE: 'Your registration number as it appears on your certificate of incorporation, e.g. PVT-JZUA6Z663.',
-  ZA: 'Your CIPC registration number — printed as 2011/333333/23 on your documents; enter it without the slashes, e.g. 201133333323.',
+/** The registry tip's text key per country (the web SDK's business.registration.*). */
+const COUNTRY_TIP_KEYS: Record<string, string> = {
+  GH: 'business.registration.tipGhana',
+  KE: 'business.registration.tipKenya',
+  ZA: 'business.registration.tipSouthAfrica',
 };
+
+/** "e.g. {example}" for a placeholder written as an example; any other placeholder as it is. */
+function examplePlaceholder(placeholder: string, t: TextFn): string {
+  const example = /^e\.g\. (.+)$/.exec(placeholder)?.[1];
+  return example ? t('business.registration.placeholderExample', { example }) : placeholder;
+}
 
 export function registrationNumberHint(
   country: string,
   productDef: BusinessProductDef,
+  t: TextFn = defaultText,
+  language = 'en',
 ): RegistrationHint {
   // TIN-keyed products keep their own placeholder/format (not a registry number).
   if (productDef.inputLabel === 'TIN') {
     return {
-      placeholder: productDef.placeholder,
-      tip: 'Your tax identification number as issued by the tax authority, e.g. 01234567-0001.',
+      placeholder: examplePlaceholder(productDef.placeholder, t),
+      tip: t('business.registration.tipTin'),
       isValidFormat: null,
       formatError: null,
     };
@@ -70,21 +71,26 @@ export function registrationNumberHint(
 
   if (country === 'NG') {
     return {
-      placeholder: 'e.g. RC0000000',
-      tip: NG_TIP,
+      placeholder: t('business.registration.placeholderNigeria'),
+      tip: t('business.registration.tipNigeria'),
       isValidFormat: (value) => NG_PREFIX_RE.test(value.trim()),
-      formatError:
-        'Start with RC, BN, IT, LP or LLP followed by the number, no spaces, e.g. RC0000000.',
+      formatError: t('business.registration.errorNigeria'),
     };
   }
 
   const cc = country.toUpperCase();
   const example = COUNTRY_EXAMPLES[cc];
+  const tipKey = COUNTRY_TIP_KEYS[cc];
+  const name = businessCountryName(country, language);
   return {
-    placeholder: example ? `e.g. ${example}` : 'Enter your registration number',
-    tip:
-      COUNTRY_TIPS[cc] ??
-      `Your official company registration number, exactly as issued by the business registry in ${countryName(country)}.`,
+    placeholder: example
+      ? t('business.registration.placeholderExample', { example })
+      : t('business.registration.placeholderGeneric'),
+    tip: tipKey
+      ? t(tipKey)
+      : THE_COUNTRIES.has(cc)
+        ? t('business.registration.tipGenericThe', { country: name })
+        : t('business.registration.tipGeneric', { country: name }),
     isValidFormat: null,
     formatError: null,
   };

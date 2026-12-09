@@ -48,8 +48,11 @@ export interface SelfieScene {
   face: ShareBox;
 }
 
-/** The face is at most this share of the window's width and height. */
-export const REVIEW_FACE_MAX_FILL = 0.8;
+/** The face is at most this share of the window's width and height: the
+ *  capture's own limit (faceWindow.ts FACE_WINDOW_MAX_FILL), so a face the
+ *  capture accepted is shown at the size it was captured at (user report
+ *  2026-12-08: the review drew it differently from the capture). */
+export const REVIEW_FACE_MAX_FILL = 1.0;
 
 /** Where the picture stops short of the screen, it fades out over this. */
 export const REVIEW_SCENE_FADE = 56;
@@ -64,7 +67,12 @@ export function faceShareBox(face: StillFace, width: number, height: number): Sh
   return { x: face.centreX - face.width / 2, y: face.centreY - share / 2, width: face.width, height: share };
 }
 
-/** One axis: central where the picture covers, and the face inside the window always. */
+/**
+ * One axis: where the camera drew the picture (centred on the screen), moved
+ * only as far as keeps the face inside the window. It used to move the face to
+ * the window's centre, so the review showed the face somewhere other than
+ * where the person had placed it (user report 2026-12-08).
+ */
 function along(
   screen: number,
   size: number,
@@ -73,20 +81,20 @@ function along(
   windowStart: number,
   windowSize: number,
 ): number {
-  const central = windowStart + windowSize / 2 - (faceStart + faceSize / 2) * size;
-  const covering = size >= screen ? Math.min(0, Math.max(screen - size, central)) : (screen - size) / 2;
+  const asCamera = (screen - size) / 2;
   // The face's near edge not before the window's, its far edge not past it.
   const least = windowStart - faceStart * size;
   const most = windowStart + windowSize - (faceStart + faceSize) * size;
-  return Math.min(most, Math.max(least, covering));
+  return Math.min(most, Math.max(least, asCamera));
 }
 
 /**
  * PURE. Where the still goes on the review, in the screen's own points.
- * [window] is the face window as the camera drew it.
+ * [window] is the face window as the camera drew it, [magnify] how much
+ * larger than cover-fit the camera was drawn behind it.
  */
-export function sceneOnReview(scene: Size, face: ShareBox, frame: Size, window: Rect): Rect {
-  const cover = Math.max(frame.width / scene.width, frame.height / scene.height);
+export function sceneOnReview(scene: Size, face: ShareBox, frame: Size, window: Rect, magnify = 1): Rect {
+  const cover = Math.max(frame.width / scene.width, frame.height / scene.height) * magnify;
   // How much of the window the face takes drawn as the camera drew it.
   const fill = Math.max(
     (face.width * scene.width * cover) / window.width,

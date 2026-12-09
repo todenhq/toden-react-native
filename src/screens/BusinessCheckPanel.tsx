@@ -5,6 +5,7 @@ import { radius, spacing } from '../config/theme';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiAlert } from '../components/UiAlert';
+import { useText } from '../i18n/useText';
 import type { BusinessCheckState } from '../store/state';
 
 // ---------------------------------------------------------------------------
@@ -23,6 +24,7 @@ export function BusinessCheckPanel({
 }: {
   check: BusinessCheckState;
 }): React.ReactElement | null {
+  const t = useText();
   // `skipped` shows nothing on purpose. The organisation could not be charged,
   // which is not the applicant's problem and not something they can act on;
   // the check simply happens at submission instead. `checking` shows nothing
@@ -40,8 +42,8 @@ export function BusinessCheckPanel({
     return (
       <UiAlert
         variant="warning"
-        title="We could not find this business on the register"
-        message="Check the registration number and try again."
+        title={t('business.check.notFoundTitle')}
+        message={t('business.check.notFoundBody')}
       />
     );
   }
@@ -52,8 +54,8 @@ export function BusinessCheckPanel({
     // that helps.
     return (
       <NeutralPanel
-        title="We have stopped looking this up for now"
-        body="This application has searched the register several times. Check the registration number is right; your details will still be verified when you submit."
+        title={t('business.check.limitTitle')}
+        body={t('business.check.limitBody')}
       />
     );
   }
@@ -62,8 +64,8 @@ export function BusinessCheckPanel({
   // evidence that a business is unregistered.
   return (
     <NeutralPanel
-      title="The register is temporarily unavailable"
-      body="You can continue, and we will check it shortly."
+      title={t('business.check.unavailableTitle')}
+      body={t('business.check.unavailableBody')}
     />
   );
 }

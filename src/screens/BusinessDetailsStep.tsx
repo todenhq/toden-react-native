@@ -5,13 +5,14 @@ import { spacing } from '../config/theme';
 import { useFlowState, useVerificationConfig, useVerificationStore } from '../components/runtime';
 import { UiButton } from '../components/UiButton';
 import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import { BusinessRegistryPickers } from './BusinessRegistryPickers';
 import { BusinessSearch } from './BusinessSearch';
 import { BusinessPickedSection } from './BusinessPickedSection';
 import { BusinessDetailsFields } from './BusinessDetailsFields';
 import { BusinessCheckPanel } from './BusinessCheckPanel';
 import { useBusinessRegions } from './BusinessRegionField';
-import { businessPickView, nameSearchOffered, pickedBusinessName, SEARCH_REFUSED_FALLBACK } from '../config/businessSearch';
+import { businessPickView, nameSearchOffered, pickedBusinessName } from '../config/businessSearch';
 import { BusinessNumberEntry } from './BusinessNumberEntry';
 import {
   businessCountriesFor,
@@ -31,6 +32,7 @@ import { businessDetailsValid, checkPanelVisible } from '../config/businessDetai
 export function BusinessDetailsStep(): React.ReactElement {
   const config = useVerificationConfig();
   const t = useText();
+  const { code: language } = useFlowLanguage();
   const store = useVerificationStore();
   const business = useFlowState((s) => s.business);
   const check = useFlowState((s) => s.businessCheck);
@@ -73,7 +75,7 @@ export function BusinessDetailsStep(): React.ReactElement {
   const set = <K extends keyof typeof business>(key: K, value: (typeof business)[K]): void =>
     store.getState().setBusinessField(key, value);
 
-  const regHint = registrationNumberHint(country, productDef);
+  const regHint = registrationNumberHint(country, productDef, t, language);
   const regNumber = business.registrationNumber;
   const nameRequired = workflowBusiness?.requireRegistrationName === true;
   const formatOk =
@@ -139,7 +141,7 @@ export function BusinessDetailsStep(): React.ReactElement {
         <View style={{ display: phase === 'pick' && country && view.search ? 'flex' : 'none' }}>
         <BusinessSearch
           country={country}
-          onRefused={(message) => setSearchRefused(message ?? SEARCH_REFUSED_FALLBACK)}
+          onRefused={(message) => setSearchRefused(message ?? t('business.search.refused'))}
           onPicked={(hit) => {
             // Names the company only: the register is asked on Continue.
             set('registrationNumber', hit.registrationNumber);
@@ -190,7 +192,7 @@ export function BusinessDetailsStep(): React.ReactElement {
       <View style={{ height: spacing.lg }} />
       <UiButton
         label={
-          checking ? 'Checking…' : phase === 'details' ? t('business.details.confirm') : t('common.continue')
+          checking ? t('business.details.checking') : phase === 'details' ? t('business.details.confirm') : t('common.continue')
         }
         onPress={() => void handleContinue()}
         loading={checking}

@@ -7,7 +7,7 @@ import { firstAddressCaptureStep } from '../lib/address-flow';
 import { stepOrderOptions } from '../store/verificationStore';
 import { VerificationError } from '../types/verification';
 import { safeReportError } from '../services/errors';
-import { UNSUPPORTED_SCOPE_MESSAGE, unsupportedScopeConfig } from '../lib/scope';
+import { unsupportedScopeConfig } from '../lib/scope';
 import type { VerificationStep, SupportedCountry } from '../types/config';
 import { useEffectiveCountry, useFlowState, useVerificationConfig, useVerificationStore, useTheme } from './runtime';
 import { COUNTRY_SEARCH_THRESHOLD } from '../screens/CountrySelectStep';
@@ -30,6 +30,7 @@ import { recordJourneyEvent } from '../lib/step-log';
 import { useJourneyAppState } from './flow/useJourneyAppState';
 import { asksBeforeLeaving, progressResumable, type BackResult, type CloseReason } from '../lib/leaveConfirm';
 import { LeaveAskContext, LeaveQuestionOpenContext, useLeaveGuardWith, type LeaveAsk } from './leaveGuard';
+import { presenceOn } from '../config/presenceOn';
 
 // The step router — 1:1 with the Flutter SDK's _VerificationFlowWidget. Computes per-step
 // header title/description, the 4-step indicator info, back/country, fetches the
@@ -48,12 +49,14 @@ export function VerificationFlow({
   backRef?: React.MutableRefObject<((reason: CloseReason) => BackResult) | null>;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const config = useVerificationConfig();
   const country = useEffectiveCountry();
   const store = useVerificationStore();
   const currentStep = useFlowState((s) => s.currentStep);
   const selectedIdType = useFlowState((s) => s.selectedIdType);
   const documentCapturePhase = useFlowState((s) => s.documentCapturePhase);
+  const selfieHandingOver = useFlowState((s) => s.selfieHandingOver);
   const contactChallenge = useFlowState((s) => s.contactChallenge);
   const serverConfig = useFlowState((s) => s.serverConfig);
   const immersiveCapture = useFlowState((s) => s.immersiveCapture);
@@ -88,7 +91,7 @@ export function VerificationFlow({
   // never arrive (publish refuses it), and it must never open a camera.
   const unsupportedScope = unsupportedScopeConfig(config);
   const isFatal = unsupportedScope || (serverConfig.status === 'error' && serverConfig.fatal);
-  const fatalMessage = unsupportedScope ? UNSUPPORTED_SCOPE_MESSAGE : serverConfig.message;
+  const fatalMessage = unsupportedScope ? t('general.configError.unsupportedScope') : serverConfig.message;
   useEffect(() => {
     if (isFatal && !reportedRef.current) {
       reportedRef.current = true;
@@ -117,11 +120,10 @@ export function VerificationFlow({
   // own title, so the header blanks while it is up. Matched against the order
   // rather than a second copy of "which step comes first".
   const addressIntroPending =
-    config.addressCollection?.presence?.enabled === true &&
+    presenceOn(config.addressCollection) &&
     !addressIntroSeen &&
     firstAddressCaptureStep(order) === currentStep;
 
-  const t = useText();
   const countryOnStep = idCountryOnStep(state);
   const poaCountry = poaCountryFor(state);
   const meta = useMemo(
@@ -131,6 +133,7 @@ export function VerificationFlow({
         country,
         selectedIdType,
         documentCapturePhase,
+        selfieHandingOver,
         contactChallenge,
         addressIntroPending,
         addressEntranceFraming: state.addressEntranceFraming,
@@ -140,7 +143,7 @@ export function VerificationFlow({
         multiIdSlots: state.multiIdSlots,
         t,
       }),
-    [currentStep, config, country, selectedIdType, documentCapturePhase, contactChallenge, addressIntroPending,
+    [currentStep, config, country, selectedIdType, documentCapturePhase, selfieHandingOver, contactChallenge, addressIntroPending,
       state.addressEntranceFraming, state.poaDocumentType, poaCountry, countryOnStep, state.multiIdSlots, t],
   );
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
 import { documentUploadHint } from '../services/documentPicker';
@@ -7,6 +7,9 @@ import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon } from '../components/Icon';
 import { Spinner } from '../components/Spinner';
+import { DocumentPreview } from '../components/DocumentPreview';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
 // ---------------------------------------------------------------------------
 // One business-document upload slot — mirrors the web SDK's
@@ -22,23 +25,24 @@ import { Spinner } from '../components/Spinner';
 
 /** Web parity: UploadedFileThumb is h-12 w-12 rounded-lg (48 / radius 8). */
 const THUMB = 48;
+/** A photo's card: 48 with its fine ring round it. */
+const THUMB_TILE = 52;
 
-function UploadedThumb({ previewUri, isPdf }: { previewUri: string | null; isPdf: boolean }): React.ReactElement {
+function UploadedThumb({
+  previewUri,
+  isPdf,
+  name,
+}: {
+  previewUri: string | null;
+  isPdf: boolean;
+  /** The document, for the viewer's title and the spoken label. */
+  name: string;
+}): React.ReactElement {
   const { colors } = useTheme();
+  // The document's card at thumbnail size (DocumentPreview): tap it to check
+  // the photo full screen, zoom and turn it.
   if (previewUri && !isPdf) {
-    return (
-      <Image
-        source={{ uri: previewUri }}
-        resizeMode="cover"
-        style={{
-          width: THUMB,
-          height: THUMB,
-          borderRadius: radius.xs,
-          borderWidth: 1,
-          borderColor: colors.border,
-        }}
-      />
-    );
+    return <DocumentPreview source={{ uri: previewUri }} name={name} aspect={1} width={THUMB_TILE} rounded="soft" />;
   }
   if (isPdf) {
     return (
@@ -103,6 +107,8 @@ export function BusinessDocumentSlot({
   compact?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
 
   if (fileName !== null && !uploading) {
     return (
@@ -118,7 +124,7 @@ export function BusinessDocumentSlot({
           marginBottom: compact ? 0 : spacing.sm + 4,
         }}
       >
-        <UploadedThumb previewUri={previewUri} isPdf={isPdf} />
+        <UploadedThumb previewUri={previewUri} isPdf={isPdf} name={label} />
         <View style={{ width: spacing.sm + 4 }} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <UiText variant="label" style={{ fontWeight: '600' }} numberOfLines={1}>
@@ -132,11 +138,11 @@ export function BusinessDocumentSlot({
         </View>
         <Pressable onPress={onPick} hitSlop={8} accessibilityRole="button">
           <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '600' }}>
-            Replace
+            {t('business.documents.replace')}
           </UiText>
         </Pressable>
         <View style={{ width: spacing.sm + 4 }} />
-        <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${label}`}>
+        <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('business.documents.removeSlot', { document: label })}>
           <Icon name="close" size={16} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -179,7 +185,10 @@ export function BusinessDocumentSlot({
       <View style={{ width: spacing.md }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <UiText variant="heading3" numberOfLines={2}>
-          {compact ? `Upload ${label.toLowerCase()}` : label}
+          {compact
+            ? // English reads the name mid-sentence in lower case; other languages keep its own case.
+              t('business.documents.uploadSlot', { document: language === 'en' ? label.toLowerCase() : label })
+            : label}
           {required && !compact ? (
             <UiText variant="heading3" color={colors.error}>
               {' *'}
@@ -192,7 +201,7 @@ export function BusinessDocumentSlot({
           </UiText>
         ) : null}
         <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-          {uploading ? 'Uploading…' : documentUploadHint()}
+          {uploading ? t('business.documents.uploading') : documentUploadHint(undefined, t)}
         </UiText>
       </View>
     </Pressable>

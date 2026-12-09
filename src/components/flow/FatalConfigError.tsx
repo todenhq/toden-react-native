@@ -7,6 +7,7 @@ import { UiText } from '../Typography';
 import { UiButton } from '../UiButton';
 import { Icon } from '../Icon';
 import { VerificationSheet } from '../VerificationSheet';
+import { useText } from '../../i18n/useText';
 
 /**
  * The flow cannot start — a bad API key, or a feature the org cannot use.
@@ -23,6 +24,7 @@ export function FatalConfigError({
   onClose: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <VerificationSheet title="" onClose={onClose} hideBrand>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -40,15 +42,15 @@ export function FatalConfigError({
         </View>
         <View style={{ height: spacing.lg }} />
         <UiText variant="heading2" style={{ textAlign: 'center' }}>
-          Unable to start verification
+          {t('general.configError.title')}
         </UiText>
         <View style={{ height: spacing.xs }} />
         <UiText variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-          {message ?? 'Please check your API key and try again.'}
+          {message ?? t('general.configError.checkApiKey')}
         </UiText>
         <View style={{ height: spacing.lg }} />
         <View style={{ width: '100%' }}>
-          <UiButton label="Close" onPress={onClose} />
+          <UiButton label={t('common.close')} onPress={onClose} />
         </View>
       </View>
     </VerificationSheet>

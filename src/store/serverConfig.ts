@@ -6,6 +6,8 @@
 
 import { VerificationApiError } from '../services/api';
 import type { SdkConfigBranding, SdkConfigIdType } from '../services/api';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export type ServerConfigStatus = 'loading' | 'ready' | 'error';
 
@@ -49,6 +51,13 @@ export interface ServerConfigState {
    */
   playIntegrityCloudProjectNumber?: string | null;
   environment?: 'DEVELOPMENT' | 'SANDBOX' | 'PRODUCTION';
+  /**
+   * False when the platform switched the camera colour check off for this
+   * organisation (lib/camera-colour-switch.ts); absent means on. Written only
+   * from Core's answers, never from the integrator's config, and once false it
+   * stays false for the mount.
+   */
+  cameraColourCheck?: boolean;
   /** HTTP status of a failed config fetch (if any). */
   statusCode?: number;
   /** A fatal failure (401/403) blocks the flow; non-fatal falls back to the prop list. */
@@ -85,20 +94,23 @@ export function featuresFor(
  * prop and the server still 403s anything actually disabled. Mirrors Flutter's
  * `_describeConfigError`.
  */
-export function describeConfigError(err: unknown): Pick<ServerConfigState, 'statusCode' | 'fatal' | 'message'> {
+export function describeConfigError(
+  err: unknown,
+  t: TextFn = defaultText,
+): Pick<ServerConfigState, 'statusCode' | 'fatal' | 'message'> {
   if (err instanceof VerificationApiError) {
     if (err.statusCode === 401) {
       return {
         statusCode: 401,
         fatal: true,
-        message: 'Invalid API key. Please contact support.',
+        message: t('general.error.invalidApiKey'),
       };
     }
     if (err.statusCode === 403) {
       return {
         statusCode: 403,
         fatal: true,
-        message: "Your organization isn't permitted to start verification. Contact your administrator.",
+        message: t('general.error.notPermitted'),
       };
     }
     return { statusCode: err.statusCode, fatal: false };

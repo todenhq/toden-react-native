@@ -7,7 +7,7 @@ import { UiText } from './Typography';
 import { UiButton } from './UiButton';
 import { Icon } from './Icon';
 import { primerWords, type ReadyContent } from './readyPrimerContent';
-import { useText } from '../i18n/useText';
+import { useStockText, useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // "Here's what happens next" — shown once before a capture step opens the
@@ -45,7 +45,8 @@ export function ReadyPrimer({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
-  const { title, body, checklist } = primerWords(content, t);
+  const stock = useStockText();
+  const { title, body, checklist } = primerWords(content, t, stock);
   // The liveness picture stands on the page by itself; a glyph keeps the
   // tinted box, which gives it something to sit on, and so does the
   // document's picture (heroBoxed).
@@ -75,7 +76,9 @@ export function ReadyPrimer({
                 borderRadius: radius.lg,
                 alignItems: 'center',
               }
-            : { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 4, alignItems: 'center' }
+            : // No side padding: the document's picture spans the column, as the
+              // card and the button under it do.
+              { paddingTop: 8, paddingBottom: 4, alignItems: 'center' }
         }
       >
         {hero ?? (

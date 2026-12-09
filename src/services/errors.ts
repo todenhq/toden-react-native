@@ -11,11 +11,13 @@ import { VerificationApiError } from './api';
 import { VerificationError, type VerificationErrorCode } from '../types/verification';
 import { cancelledRefusalOf } from '../lib/session-cancelled';
 import { declinedRefusalOf, declinedScreenCopy } from '../lib/session-declined';
-import { DEFAULT_REPEAT_REFUSAL_MESSAGES, repeatRefusalOf, type RepeatRefusal } from '../lib/repeat-refusal';
+import { REPEAT_REFUSAL_MESSAGE_KEYS, repeatRefusalOf, type RepeatRefusal } from '../lib/repeat-refusal';
 import { BUSINESS_DOCUMENT_LABELS } from '../config/businessSteps';
 import { businessDocumentGroupTitle } from '../config/businessDocumentGroups';
 import type { BusinessDocumentKey } from '../types/business';
 import { recordJourneyEvent } from '../lib/step-log';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 /** Which operation failed — picks the fallback code for non-HTTP failures. */
 export type ErrorContext = 'upload' | 'verify';
@@ -58,10 +60,10 @@ function toNum(v: unknown): number | undefined {
  * code, the words the screen shows, and the earlier verification's id when
  * the server named it.
  */
-export function repeatRefusalError(refusal: RepeatRefusal): VerificationError {
+export function repeatRefusalError(refusal: RepeatRefusal, t: TextFn = defaultText): VerificationError {
   const details = refusal.verificationId ? { verificationId: refusal.verificationId } : undefined;
   // The server's own sentence for the app; the screen keeps the SDK's words.
-  return new VerificationError(refusal.code, refusal.message ?? DEFAULT_REPEAT_REFUSAL_MESSAGES[refusal.code], details);
+  return new VerificationError(refusal.code, refusal.message ?? t(REPEAT_REFUSAL_MESSAGE_KEYS[refusal.code]), details);
 }
 
 /**
@@ -70,22 +72,26 @@ export function repeatRefusalError(refusal: RepeatRefusal): VerificationError {
  * failure isn't a specific HTTP status (a bare network failure during an upload
  * becomes `upload_failed`, during verify becomes `network_error`).
  */
-export function mapToVerificationError(err: unknown, context: ErrorContext): VerificationError {
+export function mapToVerificationError(
+  err: unknown,
+  context: ErrorContext,
+  t: TextFn = defaultText,
+): VerificationError {
   if (err instanceof VerificationApiError) {
     // A cancelled session is terminal until an admin uncancels it, so it gets
     // its own code rather than a generic "try again" one.
-    const cancelled = cancelledRefusalOf(err);
+    const cancelled = cancelledRefusalOf(err, t);
     if (cancelled) return new VerificationError('session_cancelled', cancelled.message);
     // A declined session is terminal too: every later request is refused.
     const declined = declinedRefusalOf(err);
     if (declined) {
-      return new VerificationError('session_declined', declinedScreenCopy({ ...declined, channel: null }).body);
+      return new VerificationError('session_declined', declinedScreenCopy({ ...declined, channel: null }, t).body);
     }
     // A refused repeat is terminal too: starting again cannot succeed.
     const repeat = repeatRefusalOf(err);
-    if (repeat) return repeatRefusalError(repeat);
+    if (repeat) return repeatRefusalError(repeat, t);
     if (err.statusCode === 401) {
-      return new VerificationError('invalid_api_key', 'Invalid API key. Please contact support.');
+      return new VerificationError('invalid_api_key', t('general.error.invalidApiKey'));
     }
     if (err.statusCode === 402) {
       const body = err.body ?? {};
@@ -94,20 +100,23 @@ export function mapToVerificationError(err: unknown, context: ErrorContext): Ver
       const currency = typeof body.currency === 'string' ? body.currency : undefined;
       const message =
         required !== undefined && balance !== undefined
-          ? `Insufficient credits. Required: $${required.toFixed(2)}, Available: $${balance.toFixed(2)}`
-          : 'Insufficient credits to process this verification.';
+          ? t('general.error.insufficientCreditsAmounts', {
+              required: required.toFixed(2),
+              balance: balance.toFixed(2),
+            })
+          : t('general.error.insufficientCredits');
       return new VerificationError('insufficient_credits', message, { required, balance, currency });
     }
     if (err.statusCode === 403) {
       const feature = typeof err.body?.feature === 'string' ? err.body.feature : null;
       const message =
         err.code === 'id_type_not_allowed'
-          ? "This ID type isn't enabled for your organization. Contact your administrator to request access."
+          ? t('general.error.idTypeNotAllowed')
           : feature === 'document_verification'
-            ? 'Document verification is currently disabled for your organization.'
+            ? t('general.error.documentVerificationDisabled')
             : feature === 'gov_db_check'
-              ? 'Government database verification is currently disabled for your organization.'
-              : err.message || 'This verification feature is currently disabled for your organization.';
+              ? t('general.error.govDbCheckDisabled')
+              : err.message || t('general.error.featureDisabled');
       return new VerificationError('feature_disabled', message);
     }
     // Nothing came back at all — DNS, routing, a refused connection. Kept
@@ -119,25 +128,25 @@ export function mapToVerificationError(err: unknown, context: ErrorContext): Ver
       // (store/session.ts): its own words, under the network code.
       if (err.code === 'session_unavailable') return new VerificationError('network_error', err.message);
       const code: VerificationErrorCode = context === 'upload' ? 'upload_failed' : 'network_error';
-      return new VerificationError(code, "Couldn't reach the server. Check your connection and try again.");
+      return new VerificationError(code, t('general.error.unreachable'));
     }
     if (err.statusCode >= 500) {
       // Transient server error that survived retries — the request DID arrive.
       const code: VerificationErrorCode = context === 'upload' ? 'upload_failed' : 'network_error';
-      return new VerificationError(code, 'A server error occurred. Please try again in a moment.');
+      return new VerificationError(code, t('general.error.server'));
     }
     // The reference names a record of the other type (a business flow naming
     // a person, or the reverse): a configuration problem, not a retry. Mirrors
     // the web SDK's CODED_ERRORS.
     if (err.code === 'entity_type_mismatch') {
-      return new VerificationError('invalid_workflow', 'This verification is set up for a different kind of record. Contact the organisation that sent it.');
+      return new VerificationError('invalid_workflow', t('general.error.entityTypeMismatch'));
     }
     // 422 missing_documents: name what is missing rather than passing the
     // server's message through, which names raw document keys. A server that
     // asks one document per group names the groups; an older one names each
     // document. Mirrors the web SDK's lib/errors.ts.
     if (err.code === 'missing_documents') {
-      return new VerificationError('unknown', missingDocumentsMessage(err.body));
+      return new VerificationError('unknown', missingDocumentsMessage(err.body, t));
     }
     // Other 4xx — pass the server message through under the context's code.
     const code: VerificationErrorCode = context === 'upload' ? 'upload_failed' : 'unknown';
@@ -145,13 +154,13 @@ export function mapToVerificationError(err: unknown, context: ErrorContext): Ver
   }
   // fetch() throws a TypeError on network failure (offline / DNS).
   if (err instanceof TypeError) {
-    return new VerificationError('network_error', 'Network error. Please check your connection and try again.');
+    return new VerificationError('network_error', t('general.error.network'));
   }
   const code: VerificationErrorCode = context === 'upload' ? 'upload_failed' : 'unknown';
-  return new VerificationError(code, err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+  return new VerificationError(code, err instanceof Error ? err.message : t('general.error.unknown'));
 }
 
-function missingDocumentsMessage(body: Record<string, unknown> | undefined): string {
+function missingDocumentsMessage(body: Record<string, unknown> | undefined, t: TextFn): string {
   const strings = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   const groupLabels = strings(body?.missingGroups).flatMap((key) => businessDocumentGroupTitle(key) ?? []);
@@ -159,6 +168,6 @@ function missingDocumentsMessage(body: Record<string, unknown> | undefined): str
     ? groupLabels
     : strings(body?.missing).map((key) => BUSINESS_DOCUMENT_LABELS[key as BusinessDocumentKey] ?? key);
   return labels.length > 0
-    ? `Required business documents are missing: ${labels.join(', ')}. Please go back and upload them.`
-    : 'Some required business documents are missing. Please go back and upload them.';
+    ? t('general.error.missingDocumentsNamed', { documents: labels.join(', ') })
+    : t('general.error.missingDocuments');
 }

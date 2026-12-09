@@ -7,7 +7,8 @@ import { UiText } from '../../components/Typography';
 import { groupUpload, type BusinessDocumentGroup } from '../../config/businessDocumentGroups';
 import { DocumentUploadCard } from './DocumentUploadCard';
 import { AcceptedDocuments, GroupNumber } from './GroupCardParts';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './copy';
+import { businessDocumentsCopy } from './copy';
+import { useText } from '../../i18n/useText';
 import { groupSlot, type GroupSlot, type GroupUpload } from './useGroupUpload';
 
 // ---------------------------------------------------------------------------
@@ -33,6 +34,7 @@ export function GroupPanel({
   onPick: (slot: GroupSlot) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const COPY = businessDocumentsCopy(useText());
   const uploaded = groupUpload(group, docs.uploads);
   const slot = groupSlot(group);
 

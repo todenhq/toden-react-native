@@ -61,7 +61,7 @@ export function MilestoneTrack({
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  left: NODE / 2 - 0.5,
+                  start: NODE / 2 - 0.5,
                   top: NODE + 4,
                   bottom: 0,
                   width: 1,
@@ -76,7 +76,7 @@ export function MilestoneTrack({
                   pointerEvents="none"
                   style={{
                     position: 'absolute',
-                    left: -halo,
+                    start: -halo,
                     top: -halo,
                     width: NODE + halo * 2,
                     height: NODE + halo * 2,
@@ -102,7 +102,7 @@ export function MilestoneTrack({
                 <View
                   style={{
                     position: 'absolute',
-                    right: -4,
+                    end: -4,
                     top: -4,
                     width: 18,
                     height: 18,

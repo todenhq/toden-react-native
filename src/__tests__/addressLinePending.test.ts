@@ -27,9 +27,17 @@ describeInMonorepo('no SDK falls back to coordinates', () => {
   });
 });
 
+// Where each SDK writes the two lines. The web SDK keeps its words in its
+// text catalogue now (translated, like this SDK's i18n/fixed), not in the step.
+const LINE_TEXT_SOURCES: Record<string, string[]> = {
+  web: ['sdk-react/src/i18n/groups/address-pin.ts', 'sdk-react/src/i18n/groups/address-labels.ts'],
+  rn: [LINE_SOURCES.rn],
+  flutter: [LINE_SOURCES.flutter],
+};
+
 describeInMonorepo('the waiting copy is one text on three SDKs', () => {
-  it.each(Object.entries(LINE_SOURCES))('%s carries both lines', (_name, rel) => {
-    const source = read(rel);
+  it.each(Object.entries(LINE_TEXT_SOURCES))('%s carries both lines', (_name, rels) => {
+    const source = rels.map((rel) => read(rel)).join('\n');
     expect(source).toContain(ADDRESS_LINE_PENDING);
     expect(source).toContain(ADDRESS_LINE_UNAVAILABLE);
   });

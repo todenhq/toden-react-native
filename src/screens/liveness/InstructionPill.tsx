@@ -188,7 +188,7 @@ export function InstructionPill({
           flexShrink: 1,
         }}
       >
-        {mark ? <View style={{ marginRight: 8 }}>{mark}</View> : null}
+        {mark ? <View style={{ marginEnd: 8 }}>{mark}</View> : null}
         {/* White on the document camera's dark glass (2026-12-02); the mark
             carries the tone (amber for a warning, green for a finished step),
             as the document camera's instruction does. */}

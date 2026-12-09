@@ -7,6 +7,7 @@ import { UiText } from '../../components/Typography';
 import { Icon } from '../../components/Icon';
 import { CameraViewfinder } from '../../components/CameraViewfinder';
 import { useText } from '../../i18n/useText';
+import { FlowDirection } from '../../i18n/FlowLanguageRoot';
 import type { MrzScan } from '../../mrz/parse';
 import type { CornerFraming } from '../../capture/useCornerGate';
 import type { GuideRect } from '../../capture/documentTurn';
@@ -113,7 +114,8 @@ export function CameraPhase(p: CameraPhaseProps): React.ReactElement {
         statusBarTranslucent
         onRequestClose={p.onBack}
       >
-        <View style={{ flex: 1, backgroundColor: '#000000' }}>
+        {/* Its own window, so its own root in the flow's writing direction. */}
+        <FlowDirection style={{ backgroundColor: '#000000' }}>
           {viewfinder({
             fill: true,
             onBack: p.onBack,
@@ -124,7 +126,7 @@ export function CameraPhase(p: CameraPhaseProps): React.ReactElement {
             bottomInset: p.bottomInset ?? 0,
           })}
           {p.overlay}
-        </View>
+        </FlowDirection>
       </Modal>
     );
   }
@@ -148,14 +150,14 @@ export function CameraPhase(p: CameraPhaseProps): React.ReactElement {
         <>
           <View style={{ height: spacing.md }} />
           <UiText variant="bodySmall" style={{ textAlign: 'center' }}>
-            Tap the button to capture manually
+            {t('uploadDocument.camera.manualCapture')}
           </UiText>
           {p.allowUpload ? (
             <Pressable
               onPress={p.onUpload}
               accessibilityRole="button"
               accessibilityLabel={t('uploadDocument.camera.uploadInstead')}
-              accessibilityHint="Choose a photo of your document instead of using the camera."
+              accessibilityHint={t('uploadDocument.camera.uploadHint')}
               hitSlop={8}
               style={{ marginTop: spacing.xs, minHeight: 44, justifyContent: 'center' }}
             >

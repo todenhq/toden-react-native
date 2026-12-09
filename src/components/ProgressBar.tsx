@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, useAnimatedValue, View } from 'react-native';
 
 import { useTheme } from './runtime';
+import { useText } from '../i18n/useText';
 
 // The quiet alternative to StepIndicator: a single thin bar sitting ON the
 // header's bottom edge, replacing its border rather than adding a row beneath
@@ -30,6 +31,7 @@ const HEIGHT = 5;
 
 export function ProgressBar({ progress, stepCount }: ProgressBarProps): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const fraction = Math.min(Math.max(progress, 0), 1);
   const step = Math.min(Math.max(Math.round(fraction * stepCount), 1), stepCount);
 
@@ -71,15 +73,15 @@ export function ProgressBar({ progress, stepCount }: ProgressBarProps): React.Re
       }}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`Step ${step} of ${stepCount}`}
+      accessibilityLabel={t('general.progress.step', { step, total: stepCount })}
       accessibilityValue={{ min: 1, max: stepCount, now: step }}
     >
       <Animated.View
         style={{
           height: HEIGHT,
           backgroundColor: colors.primary,
-          borderTopRightRadius: HEIGHT / 2,
-          borderBottomRightRadius: HEIGHT / 2,
+          borderTopEndRadius: HEIGHT / 2,
+          borderBottomEndRadius: HEIGHT / 2,
           width: width.interpolate({
             inputRange: [0, 1],
             outputRange: ['0%', '100%'],

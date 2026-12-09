@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { spacing } from '../config/theme';
+import { useText } from '../i18n/useText';
 import type { KeyPersonRole } from '../types/business';
 
 // The representative form's role chips — real classifications, not job titles
@@ -13,8 +14,8 @@ import type { KeyPersonRole } from '../types/business';
 // Mirrors the web SDK's KeyPersonRoleChips.
 
 const REP_ROLES: Array<{ role: KeyPersonRole; label: string }> = [
-  { role: 'director', label: 'Director' },
-  { role: 'signatory', label: 'Signatory' },
+  { role: 'director', label: 'keyPeople.role.director' },
+  { role: 'signatory', label: 'keyPeople.role.signatory' },
 ];
 
 export function KeyPersonRoleChips({
@@ -25,11 +26,12 @@ export function KeyPersonRoleChips({
   onRoles: (next: KeyPersonRole[]) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const repCount = roles.filter((r) => r === 'director' || r === 'signatory').length;
   return (
     <View>
       <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        Role
+        {t('keyPeople.form.role.label')}
       </UiText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {REP_ROLES.map(({ role, label }) => {
@@ -57,7 +59,7 @@ export function KeyPersonRoleChips({
                 color={active ? colors.onPrimary : colors.textSecondary}
                 style={{ fontWeight: '500' }}
               >
-                {label}
+                {t(label)}
               </UiText>
             </Pressable>
           );

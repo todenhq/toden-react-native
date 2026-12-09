@@ -11,6 +11,9 @@ import { detectRectOnFrame, hasRectDetector, setRectDetectorUpright, type RectRe
 import { rectFramingProblem } from './rectGate';
 import { stillSameFace, wordsOf } from './sameFace';
 import { useCornerGate } from './useCornerGate';
+import { readFrameColour } from './frameColour';
+import { CameraColourWatch, colourHoldsStart, readColour } from '../liveness/cameraColour';
+import { recordJourneyEvent } from '../lib/step-log';
 import type { AutoCaptureOptions, AutoCaptureState } from './autoCaptureTypes';
 
 export type { AutoCaptureOptions, AutoCaptureState } from './autoCaptureTypes';
@@ -52,6 +55,7 @@ export function useAutoCapture({
   cameraActive,
   turned = false,
   guide,
+  colourCheck = true,
 }: AutoCaptureOptions): AutoCaptureState {
   // RESOLVE FIRST, synchronously, before `useFrameOutput` below builds the
   // worklet. Both modules hand the worklet a BOXED handle that only the JS
@@ -79,6 +83,17 @@ export function useAutoCapture({
   const [guidance, setGuidance] = useState<DocumentGuidance>(INITIAL);
   const [progress, setProgress] = useState(0);
   const [hasMrz, setHasMrz] = useState(false);
+  // Whether the camera shows colour (liveness/cameraColour.ts). A feed with
+  // none holds both routes, as the corner gate does, and says why.
+  const colourWatch = useMemo(() => new CameraColourWatch(), []);
+  const [noColour, setNoColour] = useState(false);
+  useEffect(() => {
+    if (cameraActive && colourCheck) return;
+    // The camera went away: the next one is judged afresh. Switched off by the
+    // platform (lib/camera-colour-switch.ts): nothing is held or said.
+    colourWatch.reset();
+    setNoColour(false);
+  }, [cameraActive, colourCheck, colourWatch]);
 
   const lastDetectRef = useRef(0);
   // What the front said, kept across the side change so the back can be told
@@ -93,7 +108,7 @@ export function useAutoCapture({
   const lastReadAtRef = useRef(0);
   // Refs, not deps: the worklet callback is created once, and re-creating it on
   // every guidance change would tear down the frame output mid-stream.
-  const opts = { enabled, holdFire, country, idType, side, requireMrz, mrzAlreadyCaptured, onMrz, onFire, guideAspect, viewAr, guide };
+  const opts = { enabled, holdFire, country, idType, side, requireMrz, mrzAlreadyCaptured, onMrz, onFire, guideAspect, viewAr, guide, colourCheck };
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
@@ -129,7 +144,13 @@ export function useAutoCapture({
     return () => setRectDetectorUpright(false);
   }, [turned]);
 
-  const handleFrame = useCallback((lines: string[], rect: RectReading, quarterTurns: number) => {
+  // Whether the colour check holds both routes: never while switched off.
+  const colourHolds = useCallback(
+    () => optsRef.current.colourCheck && colourHoldsStart(colourWatch.state),
+    [colourWatch],
+  );
+
+  const handleFrame = useCallback((lines: string[], rect: RectReading, quarterTurns: number, luma: number, chroma: number) => {
     const o = optsRef.current;
     const now = Date.now();
     if (now - lastDetectRef.current < DETECT_INTERVAL_MS) return;
@@ -143,7 +164,19 @@ export function useAutoCapture({
     // The corner gate is judged even while auto-capture is off: it also holds
     // the MANUAL shutter, which has to know whether the corners are in view.
     const cornerHint = observeCorners(rect, o.viewAr, o.guide);
+    // So is the colour check: a black and white feed holds the shutter too.
+    // Switched off by the platform, it is not judged at all.
+    const colour = o.colourCheck ? colourWatch.offer(() => readColour(luma, chroma), now) : null;
+    if (colour) {
+      if (colour.tripped) recordJourneyEvent('camera_no_colour');
+      const none = colour.state.verdict === 'no_colour';
+      setNoColour((prev) => (prev === none ? prev : none));
+    }
     if (!o.enabled || firedRef.current) return;
+    if (colourHolds()) {
+      setProgress(0);
+      return;
+    }
 
     // Bank the MRZ whenever one validates — this is what spares the user
     // scanning the same passport again at the chip step.
@@ -208,7 +241,7 @@ export function useAutoCapture({
       firedRef.current = true;
       o.onFire();
     }
-  }, [gate, observeCorners]);
+  }, [gate, observeCorners, colourWatch, colourHolds]);
 
   const frameOutput = useFrameOutput({
     pixelFormat: 'yuv',
@@ -219,8 +252,11 @@ export function useAutoCapture({
       'worklet';
       const read = turned ? recognizeTurnedLines(frame, lockedTurn) : { lines: recognizeAllLines(frame), quarterTurns: 0 };
       const rect = detectRectOnFrame(frame);
+      // Read before the frame is let go; -1 is "not read", never judged. Not
+      // read at all while the platform has the check switched off.
+      const colour = colourCheck ? readFrameColour(frame) : null;
       frame.dispose();
-      runOnJS(handleFrame)(read.lines, rect, read.quarterTurns);
+      runOnJS(handleFrame)(read.lines, rect, read.quarterTurns, colour ? colour.luma : -1, colour ? colour.chroma : -1);
     },
     onFrameDropped: () => {
       'worklet';
@@ -230,7 +266,8 @@ export function useAutoCapture({
   return {
     frameOutput, guidance, progress, hasMrz, reset,
     cornerHint: corners.hint,
-    shutterBlocked: corners.isBlocked,
+    shutterBlocked: () => corners.isBlocked() || colourHolds(),
+    noColour: colourCheck && noColour,
     cornerFraming: corners.latest,
     readTurn: () => (turned ? readTurnRef.current : null),
   };

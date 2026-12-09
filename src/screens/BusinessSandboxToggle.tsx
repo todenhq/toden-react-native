@@ -5,6 +5,8 @@ import { UiText } from '../components/Typography';
 import { useFlowState, useVerificationStore, useTheme } from '../components/runtime';
 import { DashedBorder } from '../components/DashedBorder';
 import { spacing } from '../config/theme';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
 // Dev/sandbox only: pick the canned outcome the register check will serve.
 //
@@ -17,13 +19,17 @@ import { spacing } from '../config/theme';
 // travelled, which is what actually happened.
 
 const OUTCOMES = [
-  { key: 'verified', label: 'Verified' },
-  { key: 'not_found', label: 'Not found' },
+  { key: 'verified', label: 'business.sandbox.verified' },
+  { key: 'not_found', label: 'business.sandbox.notFound' },
 ] as const;
 
 export function BusinessSandboxToggle(): React.ReactElement {
   const store = useVerificationStore();
   const { colors } = useTheme();
+  const t = useText();
+  // Right to left, the row mirrors and the indicator starts at the right, so
+  // it slides the other way (translateX is physical).
+  const { rtl } = useFlowLanguage();
   const outcome = useFlowState((s) => s.business.sandboxOutcome) || 'verified';
   const [trackWidth, setTrackWidth] = useState(0);
   // Equal columns are what let the indicator translate by exactly its own
@@ -50,7 +56,7 @@ export function BusinessSandboxToggle(): React.ReactElement {
       }}
     >
       <DashedBorder color={colors.border} radius={12} strokeWidth={1} />
-      <UiText variant="label">Test result</UiText>
+      <UiText variant="label">{t('business.sandbox.label')}</UiText>
       <View style={{ height: spacing.sm }} />
       <View
         onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
@@ -69,7 +75,7 @@ export function BusinessSandboxToggle(): React.ReactElement {
               position: 'absolute',
               top: 2,
               bottom: 2,
-              left: 2,
+              start: 2,
               width: indicatorWidth,
               borderRadius: 6,
               backgroundColor: colors.textDark,
@@ -77,7 +83,7 @@ export function BusinessSandboxToggle(): React.ReactElement {
                 {
                   translateX: slide.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [0, indicatorWidth],
+                    outputRange: [0, rtl ? -indicatorWidth : indicatorWidth],
                   }),
                 },
               ],
@@ -99,7 +105,7 @@ export function BusinessSandboxToggle(): React.ReactElement {
                 variant="bodyMedium"
                 color={active ? colors.background : colors.textSecondary}
               >
-                {label}
+                {t(label)}
               </UiText>
             </Pressable>
           );
@@ -107,7 +113,7 @@ export function BusinessSandboxToggle(): React.ReactElement {
       </View>
       <View style={{ height: spacing.sm }} />
       <UiText variant="bodySmall" color={colors.textSecondary}>
-        Returned instead of calling the register.
+        {t('business.sandbox.hint')}
       </UiText>
     </View>
   );

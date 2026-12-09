@@ -6,6 +6,7 @@ import { UiAlert } from '../components/UiAlert';
 import { ContactDestinationField } from './ContactDestinationField';
 import { ContactChannelChoice } from './ContactChannelChoice';
 import type { PhoneOtpChannel } from '../config/contact';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The first half of the contact step: where to send the code, and (when the
@@ -45,14 +46,15 @@ export function ContactEntryPanel({
   via: PhoneOtpChannel;
   onPickChannel: (channel: PhoneOtpChannel) => void;
 }): React.ReactElement {
+  const t = useText();
   return (
     <>
       {recovery && (
         <>
           <UiAlert
             variant="warning"
-            title="Please verify again"
-            message={`Your earlier confirmation has expired, so please verify ${isEmail ? 'your email' : 'your number'} once more. Everything else is saved, and we will submit again straight after.`}
+            title={t('contact.recovery.title')}
+            message={t(isEmail ? 'contact.email.recovery' : 'contact.phone.recovery')}
           />
           <View style={{ height: spacing.md }} />
         </>

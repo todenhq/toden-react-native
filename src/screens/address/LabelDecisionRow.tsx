@@ -7,6 +7,9 @@ import { Icon } from '../../components/Icon';
 import { UiText } from '../../components/Typography';
 import { useText } from '../../i18n/useText';
 
+/** Stands in for the address while the sentence is split around it. */
+const LABEL_MARK = '\u0001';
+
 /**
  * The keep-or-update decision after a pin move.
  *
@@ -26,6 +29,9 @@ export function LabelDecisionRow({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  // The whole sentence is one text; the address inside it is drawn bold, so
+  // the sentence is split where the language put it.
+  const [before = '', after = ''] = t('address.labelDecision.body', { label: LABEL_MARK }).split(LABEL_MARK);
   return (
     <View
       // Web's `border-primary/25 bg-primary/[0.05]`, as Flutter draws it.
@@ -56,17 +62,17 @@ export function LabelDecisionRow({
             {t('address.labelDecision.title')}
           </UiText>
           <UiText variant="bodySmall" color={colors.textSecondary}>
-            Keep{' '}
+            {before}
             <UiText variant="bodySmall" style={{ fontWeight: '600' }}>
               {label}
-            </UiText>{' '}
-            as your address, or update it to match the new spot?
+            </UiText>
+            {after}
           </UiText>
         </View>
       </View>
 
       {/* Indented under the text (web pl-11). */}
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm + 4, paddingLeft: 44 }}>
+      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm + 4, paddingStart: 44 }}>
         <DecisionButton label={t('address.labelDecision.keep')} primary onPress={onKeep} />
         <DecisionButton label={t('address.labelDecision.adopt')} onPress={onAdopt} />
       </View>

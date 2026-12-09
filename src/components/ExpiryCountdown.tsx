@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // Live "expires in m:ss" ticker for a one-time code.
@@ -14,13 +15,14 @@ import { UiText } from './Typography';
 
 export function ExpiryCountdown({
   expiresAt,
-  expiredLabel = 'The code has expired. Request a new one.',
+  expiredLabel,
 }: {
   /** ISO timestamp from the send response. */
   expiresAt: string;
   expiredLabel?: string;
 }): React.ReactElement | null {
   const { colors } = useTheme();
+  const t = useText();
   const target = new Date(expiresAt).getTime();
   const [remaining, setRemaining] = useState(() => Math.max(0, target - Date.now()));
 
@@ -41,8 +43,10 @@ export function ExpiryCountdown({
   const totalSeconds = Math.ceil(remaining / 1000);
   const label =
     remaining === 0
-      ? expiredLabel
-      : `The code expires in ${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+      ? (expiredLabel ?? t('general.codeExpiry.expired'))
+      : t('general.codeExpiry.countdown', {
+          time: `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`,
+        });
 
   return (
     <UiText variant="bodySmall" color={colors.textMuted}>

@@ -16,10 +16,12 @@ import { UiPulseLoader } from '../components/UiPulseLoader';
 import { Icon, type IconName } from '../components/Icon';
 import { countrySelectOptions, idCountryOnStep } from '../store/derive';
 import { IdCountryField } from './IdCountryField';
+import { useIdCountrySuggestions } from './useIdCountrySuggestions';
 import { useIdTypeOptions } from './useIdTypeOptions';
 import { logChoice } from '../lib/click-log';
 import { recordIdTypeChoice } from '../lib/step-log';
 import { tapHaptic } from '../services/haptics';
+import { useText } from '../i18n/useText';
 
 // ID-type picker — 1:1 with the web SDK's IdTypeStep and Flutter's
 // IdTypeScreen: a list of cards (icon + label) that ADVANCE ON TAP. On the
@@ -60,6 +62,7 @@ const ICON_FOR: Record<string, IconName> = {
 
 export function IdTypeStep(): React.ReactElement {
   const { colors } = useTheme();
+  const text = useText();
   const config = useVerificationConfig();
   const country = useEffectiveCountry();
   const store = useVerificationStore();
@@ -118,11 +121,15 @@ export function IdTypeStep(): React.ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soleOption, store]);
 
+  const suggestions = useIdCountrySuggestions(countryOptions);
   const countryField = countryHere ? (
     <View style={{ marginBottom: spacing.lg }}>
-      <IdCountryField options={countryOptions} />
+      <IdCountryField options={countryOptions} suggestions={suggestions} />
     </View>
   ) : null;
+  // Nothing is picked for the person (IdCountryField.tsx): until they choose,
+  // a line says to go by the ID, not where they live, where the IDs will be.
+  const countryPicked = useFlowState((s) => s.selectedCountry != null);
 
   if (serverConfig.status === 'loading') {
     return (
@@ -131,6 +138,17 @@ export function IdTypeStep(): React.ReactElement {
         <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
           <UiPulseLoader />
         </View>
+      </View>
+    );
+  }
+
+  if (countryHere && !countryPicked) {
+    return (
+      <View>
+        {countryField}
+        <UiText variant="bodySmall" color={colors.textSecondary}>
+          {text('selectDocument.country.suggestedHint')}
+        </UiText>
       </View>
     );
   }
@@ -149,7 +167,7 @@ export function IdTypeStep(): React.ReactElement {
           }}
         >
           <UiText variant="bodyMedium" color={colors.error}>
-            No ID types are enabled for your organization. Contact your administrator to request access.
+            {text('selectDocument.idType.empty')}
           </UiText>
         </View>
       </View>

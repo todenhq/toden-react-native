@@ -7,6 +7,7 @@ import { useInputFontFamily } from './fonts';
 import { UiText } from './Typography';
 import { Icon } from './Icon';
 import { FloatingSheet } from './glass/FloatingSheet';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The select field — a collapsed value that opens a sheet of options.
@@ -40,7 +41,7 @@ export function UiSelect<T extends string | number>({
   value,
   options,
   onChange,
-  hint = 'Select an option',
+  hint: hintProp,
   sheetTitle,
   enabled = true,
   height,
@@ -76,6 +77,8 @@ export function UiSelect<T extends string | number>({
   searchable?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const hint = hintProp ?? t('general.select.placeholder');
   // TextInput does not inherit fontFamily in RN — set it or the search field
   // (and its placeholder) renders in the system face.
   const fontFamily = useInputFontFamily();
@@ -154,7 +157,7 @@ export function UiSelect<T extends string | number>({
         // report 2026-11-28: one bank left sank the sheet behind the keys).
         fill={searchable}
         bottomOffset={searchable ? keyboard : 0}
-        closeLabel={`Close ${sheetTitle ?? hint}`}
+        closeLabel={t('general.select.close', { title: sheetTitle ?? hint })}
         title={sheetTitle ?? hint}
         // The select keeps its own style (user, 2026-12-02).
         classicHeader
@@ -178,7 +181,7 @@ export function UiSelect<T extends string | number>({
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Search"
+                  placeholder={t('general.select.search')}
                   placeholderTextColor={colors.textMuted}
                   autoCorrect={false}
                   autoCapitalize="none"
@@ -186,7 +189,7 @@ export function UiSelect<T extends string | number>({
                   style={{ flex: 1, height: '100%', padding: 0, color: colors.textDark, fontSize: 16, fontFamily }}
                 />
                 {query !== '' ? (
-                  <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                  <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel={t('general.select.clearSearch')}>
                     <Icon name="x" size={16} color={colors.textMuted} />
                   </Pressable>
                 ) : null}
@@ -208,7 +211,7 @@ export function UiSelect<T extends string | number>({
                   color={colors.textMuted}
                   style={{ padding: spacing.md, textAlign: 'center' }}
                 >
-                  No matches
+                  {t('general.select.noMatches')}
                 </UiText>
               ) : null}
               {visible.map((option) => {

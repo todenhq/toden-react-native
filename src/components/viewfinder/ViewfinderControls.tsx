@@ -9,6 +9,7 @@ import { Icon } from '../Icon';
 import { ChromeGlass } from '../glass/ChromeGlass';
 import { Spinner } from '../Spinner';
 import { logControl } from '../../lib/click-log';
+import { useText } from '../../i18n/useText';
 
 /** This overlay's own scrim, kept so non-glass devices look unchanged. */
 const OVERLAY_SCRIM = 'rgba(0,0,0,0.4)';
@@ -82,6 +83,7 @@ export function OverlayButton({
   onPress: () => void;
   label: string;
   active?: boolean;
+  /** The edge it sits on, as in a left-to-right language: mirrored in a right-to-left one. */
   side: 'left' | 'right';
   fill: boolean;
 }): React.ReactElement {
@@ -94,7 +96,7 @@ export function OverlayButton({
       style={{
         position: 'absolute',
         top: topInset(fill),
-        [side]: spacing.md,
+        [side === 'left' ? 'start' : 'end']: spacing.md,
         width: 36,
         height: 36,
       }}
@@ -134,6 +136,7 @@ export function Shutter({
   blockedHint?: string | null;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const ready = cameraReady && !blockedHint;
   const R = 36;
   const CIRC = 2 * Math.PI * R;
@@ -161,7 +164,7 @@ export function Shutter({
         onPress={() => { logControl('capture.shutter', 'Take photo'); onPress(); }}
         disabled={busy || !ready}
         accessibilityRole="button"
-        accessibilityLabel={blockedHint ? `Capture photo. ${blockedHint}` : 'Capture photo'}
+        accessibilityLabel={blockedHint ? t('uploadDocument.camera.captureBlocked', { hint: blockedHint }) : t('uploadDocument.camera.capture')}
         accessibilityState={{ disabled: busy || !ready }}
         style={({ pressed }) => ({
           width: 64,

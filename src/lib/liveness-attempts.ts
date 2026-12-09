@@ -12,6 +12,8 @@
 // Mirrors the web and Flutter SDKs.
 
 import type { LivenessFailureReason } from '../liveness/types';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 /** The reason the server gives when the face check's attempts ran out. */
 export const LIVENESS_ATTEMPTS_EXCEEDED = 'liveness_attempts_exceeded';
@@ -73,8 +75,10 @@ export function readLivenessFailed(body: unknown): LivenessFailedResult {
  * "2 attempts left.". Null when nothing should be said (no limit, or none left).
  * UK English, no em dashes.
  */
-export function attemptsLeftLine(result: LivenessFailedResult | null): string | null {
+export function attemptsLeftLine(result: LivenessFailedResult | null, t: TextFn = defaultText): string | null {
   if (!result || !result.limited || result.attemptsLeft < 1) return null;
   const n = result.attemptsLeft;
-  return n === 1 ? '1 attempt left.' : `${n} attempts left.`;
+  return n === 1
+    ? t('presence.failed.attemptsLeft.one', { count: n })
+    : t('presence.failed.attemptsLeft.other', { count: n });
 }

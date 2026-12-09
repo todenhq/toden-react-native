@@ -71,6 +71,9 @@ export function unsupportedScopeConfig(config: SubjectFacts): boolean {
   return isBusinessSubject(config) && scope !== null && !BUSINESS_SCOPES.has(scope);
 }
 
-/** What the configuration-error screen says for {@link unsupportedScopeConfig}. */
+/**
+ * What the configuration-error screen says for {@link unsupportedScopeConfig},
+ * in English. The screen reads it through t('general.configError.unsupportedScope').
+ */
 export const UNSUPPORTED_SCOPE_MESSAGE =
   'This verification is set up as a face check for a business, which is not supported. Contact the organisation that sent it.';

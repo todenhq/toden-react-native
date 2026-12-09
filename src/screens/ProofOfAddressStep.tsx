@@ -7,7 +7,7 @@ import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
 import { MediaSourceSheet } from '../components/MediaSourceSheet';
 import { PhotoCamera } from '../components/PhotoCamera';
-import { PHOTO_COPY } from '../components/viewfinder/photoMode';
+import { photoCopy } from '../components/viewfinder/photoMode';
 import { configScope, isScopedBusiness } from '../lib/scope';
 import { withRetry } from '../services/retry';
 import { uploadFailureMessage } from '../services/uploadErrors';
@@ -64,7 +64,7 @@ export function ProofOfAddressStep(): React.ReactElement {
   const [preview, setPreview] = useState<{ uri: string; isPdf: boolean } | null>(null);
 
   const upload = useCallback(
-    async ({ uri, mimeType, name }: PoaPick) => {
+    async ({ uri, mimeType, name, capture }: PoaPick) => {
       setBusy(true);
       setError(null);
       const isPdf = (mimeType ?? '').toLowerCase().startsWith('application/pdf');
@@ -73,18 +73,18 @@ export function ProofOfAddressStep(): React.ReactElement {
         // judged against the size cap on that); a PDF is passed through
         // untouched: re-encoding it would destroy the text the server reads.
         const id = await withRetry(() =>
-          store.getState().api.upload({ uri, type: mimeType, name }, 'proof_of_address'),
+          store.getState().api.upload({ uri, type: mimeType, name }, 'proof_of_address', { capture }),
         );
         setPreview({ uri, isPdf });
         store.getState().setProofOfAddress(id, selectedType, name);
       } catch (e) {
         recordUploadFailure('proof_of_address');
-        setError(uploadFailureMessage(e));
+        setError(uploadFailureMessage(e, t));
       } finally {
         setBusy(false);
       }
     },
-    [selectedType, store],
+    [selectedType, store, t],
   );
 
   const { pick, sheetOpen, closeSheet, choosePhoto, takePhoto, chooseFile, photoCamera } = usePoaAttach(
@@ -131,6 +131,7 @@ export function ProofOfAddressStep(): React.ReactElement {
           },
           pickerAvailable,
           false,
+          t,
         )}
       />
 
@@ -139,7 +140,7 @@ export function ProofOfAddressStep(): React.ReactElement {
       <PhotoCamera
         {...photoCamera}
         title={t('proofOfAddress.title')}
-        instruction={PHOTO_COPY.fitDocument}
+        instruction={photoCopy(t).fitDocument}
         onUpload={capture === 'camera' ? null : chooseUpload}
       />
 
@@ -181,7 +182,7 @@ export function ProofOfAddressStep(): React.ReactElement {
         <PoaUploadActions
           capture={capture}
           uploading={busy}
-          fileHint={pickerAvailable ? t('proofOfAddress.action.fileHint') : 'A photo from your library'}
+          fileHint={pickerAvailable ? t('proofOfAddress.action.fileHint') : t('proofOfAddress.action.fileHint.photos')}
           onCamera={() => void takePhoto()}
           onFile={chooseUpload}
         />

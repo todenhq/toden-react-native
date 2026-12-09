@@ -74,7 +74,7 @@ export function AddressReviewStep(): React.ReactElement {
   // takes the smaller slot beside it, or the big one when it is all there is.
   const hero = previewUri ? { uri: previewUri } : frameSource;
   const second = previewUri && frameSource ? frameSource : null;
-  const heroLabel = previewUri ? 'Entrance photo' : 'Street View entrance';
+  const heroLabel = previewUri ? t('address.photo.badge') : t('address.review.streetViewEntrance');
   const heroShown = hero && !heroFailed ? hero : null;
   const secondShown = second && !secondFailed ? second : null;
   const missingRequired = missingRequiredAddressFields(flow.cfg, address);
@@ -113,7 +113,7 @@ export function AddressReviewStep(): React.ReactElement {
             {secondShown ? (
               <ReviewEntranceThumb
                 source={secondShown}
-                label="Street View entrance"
+                label={t('address.review.streetViewEntrance')}
                 size={SECOND}
                 right={144}
                 onFailed={(e) => {
@@ -143,9 +143,9 @@ export function AddressReviewStep(): React.ReactElement {
       ) : null}
       {missingRequired.length > 0 ? (
         <UiText variant="bodySmall" color={colors.error} style={{ marginTop: spacing.sm }}>
-          {`${missingFieldsNudge(missingRequired)} `}
+          {`${missingFieldsNudge(missingRequired, t)} `}
           <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '600' }} onPress={toPin}>
-            Edit details
+            {t('address.pin.editDetails')}
           </UiText>
         </UiText>
       ) : null}

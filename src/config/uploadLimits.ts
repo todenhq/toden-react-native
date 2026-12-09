@@ -10,14 +10,22 @@
 // `sdk-flutter/test/upload_limits_vectors.json`.
 // ---------------------------------------------------------------------------
 
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const PDF_MAX_BYTES = 15 * 1024 * 1024;
 
-/** The line under every drop zone: what is accepted, and how big. */
-export const UPLOAD_HINT = 'PDF, JPG, PNG · PDF max 15 MB, images max 5 MB';
+/** The line under every drop zone: what is accepted, and how big. In English; screens read uploadHint(t). */
+export const UPLOAD_HINT = defaultText('uploadDocument.limits.hint');
 
 /** The same line in an app that cannot pick a PDF (no `expo-document-picker`). */
-export const UPLOAD_HINT_PHOTOS = 'JPG, PNG · images max 5 MB';
+export const UPLOAD_HINT_PHOTOS = defaultText('uploadDocument.limits.hintPhotos');
+
+/** UPLOAD_HINT, or with `photosOnly` UPLOAD_HINT_PHOTOS, in the flow's language. */
+export function uploadHint(t: TextFn = defaultText, photosOnly = false): string {
+  return photosOnly ? t('uploadDocument.limits.hintPhotos') : t('uploadDocument.limits.hint');
+}
 
 export function isPdfMime(mime: string | null | undefined): boolean {
   return (mime?.split(';')[0] ?? '').trim().toLowerCase() === 'application/pdf';
@@ -31,8 +39,9 @@ export function isPdfMime(mime: string | null | undefined): boolean {
 export function uploadSizeError(
   mime: string | null | undefined,
   size: number | null | undefined,
+  t: TextFn = defaultText,
 ): string | null {
   if (typeof size !== 'number' || !Number.isFinite(size)) return null;
-  if (isPdfMime(mime)) return size > PDF_MAX_BYTES ? 'PDF is too large (max 15 MB).' : null;
-  return size > IMAGE_MAX_BYTES ? 'Image is too large (max 5 MB).' : null;
+  if (isPdfMime(mime)) return size > PDF_MAX_BYTES ? t('uploadDocument.limits.pdfTooLarge') : null;
+  return size > IMAGE_MAX_BYTES ? t('uploadDocument.limits.imageTooLarge') : null;
 }

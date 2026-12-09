@@ -5,7 +5,7 @@ import { spacing } from '../config/theme';
 import { UiButton } from '../components/UiButton';
 import { ContactFooterNote } from './ContactFooterNote';
 import { useText } from '../i18n/useText';
-import { SEND_NEW_CODE_LABEL } from '../lib/contact-code-state';
+import { SEND_NEW_CODE_KEY } from '../lib/contact-code-state';
 
 // ---------------------------------------------------------------------------
 // The contact step's footer: the one primary action (send, then verify), the
@@ -43,7 +43,7 @@ export function ContactActions({
         label={
           hasChallenge
             ? codeUsedUp
-              ? SEND_NEW_CODE_LABEL
+              ? t(SEND_NEW_CODE_KEY)
               : t('contact.verifyCode')
             : t('contact.sendCode')
         }

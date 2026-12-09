@@ -3,6 +3,7 @@ import { Image, View } from 'react-native';
 
 import { spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
+import { useText } from '../../i18n/useText';
 import { UiText } from '../../components/Typography';
 import { UiPulseLoader } from '../../components/UiPulseLoader';
 import { StyleAbsFill } from './constants';
@@ -24,6 +25,7 @@ export function SelfiePreview({
   soft?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   // Passport-shaped, as the selfie is cut (lib/selfie-pick.ts): 3:4, head
   // and shoulders, in a rounded rectangle rather than a circle.
   const W = 176;
@@ -41,7 +43,7 @@ export function SelfiePreview({
           <Image source={{ uri }} style={{ width: '100%', height: '100%', borderRadius: R - 4 }} resizeMode="cover" />
         ) : (
           <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center', paddingHorizontal: spacing.lg }}>
-            Selfie already captured
+            {t('presence.review.restoredBadge')}
           </UiText>
         )}
         {/* Standard upload loader inside the preview (mirrors web/Flutter). */}
@@ -57,12 +59,10 @@ export function SelfiePreview({
           floor is uncalibrated, and a wrong one should cost a sentence, never
           a retake loop. */}
       <UiText variant="heading3" color={soft ? colors.warning : undefined} style={{ textAlign: 'center' }}>
-        {soft ? 'This photo looks blurry' : 'Looking good!'}
+        {soft ? t('presence.preview.blurryTitle') : t('presence.preview.lookingGood')}
       </UiText>
       <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-        {soft
-          ? 'For the best chance of a match, retake it holding the phone steady until your face is sharp.'
-          : 'Tap Continue to submit, or Retake to try again.'}
+        {soft ? t('presence.preview.blurryBody') : t('presence.preview.readyBody')}
       </UiText>
     </View>
   );

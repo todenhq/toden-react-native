@@ -49,12 +49,15 @@ function continueWith(
     uri,
     recording: recordings[side].path,
     capture: recordings[side].capture,
+    source: recordings[side].source,
   }));
   return uploadDocumentSides(captured, {
     uploadStill: async (uri) => `med_still_${uri}_${++nextId}`,
     uploadRecording,
     setMediaId: store.getState().setMediaId,
     clearMediaIds: store.getState().clearMediaIds,
+    attachRecording: store.getState().attachDocumentRecording,
+    trackRecording: store.getState().trackDocumentRecording,
     isCurrent: (side, capture) => recordings[side].capture === capture,
     recordingWaitMs: 50,
   });
@@ -179,7 +182,7 @@ describe('the capture step pairs each still with its recording', () => {
   });
 
   it('records a gallery photo as a capture with no recording', () => {
-    expect(src).toContain("recordCapture(recordingsRef.current, side, source === 'camera' ? videoPath : null)");
+    expect(src).toContain("recordCapture(recordingsRef.current, side, source === 'camera' ? videoPath : null, source)");
   });
 
   it('makes a retake drop the side capture', () => {

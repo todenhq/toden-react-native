@@ -20,6 +20,10 @@ import { safeReportError } from './services/errors';
 import { VerificationFlow } from './components/VerificationFlow';
 import { UiButton } from './components/UiButton';
 import { closeReasonFor, makeRequestClose, type BackResult, type CloseReason } from './lib/leaveConfirm';
+import { FlowDirection, FlowLanguageRoot } from './i18n/FlowLanguageRoot';
+import { RequestedLanguageContext } from './i18n/useFlowLanguage';
+import { useText } from './i18n/useText';
+import type { TextFn } from './i18n/types';
 
 // The Modal's onRequestClose: Android's back walks the flow back a step; on
 // iOS it is the swipe down on the sheet, which asks "Leave verification?"
@@ -39,9 +43,9 @@ export interface VerificationProps<C extends SupportedCountry = SupportedCountry
   disabled?: boolean;
 }
 
-function defaultTriggerLabel(config: VerificationConfig): string {
+function defaultTriggerLabel(config: VerificationConfig, t: TextFn): string {
   const name = config.appearance?.companyName;
-  return name ? `Verify with ${name}` : 'Verify Identity';
+  return name ? t('trigger.verifyWith', { companyName: name }) : t('trigger.verify');
 }
 
 export function Verification<C extends SupportedCountry = SupportedCountry>(
@@ -56,7 +60,9 @@ export function Verification<C extends SupportedCountry = SupportedCountry>(
   // workflow's appearance) is mounted inside the modal by the gate.
   return (
     <UiThemeProvider appearance={config.appearance}>
-      <VerificationTrigger config={config} label={children} disabled={disabled} />
+      <RequestedLanguageContext.Provider value={config.language}>
+        <VerificationTrigger config={config} label={children} disabled={disabled} />
+      </RequestedLanguageContext.Provider>
     </UiThemeProvider>
   );
 }
@@ -70,6 +76,7 @@ function VerificationTrigger({
   label?: string;
   disabled?: boolean;
 }): React.ReactElement {
+  const t = useText();
   const [wantOpen, setWantOpen] = useState(false);
   // Idempotent close — the X button, Android back, and iOS swipe-down dismiss can
   // each fire; `onClose` must run at most once per open.
@@ -132,7 +139,7 @@ function VerificationTrigger({
   return (
     <>
       <UiButton
-        label={label ?? defaultTriggerLabel(config)}
+        label={label ?? defaultTriggerLabel(config, t)}
         disabled={disabled}
         // Pressed, but the workflow has not arrived yet. Without this the press
         // would look ignored — gating the modal on a resolved config trades a
@@ -151,13 +158,20 @@ function VerificationTrigger({
         onDismiss={blockDismiss ? undefined : close}
       >
         {open ? (
-          <WorkflowGate config={config} state={state} onRetry={retryFlow} onClose={close}>
-            {(mount) => (
-              <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig} workflow={mount.workflow}>
-                <VerificationFlow onClose={close} backRef={backRef} />
-              </VerificationRuntimeProvider>
-            )}
-          </WorkflowGate>
+          <FlowLanguageRoot language={config.language}>
+            <WorkflowGate config={config} state={state} onRetry={retryFlow} onClose={close}>
+              {(mount) => (
+                <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig} workflow={mount.workflow}>
+                  {/* Again inside the runtime: a language picked in the
+                      header lives in the flow's config, which the root above
+                      cannot see, so Arabic chosen there lays out from the right. */}
+                  <FlowDirection>
+                    <VerificationFlow onClose={close} backRef={backRef} />
+                  </FlowDirection>
+                </VerificationRuntimeProvider>
+              )}
+            </WorkflowGate>
+          </FlowLanguageRoot>
         ) : null}
       </Modal>
     </>
@@ -296,13 +310,20 @@ export function useVerification<C extends SupportedCountry = SupportedCountry>(
       >
         {/* Fresh gate/provider/store per open. */}
         {presenting ? (
-          <WorkflowGate config={wrappedConfig} state={state} onRetry={retryFlow} onClose={close}>
-            {(mount) => (
-              <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig} workflow={mount.workflow}>
-                <VerificationFlow onClose={close} backRef={backRef} />
-              </VerificationRuntimeProvider>
-            )}
-          </WorkflowGate>
+          <FlowLanguageRoot language={wrappedConfig.language}>
+            <WorkflowGate config={wrappedConfig} state={state} onRetry={retryFlow} onClose={close}>
+              {(mount) => (
+                <VerificationRuntimeProvider config={mount.config} serverConfig={mount.serverConfig} workflow={mount.workflow}>
+                  {/* Again inside the runtime: a language picked in the
+                      header lives in the flow's config, which the root above
+                      cannot see, so Arabic chosen there lays out from the right. */}
+                  <FlowDirection>
+                    <VerificationFlow onClose={close} backRef={backRef} />
+                  </FlowDirection>
+                </VerificationRuntimeProvider>
+              )}
+            </WorkflowGate>
+          </FlowLanguageRoot>
         ) : null}
       </Modal>
     ),

@@ -28,6 +28,7 @@
 import { enableBackgroundPresence, type EnableBackgroundResult } from './background';
 import { reportAddressPresence, type ReportPresenceResult } from './report';
 import type { UserTokenProvider } from './user-token';
+import { presenceOn } from '../config/presenceOn';
 
 export interface AutoReportConfig {
   apiKey: string;
@@ -35,12 +36,12 @@ export interface AutoReportConfig {
   userId?: string;
   /** With a scoped publishable key: see ReportPresenceOptions.getUserToken. */
   getUserToken?: UserTokenProvider;
-  addressCollection?: { presence?: { enabled?: boolean; background?: boolean } } | null;
+  addressCollection?: { enabled?: boolean; presence?: { enabled?: boolean; background?: boolean } } | null;
 }
 
 /** Whether a submitted flow should make the SDK's own presence calls. */
 export function shouldAutoReport(config: AutoReportConfig): boolean {
-  if (config.addressCollection?.presence?.enabled !== true) return false;
+  if (!presenceOn(config.addressCollection)) return false;
   return typeof config.userId === 'string' && config.userId.trim() !== '';
 }
 

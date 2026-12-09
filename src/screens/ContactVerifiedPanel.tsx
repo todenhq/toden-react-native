@@ -27,8 +27,8 @@ export function ContactVerifiedPanel({
       <VerifiedNotice
         label={
           destination
-            ? `${destination} is verified.`
-            : `Your ${isEmail ? 'email' : 'phone number'} is verified.`
+            ? t('contact.verified', { destination })
+            : t(isEmail ? 'contact.verified.email' : 'contact.verified.phone')
         }
       />
       <View style={{ height: spacing.md }} />

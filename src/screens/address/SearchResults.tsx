@@ -5,6 +5,7 @@ import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
 import { Icon } from '../../components/Icon';
 import { UiText } from '../../components/Typography';
+import { useText } from '../../i18n/useText';
 import type { AddressSearchHit, PlaceSuggestion } from '../../services/api';
 
 /**
@@ -32,6 +33,7 @@ export function SearchResults({
   onPickHit: (hit: AddressSearchHit) => void;
 }): React.ReactElement | null {
   const { colors } = useTheme();
+  const t = useText();
   const rows = autocomplete ? suggestions : hits;
   if (rows === null) return null;
 
@@ -51,9 +53,7 @@ export function SearchResults({
           color={colors.textSecondary}
           style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2 }}
         >
-          {autocomplete
-            ? 'No matches. Use your location or place the pin by hand.'
-            : 'No matches. Drag the map to place the pin instead.'}
+          {autocomplete ? t('address.search.noMatches') : t('address.search.noMatches.basic')}
         </UiText>
       </View>
     );

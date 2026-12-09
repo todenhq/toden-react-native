@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { spacing } from '../config/theme';
 import { useVerificationConfig, useVerificationStore, useTheme } from '../components/runtime';
-import { useText } from '../i18n/useText';
+import { useStockText, useText } from '../i18n/useText';
 import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
 import { Icon } from '../components/Icon';
@@ -11,7 +11,7 @@ import { awaitVerificationOutcome, type VerificationOutcome } from '../lib/resul
 import { describeOutcome, describeWaiting } from '../lib/result-copy';
 import { biometricCopyFor } from '../lib/biometric-copy';
 import { configScope } from '../lib/scope';
-import { DEFAULT_CANCELLED_MESSAGE, isCancelledStatus } from '../lib/session-cancelled';
+import { CANCELLED_MESSAGE_KEY, isCancelledStatus } from '../lib/session-cancelled';
 import { Badge } from './SubmittedBadge';
 import { SubmittedWaiting } from './SubmittedWaiting';
 import { StaggerIn } from '../components/StaggerIn';
@@ -41,6 +41,7 @@ export function SubmittedResult({
   const { colors } = useTheme();
   const config = useVerificationConfig();
   const t = useText();
+  const stock = useStockText();
   const store = useVerificationStore();
   const [outcome, setOutcome] = useState<VerificationOutcome | null>(null);
 
@@ -56,7 +57,7 @@ export function SubmittedResult({
       // swaps to the cancelled screen (which reports onError once).
       if (settled.kind === 'settled' && isCancelledStatus(settled.status)) {
         // Never the status reason: that is the checks' own finding, not why it stopped.
-        store.getState().markCancelled(DEFAULT_CANCELLED_MESSAGE);
+        store.getState().markCancelled(t(CANCELLED_MESSAGE_KEY));
         return;
       }
       setOutcome(settled);
@@ -83,7 +84,7 @@ export function SubmittedResult({
     return <SubmittedWaiting title={copy.title} description={copy.description} retrying={retry != null} />;
   }
 
-  const copy = describeOutcome(outcome, words, t);
+  const copy = describeOutcome(outcome, words, t, stock);
   const palette =
     copy.tone === 'success'
       ? { bg: colors.successBg, fg: colors.success, icon: 'check' as const }

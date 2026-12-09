@@ -14,9 +14,8 @@ import {
 import { GroupStack } from './business-documents/GroupStack';
 import { DocumentSourceSheet } from './business-documents/DocumentSourceSheet';
 import { PhotoCamera } from '../components/PhotoCamera';
-import { PHOTO_COPY } from '../components/viewfinder/photoMode';
+import { photoCopy } from '../components/viewfinder/photoMode';
 import { documentPickerAvailable } from '../services/documentPicker';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './business-documents/copy';
 import { useGroupUpload, type GroupSlot } from './business-documents/useGroupUpload';
 
 // ---------------------------------------------------------------------------
@@ -60,7 +59,7 @@ export function BusinessDocumentsStep(): React.ReactElement {
     setPicking(slot);
   };
 
-  const groups = useMemo(() => businessDocumentGroups(config.business), [config.business]);
+  const groups = useMemo(() => businessDocumentGroups(config.business, t), [config.business, t]);
   // Where the step opens, worked out once per visit.
   const [initial] = useState(() => firstOpenGroupIndex(groups, docs.uploads));
   const stored = useFlowState((s) => s.businessDocumentGroup);
@@ -98,7 +97,13 @@ export function BusinessDocumentsStep(): React.ReactElement {
       ) : null}
 
       <UiButton
-        label={skipping ? COPY.skip : button === 'next' ? COPY.nextButton : t('common.continue')}
+        label={
+          skipping
+            ? t('business.documents.skip')
+            : button === 'next'
+              ? t('business.documents.next')
+              : t('common.continue')
+        }
         variant={skipping ? 'outline' : 'primary'}
         onPress={handleContinue}
         disabled={!canContinue || docs.uploading !== null}
@@ -119,7 +124,7 @@ export function BusinessDocumentsStep(): React.ReactElement {
       <PhotoCamera
         {...docs.photoCamera}
         title={docs.cameraSlot?.label ?? ''}
-        instruction={PHOTO_COPY.fitDocument}
+        instruction={photoCopy(t).fitDocument}
         onUpload={docs.cameraSlot ? () => uploadInstead(docs.cameraSlot!) : null}
       />
     </View>

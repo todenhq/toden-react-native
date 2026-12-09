@@ -29,12 +29,12 @@ export function ImmersiveSheetControls({
       style={{ position: 'absolute', top, left: 0, right: 0, height: TOP_BAR_HEIGHT, zIndex: 10, elevation: 10 }}
     >
       {onBack ? (
-        <View style={{ position: 'absolute', left: SIDE_MARGIN, top: 0 }}>
+        <View style={{ position: 'absolute', start: SIDE_MARGIN, top: 0 }}>
           <BackButton onPress={onBack} />
         </View>
       ) : null}
       {onClose ? (
-        <View style={{ position: 'absolute', right: SIDE_MARGIN, top: 0 }}>
+        <View style={{ position: 'absolute', end: SIDE_MARGIN, top: 0 }}>
           <CloseButton onPress={onClose} />
         </View>
       ) : null}

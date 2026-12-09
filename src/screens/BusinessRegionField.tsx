@@ -5,6 +5,7 @@ import { UiSelect } from '../components/UiSelect';
 import { UiText } from '../components/Typography';
 import { useVerificationStore } from '../components/runtime';
 import { spacing } from '../config/theme';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The registry region, for the countries that file companies per state or
@@ -48,15 +49,16 @@ export function BusinessRegionField({
   region: string | null | undefined;
 }): React.ReactElement | null {
   const store = useVerificationStore();
+  const t = useText();
   if (regions.length === 0) return null;
   return (
     <View style={{ marginBottom: 12 }}>
       <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        State or region of registration
+        {t('business.search.regionLabel')}
       </UiText>
       <UiSelect
         value={region || undefined}
-        sheetTitle="State or region"
+        sheetTitle={t('business.search.regionSheetTitle')}
         searchable
         options={regions.map((r) => ({ value: r.code, label: r.name }))}
         onChange={(code) => store.getState().setBusinessField('subdivisionCode', code)}

@@ -10,6 +10,7 @@ import { CountryFlag } from '../components/CountryFlag';
 import { currencyFlagCountry, currencyName } from '../config/currencyFlags';
 import { formatGroupedAmount, parseGroupedAmount } from '../utils/amountFormat';
 import type { QuestionnaireAnswerValue, QuestionnaireField as FieldDef } from '../types/workflow';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // A money question: an amount plus the currency it is in.
@@ -49,6 +50,7 @@ export function MoneyField({
   onCurrencyChange: (currency: string) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const currencies = field.currencies ?? [];
   // The showing currency is the answer when the user never opens the picker,
   // which is why the payload defaults to the definition's first.
@@ -84,13 +86,13 @@ export function MoneyField({
           <View style={{ height: CONTROL_HEIGHT }}>
             <UiSelect<string>
               value={currency}
-              sheetTitle="Currency"
+              sheetTitle={t('questionnaire.currency')}
               height={CONTROL_HEIGHT}
               compact
               options={currencies.map((code) => ({
                 value: code,
                 label: code,
-                description: currencyName(code) ?? undefined,
+                description: currencyName(code, t) ?? undefined,
                 leading: <CurrencyFlag code={code} />,
               }))}
               onChange={onCurrencyChange}
@@ -124,7 +126,7 @@ export function MoneyField({
         <UiInput
           value={display}
           onChangeText={onAmountText}
-          placeholder={field.placeholder ?? '0.00'}
+          placeholder={field.placeholder ?? t('questionnaire.amountPlaceholder')}
           error={error ?? null}
           keyboardType="decimal-pad"
         />

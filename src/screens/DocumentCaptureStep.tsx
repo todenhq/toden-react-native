@@ -4,7 +4,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { cameraBottomInset } from '../components/viewfinder/cameraInsets';
 
 import { spacing } from '../config/theme';
-import { ID_TYPES, documentGuideAspect, getScanSides, shortDocumentLabel, specimenTitle } from '../config/idTypes';
+import {
+  ID_TYPES,
+  documentGuideAspect,
+  documentName as nameOfDocument,
+  getScanSides,
+  shortDocumentLabel,
+  specimenTitle,
+} from '../config/idTypes';
 import { regionCountryName } from '../config/regions';
 import { withRetry } from '../services/retry';
 import { mapToVerificationError, safeReportError } from '../services/errors';
@@ -43,12 +50,14 @@ import { DocImage } from './document/DocImage';
 import { SilentFrontCapture } from './document/SilentFrontCapture';
 import { silentCaptureEnabled } from '../lib/silentCapture';
 import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import { isBusinessFlow } from '../config/business';
 import {
   captureCheckProblems,
   captureCheckRequests,
   captureRejectionDetail,
   chipAccessRead,
+  holderNationality,
   documentCountrySwitch,
   problemsAfterCountrySwitch,
   runCaptureChecks,
@@ -139,6 +148,7 @@ function DocumentCapture({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  const language = useFlowLanguage().code;
   const toast = useToast();
   const config = useVerificationConfig();
   const selectedIdType = useFlowState((s) => s.selectedIdType);
@@ -175,10 +185,13 @@ function DocumentCapture({
     if (recheckRestored) store.getState().clearDocumentPreview();
   }, [recheckRestored, store]);
 
-  const documentLabel =
-    (selectedIdType && Object.values(ID_TYPES).flat().find((d) => d.key === selectedIdType)?.label) || 'Document';
+  // In the flow's language (config/idTypes.ts documentName).
+  const documentLabel = nameOfDocument(
+    (selectedIdType && Object.values(ID_TYPES).flat().find((d) => d.key === selectedIdType)?.label) || 'Document',
+    t,
+  );
   // What the step calls it: "Passport", not "International Passport".
-  const documentName = shortDocumentLabel(selectedIdType ?? null, documentLabel);
+  const documentName = shortDocumentLabel(selectedIdType ?? null, documentLabel, t);
   const scanSides = selectedIdType ? getScanSides(selectedIdType) : 'front_only';
   const isTwoSided = scanSides === 'front_and_back';
 
@@ -286,7 +299,7 @@ function DocumentCapture({
         sourcesRef.current[side] = source;
         // A new capture of this side: its own recording, never an earlier
         // capture's (a gallery photo has none).
-        recordCapture(recordingsRef.current, side, source === 'camera' ? videoPath : null);
+        recordCapture(recordingsRef.current, side, source === 'camera' ? videoPath : null, source);
         if (side === 'back') setBackUri(compressed);
         else setFrontUri(compressed);
         const next = afterDocumentCapture(config, {
@@ -376,22 +389,24 @@ function DocumentCapture({
    *
    * The upload is NOT cancelled at the deadline: it keeps running in the
    * background and still records its media id if it lands while its capture
-   * is still the side's capture. Only the WAIT is bounded.
+   * is still the side's capture. Only the WAIT is bounded. The submission
+   * waits for an upload still on its way, bounded too, so a slow clip still
+   * reaches it (lib/documentRecordingUploads.ts).
    */
   const uploadRecording = useCallback(
     async (videoPath: string, side: DocumentRecordingSide): Promise<string | null> => {
       try {
-        // Transcode the raw 4K recording down to a small evidence clip first.
+        // The clip as it is when already small, else transcoded down (services/mediaCompress).
         const small = await compressVideo(videoPath);
-        if (!small) return null; // could not be shrunk below the ceiling: skip it
+        if (!small) return null; // nothing that fits Core's upload limit could be made of it
         const type = side === 'back' ? 'document_back_video' : 'document_front_video';
-        return await withRetry(() => api.upload({ uri: small, type: 'video/mp4' }, type, MAX_VIDEO_BYTES)).catch((err: unknown) => {
+        return await withRetry(() => api.upload({ uri: small, type: 'video/mp4' }, type, { maxBytes: MAX_VIDEO_BYTES })).catch((err: unknown) => {
           recordUploadFailure(type);
           throw err;
         });
       } catch {
         /* supplementary — verification proceeds without the document video
-           (dropped if it failed to upload or exceeded the 5MB ceiling) */
+           (dropped if it failed to upload) */
         return null;
       }
     },
@@ -439,19 +454,41 @@ function DocumentCapture({
       try {
         uploaded = await uploadDocumentSides(
           [
-            { side: 'front', uri: frontUri, recording: recordings.front.path, capture: recordings.front.capture },
+            {
+              side: 'front',
+              uri: frontUri,
+              recording: recordings.front.path,
+              capture: recordings.front.capture,
+              source: recordings.front.source,
+            },
             ...(isTwoSided && backUri
-              ? [{ side: 'back' as const, uri: backUri, recording: recordings.back.path, capture: recordings.back.capture }]
+              ? [
+                  {
+                    side: 'back' as const,
+                    uri: backUri,
+                    recording: recordings.back.path,
+                    capture: recordings.back.capture,
+                    source: recordings.back.source,
+                  },
+                ]
               : []),
           ],
           {
-            uploadStill: (uri, side) =>
-              withRetry(() => api.upload({ uri, type: 'image/jpeg' }, side === 'back' ? 'document_back' : 'document_front'), {
-                onRetry,
-              }),
+            uploadStill: (uri, side, source) =>
+              withRetry(
+                () =>
+                  api.upload(
+                    { uri, type: 'image/jpeg' },
+                    side === 'back' ? 'document_back' : 'document_front',
+                    source ? { capture: source } : {},
+                  ),
+                { onRetry },
+              ),
             uploadRecording,
             setMediaId,
             clearMediaIds,
+            attachRecording: store.getState().attachDocumentRecording,
+            trackRecording: store.getState().trackDocumentRecording,
             isCurrent: (side, capture) => recordingsRef.current[side].capture === capture,
             recordingWaitMs: DOC_VIDEO_WAIT_MS,
           },
@@ -463,9 +500,9 @@ function DocumentCapture({
         // marked it), which reports onError once: no toast, no second report.
         if (declinedRefusalOf(err)) return;
         recordUploadFailure('document_front');
-        const verificationError = mapToVerificationError(err, 'upload');
+        const verificationError = mapToVerificationError(err, 'upload', t);
         setUploadError(verificationError.message);
-        toast.show({ variant: 'error', title: 'Upload failed', message: verificationError.message });
+        toast.show({ variant: 'error', title: t('uploadDocument.review.uploadFailedToast'), message: verificationError.message });
         safeReportError(config.onError, verificationError);
         return;
       }
@@ -493,6 +530,9 @@ function DocumentCapture({
     // either.
     const checked = chipAccessRead(results, { passport: isPassportId(selectedIdType) });
     if (checked) store.getState().adoptCheckedMrzScan(checked.scan, checked.side);
+    // Whose accent the liveness voice speaks: the holder's, where the document
+    // names a nationality other than its own country (a residence card).
+    store.getState().setHolderNationality(holderNationality(results));
     const problems = captureCheckProblems(results);
     setUploading(false);
     if (problems.length > 0) {
@@ -544,8 +584,10 @@ function DocumentCapture({
     setUploadError(null);
     setCaptureProblems(null);
     setTurnOver(false);
-    // Any recording upload still in flight for the old capture is now stale.
+    // Any recording upload still in flight for the old capture is now stale:
+    // never stored, and the submission no longer waits for it.
     dropCapture(recordingsRef.current, side);
+    store.getState().forgetStaleDocumentRecordings();
     if (side === 'back') {
       setBackUri(null);
       setPhase('back');
@@ -562,6 +604,7 @@ function DocumentCapture({
     if (isTwoSided) {
       sourcesRef.current.back = null;
       dropCapture(recordingsRef.current, 'back');
+      store.getState().forgetStaleDocumentRecordings();
       setBackUri(null);
       // Both photos go, so the code goes whichever side it was read from.
       mrzReadGenerationRef.current.back += 1;
@@ -685,8 +728,8 @@ function DocumentCapture({
               <DocumentScanPreview
                 subject={{
                   idType: selectedIdType ?? null,
-                  title: specimenTitle(selectedIdType ?? null, documentLabel),
-                  country: country ? regionCountryName(country) : null,
+                  title: specimenTitle(selectedIdType ?? null, documentLabel, t),
+                  country: country ? regionCountryName(country, language) : null,
                   countryCode: country ?? null,
                 }}
                 twoSided={isTwoSided}
@@ -766,18 +809,21 @@ function DocumentCapture({
   if (phase === 'front-preview') {
     return (
       <View>
-        <DocImage uri={frontUri!} aspect={guideAspect} />
+        <DocImage uri={frontUri!} aspect={guideAspect} label={t('uploadDocument.review.front')} />
         <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.md }}>
           <View style={{ flex: 1 }}>
             <UiButton
-              label={camera ? t('common.retake') : 'Replace'}
+              label={camera ? t('common.retake') : t('uploadDocument.replace')}
               variant="outline"
               leadingIcon="refresh"
               onPress={() => retake('front')}
             />
           </View>
           <View style={{ flex: 1 }}>
-            <UiButton label={camera ? 'Next: Scan Back' : 'Next: Add Back'} onPress={() => setPhase('back')} />
+            <UiButton
+              label={camera ? t('uploadDocument.frontPreview.nextScanBack') : t('uploadDocument.frontPreview.nextAddBack')}
+              onPress={() => setPhase('back')}
+            />
           </View>
         </View>
       </View>
@@ -796,7 +842,7 @@ function DocumentCapture({
     return (
       <>
         {silentFront}
-        <DocumentHandover retryInfo={uploading ? retryInfo : null} />
+        <DocumentHandover retryInfo={uploading ? retryInfo : null} documentName={documentName} />
       </>
     );
   }
@@ -826,16 +872,19 @@ function DocumentCapture({
       }
       onRetakeFront={() => retake('front')}
       onRetakeBack={() => retake('back')}
+      // The sides the check had a problem with: dotted on the review's tab,
+      // and the card turns to the first of them.
+      problemSides={captureProblems ? [...new Set(captureProblems.map((p) => p.side))] : undefined}
       footer={
         <>
           {retryInfo && uploading ? (
             <UiText variant="bodySmall" color={colors.warning} style={{ textAlign: 'center', marginBottom: spacing.sm }}>
-              {`Upload failed. Retrying (${retryInfo.attempt}/${retryInfo.total})…`}
+              {t('uploadDocument.review.retrying', { attempt: retryInfo.attempt, total: retryInfo.total })}
             </UiText>
           ) : null}
           {uploadError ? (
             // The error message is shown as a top toast; keep a retry action here.
-            <UiButton label="Try Again" onPress={handleContinue} loading={uploading} />
+            <UiButton label={t('uploadDocument.tryAgain')} onPress={handleContinue} loading={uploading} />
           ) : captureProblems ? (
             // A side will not read: retake it, or carry on with what was sent.
             <CaptureCheckNotice

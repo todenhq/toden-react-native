@@ -11,6 +11,7 @@
 
 import type { VoiceGuidanceOption } from '../types/appearance';
 import { mergeVoiceGuidance } from './voiceGuidance';
+import { CAMERA_COLOUR_CHECK_KEY } from '../lib/camera-colour-switch';
 
 /**
  * The prop keys a published flow may override. Exactly the template surface —
@@ -100,6 +101,10 @@ export function mergeWorkflowConfig<P extends Record<string, unknown>>(
   props: P,
 ): P {
   const merged: Record<string, unknown> = { ...props };
+  // The platform's camera colour switch is never the integrator's to set: a
+  // prop of that name is dropped, and the flow's value is read into the server
+  // config instead (services/workflowGate.ts, lib/camera-colour-switch.ts).
+  delete merged[CAMERA_COLOUR_CHECK_KEY];
 
   for (const key of WORKFLOW_KEYS) {
     const value = flowConfig[key];
@@ -117,6 +122,15 @@ export function mergeWorkflowConfig<P extends Record<string, unknown>>(
     } else {
       merged[key] = value;
     }
+  }
+
+  // The flow's language is a default: the integrator's own `language` prop
+  // (it usually knows the person's language) wins over it.
+  if (props['language'] === undefined && typeof flowConfig['language'] === 'string') {
+    merged['language'] = flowConfig['language'];
+  }
+  if (props['languageSelector'] === undefined && typeof flowConfig['languageSelector'] === 'boolean') {
+    merged['languageSelector'] = flowConfig['languageSelector'];
   }
 
   // A multi-region flow declares its ID offering inside countries[], where a

@@ -33,40 +33,54 @@ export function filterDialCodeOptions(options: DialCodeOption[], query: string):
 }
 
 /**
- * The sheet's items over the ALREADY-FILTERED options: the current answer
- * first when `selectedCountry` asks for it pinned (the country summary row's
+ * The sheet's items over the ALREADY-FILTERED options: the `suggested`
+ * countries first, in their order (the ID's likely countries,
+ * lib/id-country-suggestions.ts; user decision 2026-12-08), then the current
+ * answer when `selectedCountry` asks for it pinned (the country summary row's
  * "Selected"), then where they appear to be (lifted out of the alphabet,
  * still subject to the search), then the rest — flat in the given order, or
  * under region headers when `grouped`. A pinned country is not repeated
- * below.
+ * below. Region groups are sorted by the names in the flow's `language`.
  */
 export function buildDialCodeItems(
   visible: DialCodeOption[],
   geoCountry: string | null | undefined,
   grouped: boolean,
   selectedCountry?: string | null,
-): { geo: DialCodeOption | null; selected: DialCodeOption | null; items: DialCodeItem[] } {
-  const own = pinGeoRow(visible, selectedCountry, (o) => o.code);
+  language = 'en',
+  suggestedCountries: readonly string[] = [],
+): {
+  suggested: DialCodeOption[];
+  geo: DialCodeOption | null;
+  selected: DialCodeOption | null;
+  items: DialCodeItem[];
+} {
+  const byCode = new Map(visible.map((o) => [o.code.toUpperCase(), o]));
+  const suggested = suggestedCountries
+    .map((code) => byCode.get(code.toUpperCase()))
+    .filter((o): o is DialCodeOption => o != null);
+  const remaining = visible.filter((o) => !suggested.includes(o));
+  const own = pinGeoRow(remaining, selectedCountry, (o) => o.code);
   const pinnedGeo = pinGeoRow(own.rest, geoCountry, (o) => o.code);
   const selected = own.pinned;
   const geo = pinnedGeo.pinned;
   const rest = pinnedGeo.rest;
-  const items: DialCodeItem[] = [];
+  const items: DialCodeItem[] = suggested.map((option) => ({ kind: 'row', option }));
   if (selected) items.push({ kind: 'row', option: selected });
   if (geo) items.push({ kind: 'row', option: geo });
   if (!grouped) {
     for (const option of rest) items.push({ kind: 'row', option });
-    return { geo, selected, items };
+    return { suggested, geo, selected, items };
   }
-  const byCode = new Map(rest.map((o) => [o.code.toUpperCase(), o]));
-  for (const group of groupCountriesByRegion(rest.map((o) => o.code))) {
+  const restByCode = new Map(rest.map((o) => [o.code.toUpperCase(), o]));
+  for (const group of groupCountriesByRegion(rest.map((o) => o.code), language)) {
     items.push({ kind: 'header', region: group.region });
     for (const entry of group.countries) {
-      const option = byCode.get(entry.code);
+      const option = restByCode.get(entry.code);
       if (option) items.push({ kind: 'row', option });
     }
   }
-  return { geo, selected, items };
+  return { suggested, geo, selected, items };
 }
 
 export function dialCodeItemKey(item: DialCodeItem): string {

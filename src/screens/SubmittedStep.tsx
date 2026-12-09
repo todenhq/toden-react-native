@@ -74,6 +74,7 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
       const upload = await awaitSelfieUpload({
         read: readUpload,
         subscribe: (listener) => store.subscribe(listener),
+        t,
       });
       if (!upload.ok) {
         setError(new VerificationError('upload_failed', upload.message));
@@ -99,7 +100,7 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
       // the workflow refuses (already verified, or still being checked): no
       // retry or go-back can help. The flow swaps to that terminal screen,
       // which reports onError once (store/submit-refusal.ts).
-      if (endsOnTerminalScreen(store.getState(), err)) return;
+      if (endsOnTerminalScreen(store.getState(), err, t)) return;
       // The picked saved address could not be used: the offer comes back
       // over the address step, saying why.
       if (addressBookReuseRefusal(err)) {
@@ -116,7 +117,7 @@ export function SubmittedStep({ onClose }: { onClose: () => void }): React.React
         store.getState().goToStep(contactStepFor(expired[0]!));
         return;
       }
-      const verificationError = mapToVerificationError(err, 'verify');
+      const verificationError = mapToVerificationError(err, 'verify', t);
       // Retries (if any) are exhausted. Read Go back's target off the SERVER's
       // refusal code, not the mapped client one.
       const refusal = serverRefusalOf(err);

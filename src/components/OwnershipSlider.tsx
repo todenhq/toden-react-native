@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import { PanResponder, View } from 'react-native';
 
 import { useTheme } from './runtime';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
 // ─── A 0–100 slider for the ownership field ──────────────────────────────────
 //
@@ -23,6 +25,12 @@ export function OwnershipSlider({
   onChange: (next: number) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  // Right to left the track fills from the right; the touch's x is still
+  // measured from the left, so it is read from the other end.
+  const { rtl } = useFlowLanguage();
+  const rtlRef = useRef(rtl);
+  rtlRef.current = rtl;
   const [width, setWidth] = useState(0);
   const widthRef = useRef(0);
   const onChangeRef = useRef(onChange);
@@ -31,7 +39,8 @@ export function OwnershipSlider({
   const setFromX = (x: number): void => {
     const usable = widthRef.current - THUMB;
     if (usable <= 0) return;
-    const ratio = (x - THUMB / 2) / usable;
+    const fromStart = rtlRef.current ? widthRef.current - x : x;
+    const ratio = (fromStart - THUMB / 2) / usable;
     const next = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
     onChangeRef.current(next);
   };
@@ -46,7 +55,7 @@ export function OwnershipSlider({
   ).current;
 
   const clamped = Math.min(100, Math.max(0, value));
-  const left = width > 0 ? (clamped / 100) * (width - THUMB) : 0;
+  const offset = width > 0 ? (clamped / 100) * (width - THUMB) : 0;
 
   return (
     <View
@@ -56,7 +65,7 @@ export function OwnershipSlider({
         setWidth(e.nativeEvent.layout.width);
       }}
       accessibilityRole="adjustable"
-      accessibilityLabel="Ownership percentage"
+      accessibilityLabel={t('keyPeople.form.ownership.sliderLabel')}
       accessibilityValue={{ min: 0, max: 100, now: clamped }}
       // Tall hit area; the visible track stays thin.
       style={{ height: 32, justifyContent: 'center' }}
@@ -72,8 +81,8 @@ export function OwnershipSlider({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          left: 0,
-          width: left + THUMB / 2,
+          start: 0,
+          width: offset + THUMB / 2,
           height: TRACK,
           borderRadius: TRACK / 2,
           backgroundColor: colors.primary,
@@ -83,7 +92,7 @@ export function OwnershipSlider({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          left,
+          start: offset,
           width: THUMB,
           height: THUMB,
           borderRadius: THUMB / 2,

@@ -4,6 +4,7 @@ import { PixelRatio, useWindowDimensions, View, type LayoutChangeEvent } from 'r
 import { spacing } from '../config/theme';
 import { fitStepCircles, windowedSteps, type StepSlot } from '../lib/step-window';
 import { useTheme } from './runtime';
+import { useText } from '../i18n/useText';
 import { UiText } from './Typography';
 import { Icon } from './Icon';
 
@@ -30,6 +31,7 @@ const CIRCLE = 26;
 
 export function StepIndicator({ progress, stepCount }: StepIndicatorProps): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const active = Math.round(progress * stepCount) - 1;
 
   // Grow the circle with the system text size, or the number inside it clips
@@ -68,7 +70,7 @@ export function StepIndicator({ progress, stepCount }: StepIndicatorProps): Reac
       // how far through the flow that is.
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`Step ${Math.min(Math.max(active + 1, 1), stepCount)} of ${stepCount}`}
+      accessibilityLabel={t('general.progress.step', { step: Math.min(Math.max(active + 1, 1), stepCount), total: stepCount })}
       accessibilityValue={{
         min: 1,
         max: stepCount,
@@ -143,7 +145,7 @@ export function StepIndicator({ progress, stepCount }: StepIndicatorProps): Reac
                     style={{
                       position: 'absolute',
                       top: -3,
-                      right: -2,
+                      end: -2,
                       width: badge,
                       height: badge,
                       borderRadius: badge / 2,
@@ -173,7 +175,7 @@ export function StepIndicator({ progress, stepCount }: StepIndicatorProps): Reac
                   // UNIFORM, deliberately: fitStepCircles budgets 3+3 per
                   // connector, so widening this for completed steps made the row
                   // need more space than was reserved. The badge is tucked in
-                  // far enough (right: -2) not to need the extra.
+                  // far enough (end: -2) not to need the extra.
                   marginHorizontal: 3,
                   borderRadius: 1,
                   backgroundColor: completed ? colors.primary : colors.primary200,

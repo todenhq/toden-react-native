@@ -128,10 +128,11 @@ describe('pinGeoRow', () => {
 describe('every picker offers the geo row', () => {
   const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
-  it('the country-select step hands the picker the IP country', () => {
-    expect(read('screens/CountrySelectStep.tsx')).toMatch(/geoCountry=\{serverConfig\.geoCountry\}/);
-    // Tagged as the visitor's location unless the app passed the country itself (lib/app-country.ts).
-    expect(read('components/CountryRegionPicker.tsx')).toMatch(/badge=\{appCountry \? undefined : 'Your location'\}/);
+  it('the country-select step pins the suggested countries, the IP country among them', () => {
+    // Since 2026-12-08 the ID's country is suggested, not picked: the app's
+    // country, the phone's, the IP's and the device's (lib/id-country-suggestions.ts).
+    expect(read('screens/CountrySelectStep.tsx')).toMatch(/suggested=\{suggested\}/);
+    expect(read('components/CountryRegionPicker.tsx')).toMatch(/badge=\{t\('selectDocument\.country\.suggested'\)\}/);
   });
 
   it('a country row is big enough for a thumb: a 44px ringed flag and 16px padding, a 76px row', () => {
@@ -144,7 +145,7 @@ describe('every picker offers the geo row', () => {
 
   it('the phone field pins it in the dial-code sheet, on both mounts', () => {
     expect(read('components/PhoneNumberInput.tsx')).toMatch(/pinned=\{geoCountry\}/);
-    expect(read('components/DialCodePicker.tsx')).toMatch(/'Your location'/);
+    expect(read('components/DialCodePicker.tsx')).toMatch(/geoTagProp \?\? t\('selectDocument\.country\.yourLocation'\)/);
     expect(read('screens/ContactVerificationStep.tsx')).toMatch(/geoCountry=\{serverConfig\.geoCountry\}/);
     expect(read('screens/BusinessDetailsStep.tsx')).toMatch(/geoCountry=\{geoCountry\}/);
     expect(read('screens/CompanyInfoFields.tsx')).toMatch(/geoCountry=\{geoCountry\}/);

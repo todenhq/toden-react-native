@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon';
 import { OwnershipSlider } from '../components/OwnershipSlider';
 import { CountryField } from '../components/CountryField';
 import type { DialCodeOption } from '../components/DialCodePicker';
-import { ALL_REGION_CODES, regionCountryName } from '../config/regions';
+import { ALL_REGION_CODES, compareNames, regionCountryName } from '../config/regions';
 import { isValidContactEmail } from '../config/contact';
 import { rowNeedsEmail, type KeyPersonEntry } from '../config/keyPeople';
 import { keyPeopleRequireOwnership, rowNeedsStake } from '../config/keyPersonStake';
@@ -22,6 +22,8 @@ import type { KeyPersonRole } from '../types/business';
 import { KeyPersonKindToggle } from './KeyPersonKindToggle';
 import { KeyPersonOwners } from './KeyPersonOwners';
 import { KeyPersonRoleChips } from './KeyPersonRoleChips';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
 // ---------------------------------------------------------------------------
 // The key-person FIELDS, scoped by the SECTION that opened the sheet: the
@@ -37,13 +39,17 @@ function isOwnerRole(role: KeyPersonRole): boolean {
   return role === 'beneficial_owner' || role === 'shareholder';
 }
 
-/** Every ISO-2 we can name, alphabetical — built once, shared by all mounts. */
-let countryOptions: DialCodeOption[] | null = null;
-function allCountryOptions(): DialCodeOption[] {
-  countryOptions ??= [...ALL_REGION_CODES]
-    .map((code) => ({ code, name: regionCountryName(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return countryOptions;
+/** Every ISO-2 we can name, alphabetical in the flow's language: built once per language, shared by all mounts. */
+const countryOptions = new Map<string, DialCodeOption[]>();
+function allCountryOptions(language: string): DialCodeOption[] {
+  let options = countryOptions.get(language);
+  if (!options) {
+    options = [...ALL_REGION_CODES]
+      .map((code) => ({ code, name: regionCountryName(code, language) }))
+      .sort((a, b) => compareNames(a.name, b.name, language));
+    countryOptions.set(language, options);
+  }
+  return options;
 }
 
 export function KeyPersonForm({
@@ -76,7 +82,9 @@ export function KeyPersonForm({
   combinedPctError?: string | null;
 }): React.ReactElement {
   const { colors } = useTheme();
-  const options = useMemo(allCountryOptions, []);
+  const t = useText();
+  const { code: language } = useFlowLanguage();
+  const options = useMemo(() => allCountryOptions(language), [language]);
 
   const nameInvalid = entry.name !== '' && entry.name.trim().length < 2;
   const emailInvalid = entry.email.trim() !== '' && !isValidContactEmail(entry.email.trim());
@@ -132,15 +140,17 @@ export function KeyPersonForm({
         </>
       ) : null}
       <UiInput
-        label={corp ? 'Company name' : 'Full name'}
+        label={corp ? t('keyPeople.form.name.labelCompany') : t('keyPeople.form.name.labelPerson')}
         value={entry.name}
         onChangeText={(name) => onChange({ name })}
-        placeholder={corp ? 'e.g. Acme Holdings Ltd' : 'e.g. Bola Owner'}
+        placeholder={corp ? t('keyPeople.form.name.placeholderCompany') : t('keyPeople.form.name.placeholderPerson')}
         // It's a name — start every word capitalized.
         autoCapitalize="words"
         error={
           nameInvalid
-            ? `Enter the ${corp ? 'registered company name' : 'person’s full name'}.`
+            ? corp
+              ? t('keyPeople.form.name.errorCompany')
+              : t('keyPeople.form.name.errorPerson')
             : null
         }
       />
@@ -156,10 +166,10 @@ export function KeyPersonForm({
         <>
           <View style={{ height: spacing.sm }} />
           <UiInput
-            label="Position or title (optional)"
+            label={t('business.labelOptional', { label: t('keyPeople.form.title.label') })}
             value={entry.title}
             onChangeText={(title) => onChange({ title })}
-            placeholder="e.g. CFO, Board Member"
+            placeholder={t('keyPeople.form.title.placeholder')}
             autoCapitalize="words"
             autoCorrect={false}
           />
@@ -168,7 +178,9 @@ export function KeyPersonForm({
 
       <View style={{ height: spacing.sm }} />
       <UiInput
-        label={stakeRequired ? 'Ownership % *' : 'Ownership % (optional)'}
+        label={t(stakeRequired ? 'business.labelRequired' : 'business.labelOptional', {
+          label: t('keyPeople.form.ownership.label'),
+        })}
         value={entry.ownershipPct}
         onChangeText={(ownershipPct) => onChange({ ownershipPct })}
         placeholder="0"
@@ -178,14 +190,14 @@ export function KeyPersonForm({
             %
           </UiText>
         }
-        error={pctInvalid ? 'Enter a value between 0 and 100.' : combinedPctError}
+        error={pctInvalid ? t('keyPeople.form.ownership.errorRange') : combinedPctError}
         helper={
           uboHint
-            ? `At ${uboThreshold}% or more, this person counts as a beneficial owner.`
+            ? t('keyPeople.form.ownership.uboHint', { threshold: uboThreshold })
             : belowThresholdNote
-              ? `Below ${uboThreshold}% they will be recorded as a shareholder.`
+              ? t('keyPeople.form.ownership.belowThreshold', { threshold: uboThreshold })
               : stakeRequired && pct === ''
-                ? 'Required. The percentage decides who is a beneficial owner and must verify their identity.'
+                ? t('keyPeople.form.ownership.required')
                 : undefined
         }
       />
@@ -201,10 +213,10 @@ export function KeyPersonForm({
         <>
           <View style={{ height: spacing.sm }} />
           <UiInput
-            label="Registration number (optional)"
+            label={t('business.labelOptional', { label: t('keyPeople.form.registrationNumber.label') })}
             value={entry.registrationNumber}
             onChangeText={(registrationNumber) => onChange({ registrationNumber })}
-            placeholder="e.g. RC123456"
+            placeholder={t('keyPeople.form.registrationNumber.placeholder')}
             autoCapitalize="characters"
           />
         </>
@@ -212,9 +224,9 @@ export function KeyPersonForm({
 
       <View style={{ height: spacing.sm }} />
       <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        Country{' '}
+        {t('keyPeople.form.country.label')}{' '}
         <UiText variant="bodyMedium" color={colors.textSecondary}>
-          {corp ? '(of incorporation)' : '(where their ID was issued)'}
+          {corp ? t('keyPeople.form.country.hintCompany') : t('keyPeople.form.country.hintPerson')}
         </UiText>
       </UiText>
       {/* The SAME sheet as the phone field's dial-code picker (keyboard-aware,
@@ -241,7 +253,7 @@ export function KeyPersonForm({
               color={colors.textSecondary}
               style={{ fontWeight: '500' }}
             >
-              Add the people who own it (optional)
+              {t('business.labelOptional', { label: t('keyPeople.form.owners.toggle') })}
             </UiText>
           </Pressable>
         </>
@@ -261,20 +273,20 @@ export function KeyPersonForm({
       <UiInput
         label={
           needsEmail
-            ? 'Email *'
+            ? t('business.labelRequired', { label: t('keyPeople.form.email.label') })
             : corp
-              ? 'Email (optional)'
-              : 'Email (optional, used to send their verification link)'
+              ? t('business.labelOptional', { label: t('keyPeople.form.email.label') })
+              : t('keyPeople.form.email.labelOptionalPerson')
         }
         value={entry.email}
         onChangeText={(email) => onChange({ email })}
-        placeholder="name@company.com"
+        placeholder={t('keyPeople.form.email.placeholder')}
         keyboardType="email-address"
         autoCapitalize="none"
-        error={emailInvalid ? 'Enter a valid email address.' : null}
+        error={emailInvalid ? t('keyPeople.form.email.invalid') : null}
         helper={
           needsEmail && entry.email.trim() === ''
-            ? 'Required: this is how they receive their own verification link.'
+            ? t('keyPeople.form.email.requiredHint')
             : undefined
         }
       />
@@ -300,9 +312,7 @@ export function KeyPersonForm({
             <Icon name="info" size={16} color={colors.primary} />
           </View>
           <UiText variant="bodyMedium" color={colors.textSecondary} style={{ flex: 1 }}>
-            {corporateKyb
-              ? 'This company will need its own KYB verification: it receives a link to a business application of its own, where the people who own it are identified. We also screen it against sanctions lists.'
-              : 'A company is never asked to verify an identity. We check it against sanctions lists, and the people who own it are reviewed separately, so list its owners above if you know them.'}
+            {corporateKyb ? t('keyPeople.form.corporate.kyb') : t('keyPeople.form.corporate.screening')}
           </UiText>
         </View>
       ) : null}

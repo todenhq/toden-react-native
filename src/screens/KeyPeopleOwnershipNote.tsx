@@ -5,10 +5,7 @@ import { Icon } from '../components/Icon';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { radius, spacing } from '../config/theme';
-import {
-  OWNERSHIP_PENDING_STEP_NOTE,
-  OWNERSHIP_PENDING_SUBMITTED_NOTE,
-} from '../config/ownershipPending';
+import { useText } from '../i18n/useText';
 
 // Shareholders the register has not sent yet (config/ownershipPending.ts).
 // One quiet line, icon and words, announced politely: on the key-people step
@@ -21,7 +18,8 @@ export function KeyPeopleOwnershipNote({
   where: 'step' | 'submitted';
 }): React.ReactElement {
   const { colors } = useTheme();
-  const text = where === 'step' ? OWNERSHIP_PENDING_STEP_NOTE : OWNERSHIP_PENDING_SUBMITTED_NOTE;
+  const t = useText();
+  const text = where === 'step' ? t('keyPeople.hints.ownershipPending') : t('keyPeople.await.ownershipPending');
   return (
     <View
       accessible

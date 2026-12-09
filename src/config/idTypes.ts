@@ -1,4 +1,6 @@
 import type { IdTypeDefinition, IdTypesByCountry } from '../types/config';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 /**
  * Source of truth for the supported `(country, idType)` matrix — identical to
@@ -18,13 +20,13 @@ export const ID_TYPES: IdTypesByCountry = {
     { key: 'nin-phone',       label: 'NIN (phone number)', inputLabel: 'Phone number',                requiresDocumentCapture: false },
     { key: 'nin-slip',        label: 'NIN (Slip)',                                                    requiresDocumentCapture: true, scanSides: 'front_only'     },
     { key: 'passport',        label: 'International Passport',          pattern: /^[A-Z]\d{8}$/,       requiresDocumentCapture: true, scanSides: 'front_only'     },
-    { key: 'drivers-license', label: "Driver's License",               pattern: /^[A-Z]{3}\d{5,12}$/, requiresDocumentCapture: true, scanSides: 'front_and_back' },
+    { key: 'drivers-license', label: "Driver's Licence",               pattern: /^[A-Z]{3}\d{5,12}$/, requiresDocumentCapture: true, scanSides: 'front_and_back' },
     { key: 'pvc',             label: "Permanent Voter's Card",         pattern: /^\d{19}$/,           requiresDocumentCapture: true, scanSides: 'front_and_back' },
   ],
   GH: [
     { key: 'ghana-card',      label: 'Ghana Card',                     pattern: /^GHA-\d{9}-\d$/,     requiresDocumentCapture: true, scanSides: 'front_and_back' },
     { key: 'voters',          label: "Voter's Card",                   digits: 10,                    requiresDocumentCapture: true, scanSides: 'front_and_back' },
-    { key: 'drivers-license', label: "Driver's License",                                              requiresDocumentCapture: true, scanSides: 'front_and_back' },
+    { key: 'drivers-license', label: "Driver's Licence",                                              requiresDocumentCapture: true, scanSides: 'front_and_back' },
     { key: 'ssnit',           label: 'SSNIT',                          digits: 13,                    requiresDocumentCapture: true, scanSides: 'front_only'     },
     { key: 'passport',        label: 'Passport',                       pattern: /^[A-Z]\d{7}$/,       requiresDocumentCapture: true, scanSides: 'front_only'     },
   ],
@@ -103,17 +105,95 @@ export function getScanSides(idType: string): 'front_only' | 'front_and_back' {
  * ID type rather than trimmed from the string, so it holds for every country's
  * passport whatever its catalogue label says.
  */
-export function shortDocumentLabel(idType: string | null, label: string): string {
-  return idType === 'passport' ? 'Passport' : label;
+export function shortDocumentLabel(idType: string | null, label: string, t: TextFn = defaultText): string {
+  return idType === 'passport' ? t('idType.name.passport') : documentName(label, t);
+}
+
+/**
+ * The short name of the chosen ID ("Passport", "National ID Card") for the
+ * texts that name it: the chip step, the check of a scan and its result
+ * (user request 2026-12-08: "Checking your passport", not "your document").
+ * "Document" when no ID is chosen.
+ */
+export function chosenDocumentName(idType: string | null, t: TextFn = defaultText): string {
+  const label = idType ? Object.values(ID_TYPES).flat().find((def) => def.key === idType)?.label : undefined;
+  return label ? shortDocumentLabel(idType, documentName(label, t), t) : t('idType.name.document');
 }
 
 /** The name written across the sample document in the capture guide. The step's
  *  own label when it has a real one; "Document" says nothing on a document, so
  *  that falls back to the ID's key. */
-export function specimenTitle(idType: string | null, label: string): string {
-  const short = shortDocumentLabel(idType, label);
-  if (short && short !== 'Document') return short;
-  return idType ? humanizeIdType(idType) : 'Document';
+export function specimenTitle(idType: string | null, label: string, t: TextFn = defaultText): string {
+  const fallback = t('idType.name.document');
+  const short = shortDocumentLabel(idType, label, t);
+  if (short && short !== 'Document' && short !== fallback) return short;
+  return idType ? documentName(humanizeIdType(idType), t) : fallback;
+}
+
+/**
+ * The keys for the document names this SDK writes itself (the table above and
+ * the fallbacks), by their English wording. A server label with the same
+ * wording reads through the same key; any other label is the server's own
+ * name and shows as it is. Acronyms and official names (BVN, NIN, SSNIT, the
+ * CNI's French name) are not translated.
+ */
+const DOCUMENT_NAME_KEYS: Readonly<Record<string, string>> = {
+  'BVN Premium': 'idType.name.bvnPremium',
+  // The full names Core's ID catalogue sends (kyc-core lib/documents/catalog-curated.ts).
+  'Bank Verification Number (BVN)': 'idType.name.bankVerificationNumber',
+  'National Identification Number (NIN)': 'idType.name.nationalIdentificationNumber',
+  'Tax Identification Number (Tax ID)': 'idType.name.taxIdentificationNumber',
+  'Voter ID (EPIC)': 'idType.name.voterIdEpic',
+  'PAN (Permanent Account Number)': 'idType.name.permanentAccountNumber',
+  'Tax ID': 'idType.name.taxId',
+  'Virtual NIN (vNIN)': 'idType.name.vnin',
+  'Phone Number': 'idType.name.phoneNumber',
+  'Phone number': 'idType.input.phoneNumber',
+  'NIN (phone number)': 'idType.name.ninPhone',
+  'NIN (Slip)': 'idType.name.ninSlip',
+  'International Passport': 'idType.name.internationalPassport',
+  // Both spellings: Core sent the US one before 2026-12-09, and the name made
+  // up from the `drivers-license` key has no apostrophe.
+  "Driver's Licence": 'idType.name.driversLicense',
+  "Driver's License": 'idType.name.driversLicense',
+  'Drivers Licence': 'idType.name.driversLicense',
+  'Drivers License': 'idType.name.driversLicense',
+  "Permanent Voter's Card": 'idType.name.pvc',
+  'Ghana Card': 'idType.name.ghanaCard',
+  "Voter's Card": 'idType.name.votersCard',
+  Passport: 'idType.name.passport',
+  'National ID': 'idType.name.nationalId',
+  'Residence Card': 'idType.name.residenceCard',
+  Document: 'idType.name.document',
+};
+
+// An ID the SDK names by its acronym alone ("NIN", "BVN"): English keeps the
+// acronym; another language shows the full name translated, acronym kept
+// ("Numéro d'identification national (NIN)"), since a bare acronym tells a
+// reader in that language nothing.
+const SHORT_NAMES: Readonly<Record<string, string>> = {
+  BVN: 'Bank Verification Number (BVN)',
+  NIN: 'National Identification Number (NIN)',
+};
+
+/** A document's name in the flow's language, when it is one this SDK names (DOCUMENT_NAME_KEYS). */
+export function documentName(label: string, t: TextFn = defaultText): string {
+  const full = SHORT_NAMES[label];
+  if (full) {
+    const translated = t(DOCUMENT_NAME_KEYS[full]!);
+    return translated === full ? label : translated;
+  }
+  const key = DOCUMENT_NAME_KEYS[label];
+  return key ? t(key) : label;
+}
+
+/** An ID definition with its name and input label in the flow's language. */
+export function translatedIdTypeDefinition(def: IdTypeDefinition, t: TextFn = defaultText): IdTypeDefinition {
+  return {
+    ...def,
+    label: documentName(def.label, t),
+    ...(def.inputLabel ? { inputLabel: documentName(def.inputLabel, t) } : {}),
+  };
 }
 
 /** `drivers-license` → `Drivers License`. Last-resort label for an unknown key. */

@@ -5,7 +5,7 @@ import { CountrySummarySelect } from '../components/CountrySummarySelect';
 import { UiSelect } from '../components/UiSelect';
 import { UiText } from '../components/Typography';
 import { useText } from '../i18n/useText';
-import { getBusinessProductDef } from '../config/business';
+import { businessProductLabel } from '../config/business';
 import { spacing } from '../config/theme';
 
 // The registry pickers: which country's register, and which product to run
@@ -62,14 +62,14 @@ export function BusinessRegistryPickers({
       {products.length > 1 ? (
         <>
           <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-            Verification type
+            {t('business.details.productLabel')}
           </UiText>
           <UiSelect
             value={product}
-            sheetTitle="Verification type"
+            sheetTitle={t('business.details.productLabel')}
             options={products.map((key) => ({
               value: key,
-              label: getBusinessProductDef(key).label,
+              label: businessProductLabel(key, t),
             }))}
             onChange={onProduct}
           />

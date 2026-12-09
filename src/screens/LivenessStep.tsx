@@ -21,6 +21,8 @@ import { useFlowState, useVerificationConfig, useVerificationStore, useTheme } f
 import { LeaveQuestionOpenContext } from '../components/leaveGuard';
 import { OwnTheme } from '../components/theme-provider';
 import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { spokenLanguageOf } from '../liveness/voiceText';
 import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
 import { UiPulseLoader } from '../components/UiPulseLoader';
@@ -54,16 +56,17 @@ import {
   useSelfieUpload,
   LivenessComplete,
   LivenessHandover,
-  livenessFailureMessage,
+  livenessFailureMessage as failureMessageIn,
   LivenessLive,
   LivenessReview,
   useSelfieAutoAdvance,
   useLivenessFailureReport,
 } from './liveness';
-import { attemptsLeftLine } from '../lib/liveness-attempts';
+import { attemptsLeftLine as attemptsLeftLineIn, type LivenessFailedResult } from '../lib/liveness-attempts';
+import type { LivenessFailureReason } from '../liveness/types';
 import { faceWindowFor } from '../lib/faceWindow';
 import { useSheetInsets } from '../components/sheetInsets';
-import { livenessCutout, type Size, windowDrop } from '../lib/livenessCutout';
+import { LIVENESS_PREVIEW_MAGNIFY, livenessCutout, type Size, windowDrop } from '../lib/livenessCutout';
 import { successHaptic, tapHaptic } from '../services/haptics';
 import { selfieRetakeAdvice } from '../lib/selfieCaptureCheck';
 import { showsSelfieReview } from '../config/biometricOptions';
@@ -74,6 +77,8 @@ import { useSelfieStills } from './liveness/useSelfieStills';
 import { GesturePreview } from './liveness/GesturePreview';
 import type { LivenessFaceData } from '../liveness/types';
 import { lightingOf } from '../liveness/light-level';
+import { CameraColourWatch, INITIAL_COLOUR_STATE, readColourOfRgb } from '../liveness/cameraColour';
+import { cameraColourCheckOn } from '../lib/camera-colour-switch';
 import { depthSelfieCamera, enablePhotoDepth } from '../liveness/depthFrame';
 import { gestureGuideEnabled, narratedGesture } from '../liveness/narratorPose';
 import { recordJourneyEvent } from '../lib/step-log';
@@ -99,14 +104,24 @@ export function LivenessStep(): React.ReactElement {
   const { colors } = useTheme();
   const toast = useToast();
   const config = useVerificationConfig();
-  // The country of the document being verified: the one picked, or the one the app passed.
-  const voiceCountry = useFlowState((s) => s.selectedCountry ?? s.config.country ?? null);
+  // Whose accent the voice speaks: the holder's nationality where the document
+  // names another than its own (a residence card, 2026-12-08), else the country
+  // of the document being verified: the one picked, or the one the app passed.
+  const voiceCountry = useFlowState((s) => s.holderNationality ?? s.selectedCountry ?? s.config.country ?? null);
   const t = useText();
+  const { code: flowLanguage, pack } = useFlowLanguage();
+  // The voice speaks the screen's language where it can (liveness/speech.ts).
+  const spokenLanguage = useMemo(() => spokenLanguageOf(flowLanguage, pack), [flowLanguage, pack]);
+  // The failure panel's two lines, in the flow's language.
+  const livenessFailureMessage = (reason: LivenessFailureReason | null) => failureMessageIn(reason, t);
+  const attemptsLeftLine = (result: LivenessFailedResult | null) => attemptsLeftLineIn(result, t);
   const api = useFlowState((s) => s.api);
   const setMediaId = useFlowState((s) => s.setMediaId);
   const setCaptureIntegrity = useFlowState((s) => s.setCaptureIntegrity);
   const nextStep = useFlowState((s) => s.nextStep);
   const clearSelfie = useFlowState((s) => s.clearSelfie);
+  // Whether the camera colour check runs; the platform can switch it off (lib/camera-colour-switch.ts).
+  const colourCheck = useFlowState((s) => cameraColourCheckOn(s.serverConfig));
 
   // The Face ID camera where there is one, so the selfie can carry depth
   // (liveness/depthFrame.ts); the usual front camera everywhere else.
@@ -228,7 +243,11 @@ export function LivenessStep(): React.ReactElement {
     uploadSelfieAndVideo,
   } = upload;
   // What the selfie check asks for, if anything, and whether it is still answering (lib/selfieCaptureCheck).
-  const checkAdvice = selfieRetakeAdvice(selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck, checkRetakes);
+  const checkAdvice = selfieRetakeAdvice(
+    selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck,
+    checkRetakes,
+    colourCheck,
+  );
   const checkPending = selfieCheck === 'checking';
 
   // The still the review should flag as soft, held BY URI, so a measurement
@@ -270,6 +289,7 @@ export function LivenessStep(): React.ReactElement {
     // "Leave verification?" is up: nothing timed runs (liveness/questionPause.ts).
     paused: leaveQuestionOpen,
     t,
+    spokenLanguage,
     onReadyToCapture: (choice) => captureRef.current(choice),
     onSelfieShot: (face, shot) => runStillRef.current(face, shot),
     config: {
@@ -477,6 +497,12 @@ export function LivenessStep(): React.ReactElement {
     !permissionDenied &&
     !waitingForMicrophone;
   const wantsSheet = liveCamera || (reviewing && !handingOver && !!selfieUri);
+  // The hand-over's loading screen has no header, as the submitted step's has none.
+  const setSelfieHandingOver = useFlowState((s) => s.setSelfieHandingOver);
+  useEffect(() => {
+    setSelfieHandingOver(handingOver);
+    return () => setSelfieHandingOver(false);
+  }, [handingOver, setSelfieHandingOver]);
   const setImmersiveCapture = useFlowState((s) => s.setImmersiveCapture);
   const handedOver = useFlowState((s) => s.immersiveCapture);
   useEffect(() => {
@@ -521,6 +547,8 @@ export function LivenessStep(): React.ReactElement {
             window: livenessCutout(frame),
             frameAspect: aspect,
             drop: windowDrop(frame, livenessCutout(frame), topInsetRef.current),
+            // Drawn magnified behind the window (lib/livenessCutout.ts).
+            magnify: LIVENESS_PREVIEW_MAGNIFY,
           })
         : null,
     );
@@ -537,6 +565,23 @@ export function LivenessStep(): React.ReactElement {
   // screen is then given to the light background, which brightens the face,
   // and a tint that followed the reading would drop again and flicker.
   const [dimRoom, setDimRoom] = useState(false);
+
+  // Whether the camera shows colour (liveness/cameraColour.ts), read off the
+  // face patch the detector already samples. The check does not start on a
+  // black and white feed; a new camera is judged afresh.
+  const colourWatchRef = useRef(new CameraColourWatch());
+  useEffect(() => {
+    if (!liveCamera) colourWatchRef.current.reset();
+  }, [liveCamera]);
+  // The platform can switch the check off (lib/camera-colour-switch.ts): the
+  // face patch's colour is then not read, and anything it held is let go.
+  const colourCheckRef = useRef(colourCheck);
+  colourCheckRef.current = colourCheck;
+  useEffect(() => {
+    if (colourCheck) return;
+    colourWatchRef.current.reset();
+    livenessRef.current.setCameraColour(INITIAL_COLOUR_STATE);
+  }, [colourCheck]);
 
   const handleFace = useCallback((data: LivenessFaceData | null, frameAspect?: number) => {
     const l = livenessRef.current;
@@ -557,8 +602,16 @@ export function LivenessStep(): React.ReactElement {
     const lighting = lightingOf(data);
     if (lighting === 'dark') setDimRoom(true);
     l.setLighting(lighting);
-    if (data.faceCount > 0) l.onFace(data);
-    else {
+    if (data.faceCount > 0) {
+      const colour = colourCheckRef.current
+        ? colourWatchRef.current.offer(() => readColourOfRgb(data.faceRgb), Date.now())
+        : null;
+      if (colour) {
+        if (colour.tripped) recordJourneyEvent('camera_no_colour');
+        l.setCameraColour(colour.state);
+      }
+      l.onFace(data);
+    } else {
       faceRgbRef.current = null;
       l.onNoFace();
     }
@@ -694,7 +747,7 @@ export function LivenessStep(): React.ReactElement {
   if (modelState === 'unavailable') {
     return (
       <CameraUnavailableView
-        message="Face verification couldn't start on this device. Check your connection and try again, or use a different device."
+        message={t('presence.model.unavailable')}
       />
     );
   }
@@ -748,7 +801,7 @@ export function LivenessStep(): React.ReactElement {
         <UiPulseLoader size={24} />
         <View style={{ height: spacing.md }} />
         <UiText variant="bodyMedium" style={{ textAlign: 'center' }}>
-          Getting face verification ready. This only happens once.
+          {t('presence.model.preparing')}
         </UiText>
       </View>
     );
@@ -792,7 +845,10 @@ export function LivenessStep(): React.ReactElement {
         phase: liveness.phase,
         challenge: liveness.activeChallenge,
         movingIntoPlace:
-          liveness.positionGuidance != null || liveness.multipleFaces || liveness.lightingGuidance != null,
+          liveness.positionGuidance != null ||
+          liveness.multipleFaces ||
+          liveness.lightingGuidance != null ||
+          liveness.noColour,
       })}
       onFrameSize={onFrameSize}
     />

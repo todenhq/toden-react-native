@@ -153,3 +153,44 @@ describe('every line this SDK speaks by default has a clip', () => {
     expect(map.get(normalisePhrase('Kindly nod your head'))).toBeUndefined();
   });
 });
+
+describe('a voice in another language (2026-12-07)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { pickVoice: pick, clipLanguageOf } = require('../liveness/voicePhrases') as typeof import('../liveness/voicePhrases');
+  const manifest = {
+    version: 'v',
+    voices: {
+      elise: { languages: ['en'], gender: 'female' as const, country: 'US' },
+      lucie: { languages: ['fr'], gender: 'female' as const, country: 'FR' },
+      bakumba: { languages: ['fr'], gender: 'male' as const, country: 'SN' },
+      keli: { languages: ['fr'], gender: 'female' as const, country: 'CI' },
+      vitoria: { languages: ['pt-BR'], gender: 'female' as const, country: 'BR' },
+    },
+    neighbours: { TG: ['CI', 'SN'] },
+    fallbackCountry: 'US',
+    fallbackCountries: { fr: 'FR', 'pt-BR': 'BR' },
+    phrases: { en: { a: 'A' }, fr: { a: 'A' }, 'pt-BR': { a: 'A' } },
+  };
+  const person = (country: string) => ({ choice: 'any' as const, country, seed: 'p' });
+
+  it('keys a language by the region where the manifest has it, else its primary subtag', () => {
+    expect(clipLanguageOf(manifest, 'pt-BR')).toBe('pt-BR');
+    expect(clipLanguageOf(manifest, 'pt_br')).toBe('pt-BR');
+    expect(clipLanguageOf(manifest, 'fr-CA')).toBe('fr');
+    expect(clipLanguageOf(manifest, 'en-US')).toBe('en');
+    expect(clipLanguageOf(manifest, 'pt')).toBeNull();
+  });
+
+  it('gives a Senegalese ID a Senegalese voice in French, and a Togolese one a neighbour that speaks French', () => {
+    expect(pick(manifest, { language: 'fr', applicant: person('SN') })).toBe('bakumba');
+    expect(pick(manifest, { language: 'fr', applicant: { ...person('TG'), choice: 'female' } })).toBe('keli');
+    expect(pick(manifest, { language: 'fr', applicant: { ...person('TG'), choice: 'male' } })).toBe('bakumba');
+  });
+
+  it('falls back to the language’s own country, never to an American voice that cannot speak it', () => {
+    expect(pick(manifest, { language: 'fr', applicant: person('BE') })).toBe('lucie');
+    expect(pick(manifest, { language: 'fr', applicant: person('NG') })).toBe('lucie');
+    expect(pick(manifest, { language: 'en', applicant: person('BE') })).toBe('elise');
+    expect(pick(manifest, { language: 'pt-BR', applicant: person('PT') })).toBe('vitoria');
+  });
+});

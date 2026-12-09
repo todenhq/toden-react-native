@@ -7,6 +7,7 @@ import { useTheme } from '../../components/runtime';
 import { useReduceMotion } from '../../components/StaggerIn';
 import { UiText } from '../../components/Typography';
 import { Icon } from '../../components/Icon';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // Surfaces for content over the camera.
@@ -78,6 +79,7 @@ export function Panel({ children }: { children: React.ReactNode }): React.ReactE
  */
 export function Reassurance({ visible = true }: { visible?: boolean }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const reduceMotion = useReduceMotion();
   const opacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
   useEffect(() => {
@@ -98,7 +100,7 @@ export function Reassurance({ visible = true }: { visible?: boolean }): React.Re
         <Icon name="lock" size={13} color={IMMERSIVE_GLASS.caption} />
         <View style={{ width: 6 }} />
         <UiText variant="bodySmall" color={IMMERSIVE_GLASS.caption} style={{ flexShrink: 1 }}>
-          Your selfie is sent over a secure connection
+          {t('presence.camera.secure')}
         </UiText>
       </Pill>
     </Animated.View>
@@ -118,13 +120,14 @@ export function StepCount({
   total: number;
   visuallyHidden?: boolean;
 }): React.ReactElement {
+  const t = useText();
   if (visuallyHidden) {
     // An empty point of a view: nothing on screen, still read and announced.
     // Not opacity 0, which a screen reader may skip.
     return (
       <View
         accessible
-        accessibilityLabel={`Step ${step} of ${total}`}
+        accessibilityLabel={t('presence.camera.stepCount', { step, total })}
         accessibilityLiveRegion="polite"
         style={{ width: 1, height: 1 }}
       />
@@ -134,7 +137,7 @@ export function StepCount({
     <View style={{ alignItems: 'center' }}>
       <Pill>
         <UiText variant="bodySmall" color={IMMERSIVE_GLASS.text} style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>
-          {`Step ${step} of ${total}`}
+          {t('presence.camera.stepCount', { step, total })}
         </UiText>
       </Pill>
     </View>

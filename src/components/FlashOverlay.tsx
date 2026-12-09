@@ -6,6 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { holePath, type FlashHole } from './flashHoleGeometry';
 import { useVerificationStore } from './runtime';
 import { UiText } from './Typography';
+import { useText } from '../i18n/useText';
 import { spacing } from '../config/theme';
 import { flashOverlayPaint } from '../lib/bright-screen';
 
@@ -157,12 +158,13 @@ function HoldStill({
   /** Dark on the colours, light on the black pause (flashOverlayPaint). */
   color: string;
 }): React.ReactElement {
+  const t = useText();
   const belowHole = hole ? hole.y + (hole.height ?? hole.size) + spacing.xl : 0;
   const top = Math.min(Math.max(belowHole, height * 0.78), height - spacing.xl * 2);
   return (
     <View style={{ position: 'absolute', top, left: 0, width, alignItems: 'center' }}>
       <UiText variant="heading3" color={color} style={{ textAlign: 'center' }}>
-        Hold still
+        {t('presence.position.holdStill')}
       </UiText>
     </View>
   );

@@ -32,7 +32,7 @@ export function NfcReadActions({
           that restarts it. The retry appears only once there is something to
           retry. */}
       {phase === 'failed' ? (
-        <UiButton label="Try scanning the chip again" onPress={onRetry} />
+        <UiButton label={t('nfc.retry')} onPress={onRetry} />
       ) : null}
       {/* Attempt-first: hidden until a failed read (or the reveal timer)
           earns it — see SKIP_REVEAL_MS. Opt-IN, matching Flutter

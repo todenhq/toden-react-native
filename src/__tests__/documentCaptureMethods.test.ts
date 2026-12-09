@@ -8,6 +8,7 @@ import {
   skipsDocumentReview,
 } from '../config/documentCaptureMethods';
 import { documentReviewCopy } from '../components/documentReviewCopy';
+import { defaultText } from '../i18n/translate';
 import { mergeWorkflowConfig, overlayApplicantWorkflow } from '../config/workflowMerge';
 
 // ─── Scan, upload, or both ────────────────────────────────────────────────────
@@ -103,7 +104,7 @@ describe('an upload-only document step never touches the camera', () => {
     // The review components take their words from documentReviewCopy rather
     // than hard-coding the camera's, which an upload-only flow never showed.
     const COMPONENTS = join(__dirname, '..', 'components');
-    for (const file of ['DocumentReview.tsx', 'DocumentReviewSide.tsx', 'DocumentReviewZoom.tsx']) {
+    for (const file of ['DocumentReview.tsx', 'DocumentReviewSide.tsx', 'DocumentViewer.tsx', 'DocumentTile.tsx']) {
       const source = readFileSync(join(COMPONENTS, file), 'utf8');
       expect(source).not.toMatch(/['`>]\s*Retake\b|captured['`]/);
     }
@@ -200,6 +201,7 @@ describe('the review names what the applicant actually did', () => {
 
   it('labels the front preview Replace in upload-only mode and Retake when scanning', () => {
     const step = readFileSync(join(__dirname, '..', 'screens', 'DocumentCaptureStep.tsx'), 'utf8');
-    expect(step).toMatch(/label=\{camera \? t\('common\.retake'\) : 'Replace'\}/);
+    expect(step).toMatch(/label=\{camera \? t\('common\.retake'\) : t\('uploadDocument\.replace'\)\}/);
+    expect(defaultText('uploadDocument.replace')).toBe('Replace');
   });
 });

@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { DashedBorder } from '../../components/DashedBorder';
 import { useTheme } from '../../components/runtime';
 import { spacing } from '../../config/theme';
+import { useText } from '../../i18n/useText';
 import type { LatLng } from '../../lib/map-tiles';
 
 // The SANDBOX map stand-in (the web SDK's preview placeholder, for test
@@ -29,6 +30,7 @@ export function AddressMapStub({
   }, [hasPin]);
 
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       style={{
@@ -43,7 +45,7 @@ export function AddressMapStub({
       <Icon name="map-pin-house" size={32} color={colors.textSecondary} />
       <View style={{ height: spacing.sm }} />
       <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-        Applicants place their pin on a live map here. The map loads only for real users.
+        {t('address.pin.sandboxNote')}
       </UiText>
     </View>
   );

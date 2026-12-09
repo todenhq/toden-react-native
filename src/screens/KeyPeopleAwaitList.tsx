@@ -55,12 +55,14 @@ export function rowsFromServer(people: AwaitingPersonPayload[]): AwaitRow[] {
   }));
 }
 
+// Each section's heading, a text key (the web SDK's keyPeople.await.group.*),
+// shown in capitals.
 const SECTIONS: Array<{ role: string; label: string }> = [
-  { role: 'beneficial_owner', label: 'UBOS' },
-  { role: 'director', label: 'DIRECTORS' },
-  { role: 'signatory', label: 'SIGNATORIES' },
-  { role: 'shareholder', label: 'SHAREHOLDERS' },
-  { role: 'authorized_representative', label: 'REPRESENTATIVES' },
+  { role: 'beneficial_owner', label: 'keyPeople.await.group.ubos' },
+  { role: 'director', label: 'keyPeople.await.group.directors' },
+  { role: 'signatory', label: 'keyPeople.await.group.signatories' },
+  { role: 'shareholder', label: 'keyPeople.await.group.shareholders' },
+  { role: 'authorized_representative', label: 'keyPeople.await.group.representatives' },
 ];
 const KNOWN_ROLES = new Set(SECTIONS.map((s) => s.role));
 
@@ -77,7 +79,7 @@ export function KeyPeopleAwaitList({ rows }: { rows: AwaitRow[] }): React.ReactE
     rows: rows.filter((r) => r.role === role),
   })).filter((g) => g.rows.length > 0);
   const others = rows.filter((r) => !KNOWN_ROLES.has(r.role));
-  if (others.length > 0) groups.push({ label: 'OTHER PEOPLE', rows: others });
+  if (others.length > 0) groups.push({ label: 'keyPeople.await.group.other', rows: others });
 
   const outstanding = rows.filter((r) => r.status === 'pending' || r.status === 'failed').length;
 
@@ -102,9 +104,9 @@ export function KeyPeopleAwaitList({ rows }: { rows: AwaitRow[] }): React.ReactE
           <UiText
             variant="bodySmall"
             color={colors.textMuted}
-            style={{ fontWeight: '600', letterSpacing: 1.2, marginBottom: spacing.xs + 2 }}
+            style={{ fontWeight: '600', letterSpacing: 1.2, marginBottom: spacing.xs + 2, textTransform: 'uppercase' }}
           >
-            {group.label}
+            {t(group.label)}
           </UiText>
           {group.rows.map((row, i) => (
             <StaggerIn key={`${group.label}-${i}`} delayMs={Math.min(entranceIndex++, 8) * 45}>

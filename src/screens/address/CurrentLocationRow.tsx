@@ -70,9 +70,10 @@ export function CurrentLocationRow({
           {t('address.currentLocation.title')}
         </UiText>
         <UiText variant="bodySmall" color={colors.textSecondary} numberOfLines={1}>
-          {hint ?? (locating ? 'Finding your location…' : t('address.currentLocation.hint'))}
+          {hint ?? (locating ? t('address.currentLocation.finding') : t('address.currentLocation.hint'))}
         </UiText>
       </View>
+      {/* Points the way the flow reads: Icon turns it round in a right-to-left language. */}
       <Icon name="chevron-right" size={16} color={colors.textSecondary} />
     </Pressable>
   );
@@ -105,15 +106,15 @@ export function LocateChip({
         onPress={locating ? undefined : onPress}
         disabled={locating}
         accessibilityRole="button"
-        accessibilityLabel="Move the pin to my current location"
+        accessibilityLabel={t('address.locate.label')}
         // Web's `h-10 pl-3 pr-3.5 gap-2 shadow-md`, as Flutter draws it.
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.sm,
           height: 40,
-          paddingLeft: spacing.sm + 4,
-          paddingRight: spacing.md - 2,
+          paddingStart: spacing.sm + 4,
+          paddingEnd: spacing.md - 2,
           borderRadius: radius.full,
           borderWidth: 1,
           borderColor: colors.border,
@@ -131,7 +132,7 @@ export function LocateChip({
           <Icon name="locate" size={16} color={colors.primary} />
         )}
         <UiText variant="bodySmall" style={{ fontWeight: '600' }}>
-          {locating ? 'Finding you…' : t('address.locate.button')}
+          {locating ? t('address.locate.finding') : t('address.locate.button')}
         </UiText>
       </Pressable>
     </View>

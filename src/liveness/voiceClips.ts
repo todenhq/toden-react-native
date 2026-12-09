@@ -23,9 +23,9 @@
 import type * as ExpoAudio from 'expo-audio';
 import type * as ExpoFileSystem from 'expo-file-system';
 
-import { primaryLanguage } from '../config/voiceGuidance';
 import { nativeModulePresent } from '../lib/native-module-present';
 import {
+  clipLanguageOf,
   manifestHasVoice,
   normalisePhrase,
   parseVoiceManifest,
@@ -106,8 +106,13 @@ export interface VoiceClipSource {
   server: string;
   /** The workflow's own Toden voice, e.g. `lyra`: who speaks when the person's country and its neighbours have none. */
   voice?: string;
-  /** BCP-47 tag; clips are chosen by its primary subtag. */
+  /** The language to speak in: the flow's pack code or a BCP-47 tag (clipLanguageOf). */
   language: string;
+  /**
+   * Spoken in when `language` has no Toden voice: the workflow's voice
+   * language (English). Absent where `language` is that language already.
+   */
+  fallbackLanguage?: string;
   /** Who the prompts are for; the voice is chosen from them once the manifest is in (pickVoice). */
   applicant?: VoiceApplicant;
 }
@@ -123,6 +128,7 @@ export class VoiceDownload {
   /** Settles when the manifest and every clip have landed or failed. */
   readonly done: Promise<void>;
   private manifestState: LoadState = 'loading';
+  private chosen: string | null = null;
   private keys = new Map<string, string>();
   private readonly uris = new Map<string, string>();
   private readonly failed = new Set<string>();
@@ -148,6 +154,15 @@ export class VoiceDownload {
   /** The manifest: still coming, in hand with the voice and language, or none to use. */
   get manifest(): LoadState {
     return this.manifestState;
+  }
+
+  /**
+   * Which of the source's languages the clips are in, once the manifest is in:
+   * its `language`, or its `fallbackLanguage` where that has none. Null while
+   * the manifest is coming or when neither has a voice.
+   */
+  get language(): string | null {
+    return this.chosen;
   }
 
   /** Normalised phrase text to clip key, once the manifest is in. */
@@ -184,18 +199,20 @@ export class VoiceDownload {
   }
 
   private async run(fs: FileSystemModule, source: VoiceClipSource, onManifestFailed: () => void): Promise<void> {
-    const { server, language } = source;
+    const { server } = source;
     const manifest = await fetchVoiceManifest(server);
-    const lang = primaryLanguage(language);
-    // Only now is it known who speaks: the manifest says which voices are whose.
-    const voice = manifest ? pickVoice(manifest, source) : null;
-    if (!manifest || !voice || !manifestHasVoice(manifest, voice, lang)) {
+    // Only now is it known who speaks, and in which language: the manifest says
+    // which voices are whose and what each speaks.
+    const pick = manifest ? spokenIn(manifest, source) : null;
+    if (!manifest || !pick) {
       this.manifestState = 'failed';
       onManifestFailed();
       this.changed();
       return;
     }
+    const { voice, lang } = pick;
     this.keys = phraseKeyMap(manifest, lang);
+    this.chosen = pick.language;
     this.manifestState = 'ready';
     this.changed();
     const keys = Object.keys(manifest.phrases[lang] ?? {});
@@ -214,12 +231,26 @@ export class VoiceDownload {
   }
 }
 
+/**
+ * The first of the source's languages a Toden voice speaks, with that voice and
+ * the manifest's key for the language; null when neither has one.
+ */
+function spokenIn(manifest: VoiceManifest, source: VoiceClipSource): { language: string; lang: string; voice: string } | null {
+  for (const language of [source.language, source.fallbackLanguage]) {
+    if (!language) continue;
+    const lang = clipLanguageOf(manifest, language);
+    const voice = lang ? pickVoice(manifest, { ...source, language }) : null;
+    if (lang && voice && manifestHasVoice(manifest, voice, lang)) return { language, lang, voice };
+  }
+  return null;
+}
+
 const downloads = new Map<string, VoiceDownload>();
 
 const downloadKey = (source: VoiceClipSource) => {
   const who = source.applicant;
   const applicant = who ? `${who.choice}:${who.country?.toUpperCase() ?? ''}:${who.seed}:${who.neighbours !== false}` : '';
-  return `${source.server}|${source.voice ?? ''}|${primaryLanguage(source.language)}|${applicant}`;
+  return `${source.server}|${source.voice ?? ''}|${source.language.toLowerCase()}|${source.fallbackLanguage?.toLowerCase() ?? ''}|${applicant}`;
 };
 
 /**
@@ -314,6 +345,17 @@ export class VoiceClips {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * The language the clips are in (VoiceDownload.language): undefined while
+   * the manifest is coming, null when there are none.
+   */
+  language(): string | null | undefined {
+    const download = this.download;
+    if (this.released || !download) return null;
+    if (download.manifest === 'loading') return undefined;
+    return download.language;
   }
 
   /**

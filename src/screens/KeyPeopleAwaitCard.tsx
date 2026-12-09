@@ -8,14 +8,19 @@ import { UiText } from '../components/Typography';
 import { Icon } from '../components/Icon';
 import { CountryFlag } from '../components/CountryFlag';
 import { regionCountryName } from '../config/regions';
+import { keyPersonRoleLabel } from '../config/keyPeople';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import type { AwaitRow } from './KeyPeopleAwaitList';
-import { ROLE_LABELS, statusView } from './KeyPeopleAwaitStatus';
+import { statusView } from './KeyPeopleAwaitStatus';
 
 // One person's card on the KYB "awaiting users" list — split from
 // KeyPeopleAwaitList per the 200-line rule.
 
 export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   const [copied, setCopied] = useState(false);
   const status = statusView(row, colors);
 
@@ -43,7 +48,7 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, minWidth: 0, marginRight: spacing.sm }}>
+        <View style={{ flex: 1, minWidth: 0, marginEnd: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <UiText
               variant="bodyMedium"
@@ -53,7 +58,7 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
               {row.name}
               {row.isApplicant ? (
                 <UiText variant="bodySmall" color={colors.textMuted}>
-                  {'  (you)'}
+                  {`  ${t('keyPeople.await.you')}`}
                 </UiText>
               ) : null}
             </UiText>
@@ -70,16 +75,16 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
                   borderRadius: radius.full,
                   paddingHorizontal: spacing.xs + 4,
                   paddingVertical: 2,
-                  marginLeft: spacing.xs + 2,
+                  marginStart: spacing.xs + 2,
                 }}
               >
                 <Icon name="building-2" size={12} color={colors.textDark} />
                 <UiText
                   variant="bodySmall"
                   color={colors.textDark}
-                  style={{ fontSize: 12, fontWeight: '600', marginLeft: 4 }}
+                  style={{ fontSize: 12, fontWeight: '600', marginStart: 4 }}
                 >
-                  Company
+                  {t('keyPeople.await.company')}
                 </UiText>
               </View>
             ) : null}
@@ -88,7 +93,7 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
             style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}
           >
             <UiText variant="bodySmall" color={colors.textMuted}>
-              {ROLE_LABELS[row.role] ?? 'Key person'}
+              {keyPersonRoleLabel(row.role, t) ?? t('keyPeople.await.roleFallback')}
               {row.pct ? ` · ${row.pct}%` : ''}
               {row.country ? ' · ' : ''}
             </UiText>
@@ -96,7 +101,7 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
               <>
                 <CountryFlag country={row.country} size={14} />
                 <UiText variant="bodySmall" color={colors.textMuted}>
-                  {` ${regionCountryName(row.country)}`}
+                  {` ${regionCountryName(row.country, language)}`}
                 </UiText>
               </>
             ) : null}
@@ -104,8 +109,8 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
           {row.foundInDocuments ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
               <Icon name="file-text" size={13} color={colors.textMuted} />
-              <UiText variant="bodySmall" color={colors.textMuted} style={{ fontSize: 12, marginLeft: 4 }}>
-                Found in your company documents
+              <UiText variant="bodySmall" color={colors.textMuted} style={{ fontSize: 12, marginStart: 4 }}>
+                {t('keyPeople.await.foundInDocuments')}
               </UiText>
             </View>
           ) : null}
@@ -121,9 +126,9 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
           <UiText
             variant="bodySmall"
             color={status.fg}
-            style={{ fontWeight: '700', fontSize: 11, letterSpacing: 0.6 }}
+            style={{ fontWeight: '700', fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' }}
           >
-            {status.label}
+            {t(status.label)}
           </UiText>
         </View>
       </View>
@@ -134,7 +139,7 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
           <Pressable
             onPress={copy}
             accessibilityRole="button"
-            accessibilityLabel={`Copy ${row.name}'s verification link`}
+            accessibilityLabel={t('keyPeople.await.copyLinkFor', { name: row.name })}
             style={{
               flex: 1,
               flexDirection: 'row',
@@ -143,22 +148,22 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
               backgroundColor: colors.primary100,
               borderRadius: radius.full,
               paddingVertical: spacing.sm + 2,
-              marginRight: spacing.sm,
+              marginEnd: spacing.sm,
             }}
           >
             <Icon name={copied ? 'check' : 'copy'} size={15} color={colors.primary} />
             <UiText
               variant="bodySmall"
               color={colors.primary}
-              style={{ fontWeight: '600', marginLeft: 6 }}
+              style={{ fontWeight: '600', marginStart: 6 }}
             >
-              {copied ? 'Copied' : 'Copy link'}
+              {copied ? t('keyPeople.await.copied') : t('keyPeople.await.copyLinkShort')}
             </UiText>
           </Pressable>
           <Pressable
             onPress={share}
             accessibilityRole="button"
-            accessibilityLabel={`Share ${row.name}'s verification link`}
+            accessibilityLabel={t('keyPeople.await.shareLinkFor', { name: row.name })}
             style={{
               flex: 1,
               flexDirection: 'row',
@@ -173,9 +178,9 @@ export function AwaitCard({ row }: { row: AwaitRow }): React.ReactElement {
             <UiText
               variant="bodySmall"
               color={colors.primary}
-              style={{ fontWeight: '600', marginLeft: 6 }}
+              style={{ fontWeight: '600', marginStart: 6 }}
             >
-              Share
+              {t('keyPeople.await.share')}
             </UiText>
           </Pressable>
         </View>

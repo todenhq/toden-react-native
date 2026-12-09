@@ -14,7 +14,7 @@ import { autoReportPresence, shouldAutoReport, wantsBackground } from '../presen
 // companies had not. The SDK now arms background monitoring (on by default)
 // and makes the first report on submit.
 
-const presenceOn = { addressCollection: { presence: { enabled: true } } };
+const presenceOn = { addressCollection: { enabled: true, presence: { enabled: true } } };
 const reported = { reported: true, inside: true, reason: 'reported' as const };
 const armed = { enabled: true, reason: 'enabled' as const };
 
@@ -28,6 +28,14 @@ describe('shouldAutoReport', () => {
     expect(
       shouldAutoReport({ apiKey: 'pk_live_x', userId: 'user_42', addressCollection: { presence: { enabled: false } } }),
     ).toBe(false);
+  });
+
+  it('stays quiet when the address step is switched off, its presence settings kept', () => {
+    // The builder's switch keeps a step's settings for later: enabled false, presence and all.
+    const stepOff = { addressCollection: { enabled: false, presence: { enabled: true } } };
+    expect(shouldAutoReport({ apiKey: 'pk_live_x', userId: 'user_42', ...stepOff })).toBe(false);
+    expect(wantsBackground({ apiKey: 'pk_live_x', userId: 'user_42', ...stepOff })).toBe(false);
+    expect(shouldAutoReport({ apiKey: 'pk_live_x', userId: 'user_42', addressCollection: { presence: { enabled: true } } })).toBe(false);
   });
 
   it('stays quiet without a user reference (no pin was stored under one)', () => {
@@ -45,7 +53,7 @@ describe('wantsBackground', () => {
     expect(
       wantsBackground({
         apiKey: 'pk_live_x', userId: 'user_42',
-        addressCollection: { presence: { enabled: true, background: false } },
+        addressCollection: { enabled: true, presence: { enabled: true, background: false } },
       }),
     ).toBe(false);
   });
@@ -71,7 +79,7 @@ describe('autoReportPresence', () => {
     const enableBackground = jest.fn();
     const report = jest.fn().mockResolvedValue(reported);
     await autoReportPresence(
-      { apiKey: 'pk_live_x', userId: 'user_42', addressCollection: { presence: { enabled: true, background: false } } },
+      { apiKey: 'pk_live_x', userId: 'user_42', addressCollection: { enabled: true, presence: { enabled: true, background: false } } },
       { report, enableBackground },
     );
     expect(enableBackground).not.toHaveBeenCalled();

@@ -16,9 +16,13 @@ import { Icon } from './Icon';
 import { CountryFlag } from './CountryFlag';
 import { DialCodePicker, type DialCodeOption } from './DialCodePicker';
 import { formatNationalNumber } from '../config/phone';
-// Names come from the generated table, NOT Intl.DisplayNames: Hermes may ship
-// without region data, and every row then reads as a bare ISO code.
+// Names come from the generated tables, NOT Intl.DisplayNames: Hermes may ship
+// without region data, and every row then reads as a bare ISO code. The
+// English table decides which countries can be named at all; the name shown
+// is the flow language's (config/regions.ts).
 import { COUNTRY_NAMES } from '../config/countryNames.g';
+import { compareNames, regionCountryName } from '../config/regions';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import { useText } from '../i18n/useText';
 import { offeredPhoneOptions, startingPhoneCountry } from '../lib/phone-countries';
 
@@ -73,6 +77,7 @@ export function PhoneNumberInput({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  const { code: language } = useFlowLanguage();
 
   const offered = countries?.length ? countries.map((c) => c.toUpperCase()).sort().join(',') : '';
   const options = useMemo<DialCodeOption[]>(
@@ -87,13 +92,13 @@ export function PhoneNumberInput({
         .filter((code) => COUNTRY_NAMES[code])
         .map((code) => ({
           code,
-          name: COUNTRY_NAMES[code] as string,
+          name: regionCountryName(code, language),
           dialCode: `+${getCountryCallingCode(code)}`,
         }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+        .sort((a, b) => compareNames(a.name, b.name, language)),
         offered ? offered.split(',') : undefined,
       ),
-    [offered],
+    [offered, language],
   );
   // One country on offer: nothing to choose, so its code is shown fixed.
   const fixed = options.length === 1;
@@ -168,7 +173,7 @@ export function PhoneNumberInput({
           // The one country the workflow offers: its flag and code, fixed.
           <View
             accessible
-            accessibilityLabel={`${selected?.name ?? country} ${selected?.dialCode ?? ''}`}
+            accessibilityLabel={t('general.phone.fixedCode', { country: selected?.name ?? country, code: selected?.dialCode ?? '' })}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
@@ -188,7 +193,7 @@ export function PhoneNumberInput({
         <Pressable
           onPress={disabled ? undefined : () => setOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Country code ${selected?.dialCode ?? ''}`}
+          accessibilityLabel={t('general.phone.codeButton', { code: selected?.dialCode ?? '' })}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -212,7 +217,7 @@ export function PhoneNumberInput({
           <UiInput
             value={national}
             onChangeText={onTyped}
-            placeholder="803 123 4567"
+            placeholder={t('contact.phone.placeholder')}
             keyboardType="phone-pad"
             editable={!disabled}
             autoFocus={autoFocus}

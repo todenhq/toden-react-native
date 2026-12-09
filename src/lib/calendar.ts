@@ -13,6 +13,43 @@ export const MONTH_NAMES = [
 
 export const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 
+/**
+ * Formats with the runtime's Intl in `language`, or null where it cannot (no
+ * Intl, or no data for the language), so the caller keeps the English words.
+ */
+function formatIn(language: string, options: Intl.DateTimeFormatOptions, date: Date): string | null {
+  if (!language || language === 'en') return null;
+  try {
+    const text = new Intl.DateTimeFormat(language, options).format(date);
+    return text.trim() ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The month header ("January 2024") in the flow's `language`; English when left out. */
+export function monthYearLabel(year: number, month0: number, language = 'en'): string {
+  return (
+    formatIn(language, { month: 'long', year: 'numeric' }, new Date(year, month0, 1)) ??
+    `${MONTH_NAMES[month0]} ${year}`
+  );
+}
+
+/** One day's accessible name ("5 January 2024") in the flow's `language`; English when left out. */
+export function dayLabel(year: number, month0: number, day: number, language = 'en'): string {
+  return (
+    formatIn(language, { day: 'numeric', month: 'long', year: 'numeric' }, new Date(year, month0, day)) ??
+    `${day} ${MONTH_NAMES[month0]} ${year}`
+  );
+}
+
+/** The weekday column heads, Sunday first, in the flow's `language`; English when left out. */
+export function weekdayInitials(language = 'en'): readonly string[] {
+  // 1 January 2023 was a Sunday.
+  const days = Array.from({ length: 7 }, (_, i) => formatIn(language, { weekday: 'narrow' }, new Date(2023, 0, 1 + i)));
+  return days.every((d): d is string => d !== null) ? days : WEEKDAY_INITIALS;
+}
+
 export interface CalendarDate {
   year: number;
   /** 0-based, matching Date#getMonth. */

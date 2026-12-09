@@ -9,7 +9,9 @@ import { UiButton } from '../../components/UiButton';
 import { SelfiePreview } from './SelfiePreview';
 import type { SelfieUpload } from './useSelfieUpload';
 import type { LivenessFailureReason } from '../../liveness/types';
-import { SELFIE_CHECK_CHECKING, SELFIE_CHECK_RETAKE, selfieProblemMessage, type SelfieRetakeAdvice } from '../../lib/selfieCaptureCheck';
+import { selfieProblemMessage, type SelfieRetakeAdvice } from '../../lib/selfieCaptureCheck';
+import { defaultText } from '../../i18n/translate';
+import type { TextFn } from '../../i18n/types';
 
 // ---------------------------------------------------------------------------
 // How the liveness step ends, in the sheet.
@@ -24,9 +26,9 @@ import { SELFIE_CHECK_CHECKING, SELFIE_CHECK_RETAKE, selfieProblemMessage, type 
 // ---------------------------------------------------------------------------
 
 /** The finished step, when the person comes back to it. The same wording as
- *  the web and Flutter SDKs. */
-export const SELFIE_DONE_TITLE = 'Selfie already taken';
-export const SELFIE_DONE_BODY = 'You have completed this step. There is nothing more to do here.';
+ *  the web and Flutter SDKs (English; the screens read the keys). */
+export const SELFIE_DONE_TITLE = defaultText('presence.review.doneTitle');
+export const SELFIE_DONE_BODY = defaultText('presence.review.doneDescription');
 
 export function LivenessComplete({
   selfieUri,
@@ -64,32 +66,32 @@ export function LivenessComplete({
         {done ? (
           <View style={{ marginTop: spacing.md, gap: 4 }}>
             <UiText variant="label" style={{ textAlign: 'center', fontWeight: '600' }}>
-              {SELFIE_DONE_TITLE}
+              {t('presence.review.doneTitle')}
             </UiText>
             <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-              {SELFIE_DONE_BODY}
+              {t('presence.review.doneDescription')}
             </UiText>
           </View>
         ) : null}
         {retryInfo && uploading ? (
           <UiText variant="bodySmall" color={colors.warning} style={{ textAlign: 'center', marginTop: spacing.sm }}>
-            {`Upload failed, retrying (${retryInfo.attempt}/${retryInfo.total})`}
+            {t('presence.upload.retryingShort', { attempt: retryInfo.attempt, total: retryInfo.total })}
           </UiText>
         ) : null}
         {advice ? (
           <UiText variant="bodySmall" color={colors.warning} style={{ textAlign: 'center', marginTop: spacing.sm }} accessibilityRole="alert">
-            {selfieProblemMessage(advice.problem)}
+            {selfieProblemMessage(advice.problem, t)}
           </UiText>
         ) : check.pending && !done ? (
           <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center', marginTop: spacing.sm }}>
-            {SELFIE_CHECK_CHECKING}
+            {t('presence.check.checking')}
           </UiText>
         ) : null}
         <View style={{ height: spacing.md }} />
         {uploadError ? (
           // The error message itself is shown as a top toast; keep a retry action.
           <UiButton
-            label="Try Again"
+            label={t('presence.tryAgainButton')}
             // Disabled while the retry is in flight, not spinning — the progress
             // indicator belongs in the selfie frame, where the work is.
             disabled={uploading}
@@ -100,7 +102,7 @@ export function LivenessComplete({
             {done ? null : (
               <View style={{ flex: 1 }}>
                 <UiButton
-                  label={advice ? SELFIE_CHECK_RETAKE : t('common.retake')}
+                  label={advice ? t('presence.check.retake') : t('common.retake')}
                   variant={advice ? 'primary' : 'outline'}
                   leadingIcon="refresh"
                   disabled={uploading}
@@ -132,8 +134,8 @@ export function LivenessComplete({
 }
 
 /** Why a check stopped, in the person's words. */
-export function livenessFailureMessage(reason: LivenessFailureReason | null): string {
-  if (reason === 'timeout') return "Time's up. Let's try again.";
-  if (reason === 'flash_failed') return "We couldn't confirm the check. Let's try again.";
-  return 'Face lost. Please try again.';
+export function livenessFailureMessage(reason: LivenessFailureReason | null, t: TextFn = defaultText): string {
+  if (reason === 'timeout') return t('presence.failed.timeoutRetry');
+  if (reason === 'flash_failed') return t('presence.failed.flashUnconfirmed');
+  return t('presence.failed.faceLost');
 }

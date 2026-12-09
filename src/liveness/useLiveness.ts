@@ -64,13 +64,14 @@ import { PromptTimeline } from './promptTimeline';
 import { ResponseWatch } from './responseWatch';
 import type { FlashResult } from './flashDetector';
 import { useFlashPhase } from './useFlashPhase';
-import { flashOutcome, flashUnmeasurable, FLASH_RETRY_GUIDANCE } from './flashOutcome';
+import { flashOutcome, flashUnmeasurable } from './flashOutcome';
 import { Platform } from 'react-native';
 import { SelfieCandidates, type SelfieShot } from '../lib/selfie-candidates';
 import { SelfieCaptureGate } from '../lib/selfie-capture-gate';
 import type { StillFace } from '../lib/selfie-pick';
 import { captureGuidanceText, facePlacement } from './captureGuidance';
 import { ChallengeCountdown, questionResume } from './questionPause';
+import { colourHoldsStart, type ColourState } from './cameraColour';
 
 // State shape, options and guidance live in ./livenessState, re-exported here.
 export {
@@ -90,11 +91,6 @@ import {
   CHALLENGE_PASSED_MS,
   POSITION_TOO_FAR,
   POSITION_TOO_CLOSE,
-  MULTIPLE_FACES_GUIDANCE,
-  CHALLENGE_PASSED_LINE,
-  FACE_LOST_LINE,
-  FLASH_HOLD_INSTRUCTION,
-  TIMEOUT_LINE,
   isSettled,
   isTerminal,
   positionGuidanceText,
@@ -105,6 +101,12 @@ import {
   type UseLivenessOptions,
   type UseLivenessReturn,
 } from './livenessState';
+import type { TextFn } from '../i18n/types';
+
+/** One of the machine's lines in the workflow's copy and the flow's language (the English without a `t`). */
+function lineIn(tRef: { readonly current: TextFn | undefined }, key: string): string {
+  return (tRef.current ?? defaultText)(key);
+}
 
 export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   const { config, voiceGuidance, voiceServer, voicePerson, recordsAudio = false, announce = true, paused = false } = opts;
@@ -153,6 +155,9 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   // "No lighting warning" is ambiguous until the sampler has actually reported:
   // during warm-up, unknown looks identical to good.
   const lightingSampledRef = useRef(false);
+  // The camera's colour holds the start (liveness/cameraColour.ts). A ref, read
+  // on every face; the screen also gets `noColour` to say why.
+  const colourHoldRef = useRef(false);
   // When a face was last actually seen. The capture gate needs this to refuse a
   // frame with nobody in it.
   const lastFaceSeenRef = useRef<number | null>(null);
@@ -169,7 +174,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   const initialTotalCount = trackerRef.current.totalCount;
 
   const speakerRef = useRef<LivenessSpeaker | null>(null);
-  if (speakerRef.current === null) speakerRef.current = new LivenessSpeaker(voiceGuidance);
+  if (speakerRef.current === null) speakerRef.current = new LivenessSpeaker(voiceGuidance, { flow: opts.spokenLanguage ?? null });
   // Read by the lighting handler, which runs outside render.
   const announceRef = useRef(announce);
   announceRef.current = announce;
@@ -206,6 +211,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     totalCount: initialTotalCount,
     positionGuidance: null,
     lightingGuidance: null,
+    noColour: false,
     multipleFaces: false,
     wrongGesture: false,
     faceDetected: false,
@@ -216,7 +222,10 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const speak = useCallback((text: string) => speakerRef.current?.speak(text), []);
+  const speak = useCallback(
+    (text: string) => speakerRef.current?.speak(text),
+    [],
+  );
 
   // Core picks the gestures, head directions or classic, and the flash
   // colours, one plan per attempt.
@@ -282,12 +291,12 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
         setState((s) =>
           isTerminal(s.phase)
             ? s
-            : { ...s, phase: 'failed', failureReason: 'timeout', instruction: TIMEOUT_LINE },
+            : { ...s, phase: 'failed', failureReason: 'timeout', instruction: lineIn(tRef, 'presence.failed.timeout') },
         ),
     );
   }, []);
 
-  const flash = useFlashPhase(config?.mode, setState);
+  const flash = useFlashPhase(config?.mode, setState, tRef);
   // The retry of an unmeasurable flash, and whether a flash-only check fell
   // back to gestures (flashOutcome.ts). Refs: read inside the flash callback.
   const flashRetriesRef = useRef(0);
@@ -340,7 +349,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
         setState((s) => ({
           ...s,
           phase: 'flash',
-          instruction: FLASH_HOLD_INSTRUCTION,
+          instruction: lineIn(tRef, 'presence.challenge.flash'),
           activeChallenge: null,
           positionGuidance: null,
         }));
@@ -349,7 +358,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       setState((s) => ({
         ...s,
         phase: 'capturing',
-        instruction: 'Hold still…',
+        instruction: lineIn(tRef, 'presence.capture.holdStill'),
         activeChallenge: null,
         positionGuidance: null,
       }));
@@ -387,7 +396,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       ...s,
       phase: 'challenge_passed',
       // Spoken once, by the instruction effect above.
-      instruction: CHALLENGE_PASSED_LINE,
+      instruction: lineIn(tRef, 'presence.challenge.passed'),
       completedCount: s.completedCount + 1,
       timeoutRemaining: 0,
       positionGuidance: null,
@@ -423,8 +432,9 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       if (outcome === 'retry') {
         // Unmeasurable: ask them out of bright light, then a fresh sequence.
         flashRetriesRef.current += 1;
-        setState((s) => (s.phase === 'flash' ? { ...s, instruction: FLASH_RETRY_GUIDANCE } : s));
-        speak(FLASH_RETRY_GUIDANCE);
+        const retryLine = lineIn(tRef, 'presence.flash.retry');
+        setState((s) => (s.phase === 'flash' ? { ...s, instruction: retryLine } : s));
+        speak(retryLine);
         passTimeoutRef.current = setTimeout(() => {
           if (stateRef.current.phase === 'flash') setFlashAttempt((a) => a + 1);
         }, 1500);
@@ -574,7 +584,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
 
       cancelTimer();
       if (kind === 'substituted') {
-        setState((s) => ({ ...s, ...INTEGRITY_FAILED_PATCH }));
+        setState((s) => ({ ...s, ...INTEGRITY_FAILED_PATCH, instruction: lineIn(tRef, 'presence.failed.restart') }));
         return;
       }
 
@@ -632,10 +642,10 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
           setState((s) => ({
             ...s,
             multipleFaces: true,
-            instruction: isSettled(s.phase) ? s.instruction : MULTIPLE_FACES_GUIDANCE,
+            instruction: isSettled(s.phase) ? s.instruction : lineIn(tRef, 'presence.position.multipleFaces'),
             wrongGesture: false,
           }));
-          if (!isSettled(phase)) speak(MULTIPLE_FACES_GUIDANCE);
+          if (!isSettled(phase)) speak(lineIn(tRef, 'presence.position.multipleFaces'));
         }
         return;
       }
@@ -698,18 +708,18 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
           // framing throughout; nothing follows the flash, so it does.
           const verdict = gate.update({
             framed: s.positionGuidance == null,
-            lit: s.lightingGuidance == null,
+            lit: s.lightingGuidance == null && !colourHoldRef.current,
             lightingConfirmed: lightingSampledRef.current,
             now: Date.now(),
           });
-          if (s.positionGuidance) speak(positionGuidanceText(s.positionGuidance));
+          if (s.positionGuidance) speak(positionGuidanceText(s.positionGuidance, tRef.current));
           if (verdict.ready) startNextChallenge();
           return;
         }
         // Advance only at the right distance AND with acceptable lighting,
         // and only after the ready pause: a beat of "Hold still" so the person
         // has settled and is listening when the first gesture is asked for.
-        if (s.positionGuidance == null && s.lightingGuidance == null) {
+        if (s.positionGuidance == null && s.lightingGuidance == null && !colourHoldRef.current) {
           const now = Date.now();
           const ready = readyPauseStep(readyAtRef.current, now);
           readyAtRef.current = ready.readyAt;
@@ -730,7 +740,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
         } else {
           // Out of place: the pause starts again once they are back.
           leaveReadyPause();
-          if (s.positionGuidance) speak(positionGuidanceText(s.positionGuidance));
+          if (s.positionGuidance) speak(positionGuidanceText(s.positionGuidance, tRef.current));
         }
         return;
       }
@@ -742,7 +752,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
           // user to move closer/further (deduped by the speaker), matching Flutter
           // which speaks position guidance whenever it changes, in any phase.
           holdRef.current.reset(); // the hold restarts once the face is back
-          speak(positionGuidanceText(s.positionGuidance));
+          speak(positionGuidanceText(s.positionGuidance, tRef.current));
           return;
         }
         // Block gestures from passing in poor light — the native signals are noisy
@@ -861,7 +871,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       cancelTimer();
       setState((s) => ({ ...s, phase: 'failed', failureReason: 'face_lost', activeChallenge: null, positionGuidance: null }));
       // Said, as web says it; the panel shows its own message.
-      speak(FACE_LOST_LINE);
+      speak(lineIn(tRef, 'presence.failed.faceLost'));
       return;
     }
     leaveReadyPause();
@@ -888,7 +898,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       // The banner stays as it is; its short line is said once when it
       // appears, as web and Flutter do.
       if (guidance != null && guidance !== prev && announceRef.current && !pausedRef.current && !isSettled(phase) && !isTerminal(phase)) {
-        speak(lightingSpokenText(guidance));
+        speak(lightingSpokenText(guidance, tRef.current));
       }
       // During a challenge, pause the per-challenge timer while lighting is poor so
       // the user isn't timed out while moving to better light, and resume when it
@@ -909,6 +919,25 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       }
     },
     [cancelTimer, startTimer, config, speak],
+  );
+
+  const setCameraColour = useCallback(
+    (colour: ColourState) => {
+      // Colour only decides whether the check may START: once it has, the
+      // recording carries the rest to the server's own review.
+      const before = stateRef.current.phase === 'positioning' || stateRef.current.phase === 'loading';
+      const hold = before && colourHoldsStart(colour);
+      const none = before && colour.verdict === 'no_colour';
+      colourHoldRef.current = hold;
+      if (hold) leaveReadyPause();
+      const wasNone = stateRef.current.noColour;
+      setState((s) => (s.noColour === none ? s : { ...s, noColour: none }));
+      // Said once as the notice appears, as the lighting line is.
+      if (none && !wasNone && announceRef.current && !pausedRef.current) {
+        speak((tRef.current ?? defaultText)('general.camera.noColour'));
+      }
+    },
+    [leaveReadyPause, speak],
   );
 
   const markComplete = useCallback(() => {
@@ -965,6 +994,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       totalCount: trackerRef.current.totalCount,
       positionGuidance: null,
       lightingGuidance: null,
+      noColour: false,
       multipleFaces: false,
       wrongGesture: false,
       faceDetected: false,
@@ -988,7 +1018,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     if (!integrityBrokenRef.current) return;
     if (stateRef.current.phase === 'complete') return;
     cancelTimer();
-    setState((s) => ({ ...s, ...INTEGRITY_FAILED_PATCH }));
+    setState((s) => ({ ...s, ...INTEGRITY_FAILED_PATCH, instruction: lineIn(tRef, 'presence.failed.restart') }));
   }, [cancelTimer]);
 
   // ── "Leave verification?" (questionPause.ts) ──────────────────────────────
@@ -1078,6 +1108,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       onNoFace,
       awaitFreshFace,
       setLighting,
+      setCameraColour,
       markComplete,
       setFaceWindow,
       reset,
@@ -1119,7 +1150,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       directionPlanId: () => plannerRef.current.directionPlanId,
       flashColours: () => plannerRef.current.startFlash(),
     }),
-    [state, onFace, onNoFace, awaitFreshFace, setLighting, markComplete, setFaceWindow, reset, reportIntegrityFailure, landSelfieShot, flash, completeFlash, flashAttempt, fellBack, config?.mode, wrongWayCount],
+    [state, onFace, onNoFace, awaitFreshFace, setLighting, setCameraColour, markComplete, setFaceWindow, reset, reportIntegrityFailure, landSelfieShot, flash, completeFlash, flashAttempt, fellBack, config?.mode, wrongWayCount],
   );
 }
 

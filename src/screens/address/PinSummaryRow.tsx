@@ -6,7 +6,6 @@ import { useTheme } from '../../components/runtime';
 import { Icon } from '../../components/Icon';
 import { UiText } from '../../components/Typography';
 import { LineReveal, LineSkeleton } from '../../components/LineSkeleton';
-import { ADDRESS_LINE_PENDING, ADDRESS_LINE_UNAVAILABLE } from '../../lib/address-line';
 import { detailCount } from './DetailsSheet';
 import { useText } from '../../i18n/useText';
 
@@ -41,7 +40,7 @@ export function PinSummaryRow({
   // height, so nothing moves when the words land), and a pin the geocoder had
   // no address for.
   const pending = line === '' && labelling;
-  const title = line === null ? 'No pin placed yet' : line || ADDRESS_LINE_UNAVAILABLE;
+  const title = line === null ? t('address.pin.noPin') : line || t('address.line.unavailable');
 
   return (
     <View
@@ -59,7 +58,7 @@ export function PinSummaryRow({
     >
       <View style={{ flex: 1, minWidth: 0 }}>
         {pending ? (
-          <LineSkeleton label={ADDRESS_LINE_PENDING} variant="bodyMedium" textStyle={{ fontWeight: '600' }} />
+          <LineSkeleton label={t('address.line.pending')} variant="bodyMedium" textStyle={{ fontWeight: '600' }} />
         ) : (
           <LineReveal key={title}>
             <UiText
@@ -74,7 +73,7 @@ export function PinSummaryRow({
         )}
         <UiText variant="bodySmall" color={colors.textSecondary} numberOfLines={1}>
           {count > 0
-            ? `${count} detail${count === 1 ? '' : 's'} added`
+            ? t(count === 1 ? 'address.pin.detailsAdded.one' : 'address.pin.detailsAdded.other', { count })
             : t('address.pin.detailsHint')}
         </UiText>
       </View>

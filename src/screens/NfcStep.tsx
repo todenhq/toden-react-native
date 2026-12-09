@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { chosenDocumentName } from '../config/idTypes';
 
 import { spacing } from '../config/theme';
 import { useFlowState, useVerificationConfig, useVerificationStore, useTheme } from '../components/runtime';
@@ -21,6 +22,8 @@ import { isPassportId } from '../lib/nfcIntro';
 import { NfcReadActions } from './nfc/NfcReadActions';
 import type { NfcReadStage } from '../emrtd';
 import type { MrzScan } from '../mrz/parse';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
 // ---------------------------------------------------------------------------
 // Reading the passport's chip.
@@ -54,6 +57,8 @@ export function NfcStep(): React.ReactElement {
   const config = useVerificationConfig();
   const store = useVerificationStore();
   const { colors } = useTheme();
+  const t = useText();
+  const english = useFlowLanguage().code === 'en';
   const mrz = useFlowState((s) => s.mrzScan);
   const idKey = useFlowState((s) => s.selectedIdType);
   // The explanation comes first: nothing is read, and no camera opens, until
@@ -162,6 +167,11 @@ export function NfcStep(): React.ReactElement {
           ...(aaChallenge ? { aaChallenge } : {}),
           // The iOS sheet names the document in hand (emrtd/stages.ts).
           document: isPassportId(idKey) ? 'passport' : 'card',
+          t,
+          // In English the sheet's last line stays the read's own reason; in
+          // another language that reason is protocol English, so the sheet
+          // ends on the in-app sentence instead, translated.
+          ...(english ? {} : { failureMessage: (err: unknown) => readErrorMessage(err, stageRef.current, t) }),
           onStage: (s) => {
             if (!liveRef.current || seq !== readSeqRef.current) return;
             stageRef.current = s;
@@ -204,7 +214,7 @@ export function NfcStep(): React.ReactElement {
       setSkipRevealed(true);
       // Never the platform's own string — see readErrorMessage. The stage
       // disambiguates a reader that never started from a chip that dropped.
-      setError(readErrorMessage(err, stageRef.current));
+      setError(readErrorMessage(err, stageRef.current, t));
       // Console ONLY — a stack trace on a KYC screen reads as a crash to the
       // person holding the passport, and dev builds are exactly where real
       // documents get tested. The friendly message above is the UI.
@@ -215,7 +225,7 @@ export function NfcStep(): React.ReactElement {
     } finally {
       if (seq === readSeqRef.current) readingRef.current = false;
     }
-  }, [mrz, store, advance, idKey]);
+  }, [mrz, store, advance, idKey, t, english]);
 
   // Start the read as soon as the intro's Continue is pressed.
   //
@@ -244,6 +254,7 @@ export function NfcStep(): React.ReactElement {
   if (phase === 'done' && result) {
     return (
       <NfcSuccessPanel
+        documentName={chosenDocumentName(idKey, t)}
         result={result}
         mrz={mrz}
         onContinue={advance}

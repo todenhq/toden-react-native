@@ -12,6 +12,16 @@ export interface VerificationTextsConfig {
    */
   texts?: WorkflowTexts;
 
-  /** The language texts are shown in (BCP-47, e.g. `en`, `fr`). Default `en`. */
+  /**
+   * The language the flow is shown in: a supported code (`fr`, `pt-BR`), or
+   * `auto` for the device's own. Unset keeps English. A workflow may set it;
+   * this prop wins over the workflow's.
+   */
   language?: string;
+
+  /**
+   * Lets the person change the language on the first screen. A workflow may
+   * set it; this prop wins over the workflow's. Default off.
+   */
+  languageSelector?: boolean;
 }

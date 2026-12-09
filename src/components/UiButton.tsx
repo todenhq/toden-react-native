@@ -120,11 +120,11 @@ export function UiButton({
         // truncated by a branding choice, hence the shrink-to-fit as well.
         <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
           {leadingIcon ? (
-            <View style={{ marginRight: 8 }}>
+            <View style={{ marginEnd: 8 }}>
               <Icon name={leadingIcon} size={18} color={effectiveFg} />
             </View>
           ) : leading ? (
-            <View style={{ marginRight: 8 }}>{leading}</View>
+            <View style={{ marginEnd: 8 }}>{leading}</View>
           ) : null}
           <UiText
             variant="button"

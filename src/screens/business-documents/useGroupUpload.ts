@@ -3,12 +3,14 @@ import { useCallback, useState } from 'react';
 import { useFlowState, useVerificationStore } from '../../components/runtime';
 import { withRetry } from '../../services/retry';
 import { compressDocumentImage } from '../../services/mediaCompress';
+import type { UploadCapture } from '../../services/api-types';
 import { withGroupUpload, type BusinessDocumentGroup } from '../../config/businessDocumentGroups';
 import { useBusinessDocumentAttach, type AttachableSlot } from '../useBusinessDocumentAttach';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './copy';
+import { useText } from '../../i18n/useText';
 import { readsDocumentPeople } from '../../config/documentPeople';
 import { useVerificationConfig } from '../../components/runtime';
 import { recordUploadFailure } from '../../lib/step-log';
+import { uploadRefusalText } from '../../services/uploadErrors';
 
 // ---------------------------------------------------------------------------
 // Uploading and removing a group's document. Each file uploads at once (type
@@ -33,6 +35,7 @@ export function groupSlot(group: BusinessDocumentGroup): GroupSlot {
 export function useGroupUpload() {
   const store = useVerificationStore();
   const config = useVerificationConfig();
+  const t = useText();
   const uploads = useFlowState((s) => s.businessApplication.documents);
   /** The group whose file is uploading. */
   const [uploading, setUploading] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export function useGroupUpload() {
   }, [store, config]);
 
   const attach = useCallback(
-    async (slot: GroupSlot, uri: string, mimeType: string | undefined, name: string, size?: number) => {
+    async (slot: GroupSlot, uri: string, mimeType: string | undefined, name: string, capture: UploadCapture, size?: number) => {
       setUploading(slot.group.key);
       setError(null);
       try {
@@ -81,7 +84,7 @@ export function useGroupUpload() {
         const isPdf = (mimeType ?? '').toLowerCase().startsWith('application/pdf');
         const finalUri = isPdf ? uri : await compressDocumentImage(uri).catch(() => uri);
         const mediaId = await withRetry(() =>
-          store.getState().api.upload({ uri: finalUri, type: mimeType, name }, 'business_document'),
+          store.getState().api.upload({ uri: finalUri, type: mimeType, name }, 'business_document', { capture }),
         );
         // Preview details ride the RECORD so the thumbnail survives leaving
         // the step; screen-local state dies with the component.
@@ -97,14 +100,14 @@ export function useGroupUpload() {
           }),
         );
         readPeople(slot.group, mediaId);
-      } catch {
+      } catch (e) {
         recordUploadFailure('business_document');
-        setError(COPY.errorUpload);
+        setError(uploadRefusalText(e, t('business.documents.errorUpload'), t));
       } finally {
         setUploading(null);
       }
     },
-    [store, readPeople],
+    [store, readPeople, t],
   );
 
   const pickers = useBusinessDocumentAttach<GroupSlot>(attach, setError);

@@ -51,7 +51,7 @@ describe('savePresenceToken', () => {
 });
 
 describe('keepPresenceToken', () => {
-  const presence = { userId: 'user_flow', addressCollection: { presence: { enabled: true } } };
+  const presence = { userId: 'user_flow', addressCollection: { enabled: true, presence: { enabled: true } } };
 
   it('stores it for a presence flow', async () => {
     savePresencePin('user_flow', pin);

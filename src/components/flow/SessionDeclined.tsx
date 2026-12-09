@@ -4,6 +4,7 @@ import { declinedScreenCopy, type DeclinedSession } from '../../lib/session-decl
 import { safeReportError } from '../../services/errors';
 import { VerificationError } from '../../types/verification';
 import { SessionEnded } from './SessionCancelled';
+import { useText } from '../../i18n/useText';
 
 /**
  * Fire `onError` with `session_declined` ONCE, the first time the run is
@@ -36,6 +37,7 @@ export function SessionDeclined({
   declined: DeclinedSession;
   onClose: () => void;
 }): React.ReactElement {
-  const { title, body } = declinedScreenCopy(declined);
+  const t = useText();
+  const { title, body } = declinedScreenCopy(declined, t);
   return <SessionEnded title={title} body={body} onClose={onClose} />;
 }

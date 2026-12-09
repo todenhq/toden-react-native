@@ -2,7 +2,7 @@ import type { VerificationOutcome } from './result-wait';
 import type { BiometricCopyText } from '../config/biometricOptions';
 import { defaultText } from '../i18n/translate';
 import type { TextFn } from '../i18n/types';
-import { CANCELLED_TITLE, DEFAULT_CANCELLED_MESSAGE } from './session-cancelled';
+import { CANCELLED_MESSAGE_KEY, CANCELLED_TITLE_KEY } from './session-cancelled';
 
 // ─── What the terminal screens say ──────────────────────────────────────────
 //
@@ -45,7 +45,10 @@ export function describeWaiting(
   const keys = waitingKeysFor(opts.scope, opts.waitsForResult);
   const title = t(keys.title, undefined, opts.override?.title);
   if (opts.retry) {
-    return { title, description: `Connection issue, retrying (${opts.retry.attempt}/${opts.retry.total}).` };
+    return {
+      title,
+      description: t('result.submitting.retrying', { attempt: opts.retry.attempt, total: opts.retry.total }),
+    };
   }
   return { title, description: t(keys.description, undefined, opts.override?.description) };
 }
@@ -89,11 +92,14 @@ function screen(t: TextFn, keys: ScreenKeys, override?: BiometricCopyText | null
  *  decline or an error when it sent one; it is written for the applicant.
  *  `copy` is the org's own words for the two verdict screens: on a decline
  *  its description wins even over the server's reason, since the org chose
- *  to say that (as does the workflow's own text for that description). */
+ *  to say that (as does the workflow's own text for that description).
+ *  `stock` is the SDK's own words in the flow's language (useStockText), so
+ *  a translated default is not taken for the workflow's own. */
 export function describeOutcome(
   outcome: VerificationOutcome,
   copy?: { verified?: BiometricCopyText | null; declined?: BiometricCopyText | null },
   t: TextFn = defaultText,
+  stock: TextFn = defaultText,
 ): ResultCopy {
   if (outcome.kind === 'timeout') return { tone: 'info', ...screen(t, OUTCOME_KEYS.timeout) };
   switch (outcome.status) {
@@ -103,7 +109,7 @@ export function describeOutcome(
       const words = screen(t, OUTCOME_KEYS.declined, copy?.declined);
       const orgChose =
         Boolean(copy?.declined?.description) ||
-        words.description !== defaultText(OUTCOME_KEYS.declined.description);
+        words.description !== stock(OUTCOME_KEYS.declined.description);
       return { tone: 'error', title: words.title, description: orgChose ? words.description : (outcome.reason ?? words.description) };
     }
     case 'in_review':
@@ -111,15 +117,15 @@ export function describeOutcome(
     case 'cancelled':
       return {
         tone: 'error',
-        title: CANCELLED_TITLE,
+        title: t(CANCELLED_TITLE_KEY),
         // The status reason is the checks' finding, never why it was stopped.
-        description: DEFAULT_CANCELLED_MESSAGE,
+        description: t(CANCELLED_MESSAGE_KEY),
       };
     case 'error':
       return {
         tone: 'error',
-        title: 'Something went wrong',
-        description: outcome.reason ?? "We couldn't complete your check. Please try again in a moment.",
+        title: t('result.faceCheck.error.title'),
+        description: outcome.reason ?? t('result.faceCheck.error.description'),
       };
     default:
       return { tone: 'info', ...screen(t, OUTCOME_KEYS.submitted) };

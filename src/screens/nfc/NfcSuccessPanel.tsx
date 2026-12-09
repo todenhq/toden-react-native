@@ -8,6 +8,7 @@ import { UiButton } from '../../components/UiButton';
 import { StaggerIn } from '../../components/StaggerIn';
 import { Icon } from '../../components/Icon';
 import { useText } from '../../i18n/useText';
+import { inSentence } from '../../components/readyPrimerContent';
 import { useChipPortrait } from './useChipPortrait';
 import { NfcScannedSummary } from './NfcScannedSummary';
 import { parseDg1, type EmrtdReadResult } from '../../emrtd';
@@ -27,6 +28,7 @@ import type { MrzScan } from '../../mrz/parse';
 // ---------------------------------------------------------------------------
 
 export function NfcSuccessPanel({
+  documentName,
   result,
   mrz,
   onContinue,
@@ -34,6 +36,8 @@ export function NfcSuccessPanel({
 }: {
   result: EmrtdReadResult;
   mrz: MrzScan | null;
+  /** The chosen ID's short name: "These details come from your passport’s secure chip." */
+  documentName?: string;
   onContinue: () => void;
   onRescan: () => void;
 }): React.ReactElement {
@@ -75,7 +79,7 @@ export function NfcSuccessPanel({
             {portrait ? (
               <Image
                 source={{ uri: portrait }}
-                accessibilityLabel="Photo from the document's chip"
+                accessibilityLabel={t('nfc.success.portrait')}
                 style={{
                   width: PORTRAIT - 2 * RING_GAP,
                   height: PORTRAIT - 2 * RING_GAP,
@@ -107,7 +111,7 @@ export function NfcSuccessPanel({
             <View
               style={{
                 position: 'absolute',
-                right: 2,
+                end: 2,
                 bottom: 2,
                 width: BADGE,
                 height: BADGE,
@@ -128,13 +132,15 @@ export function NfcSuccessPanel({
         <View style={{ height: spacing.lg }} />
         <StaggerIn delayMs={160}>
           <UiText variant="heading1" accessibilityRole="header" style={{ textAlign: 'center' }}>
-            Chip read
+            {t('nfc.chipRead')}
           </UiText>
         </StaggerIn>
         <View style={{ height: spacing.sm }} />
         <StaggerIn delayMs={260}>
           <UiText variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-            {holder ? 'These details come from your document’s secure chip.' : 'The secure chip in your document was read.'}
+            {holder
+              ? t('nfc.success.fromChip', { document: inSentence(documentName ?? t('idType.name.document')) })
+              : t('nfc.success.read', { document: inSentence(documentName ?? t('idType.name.document')) })}
           </UiText>
         </StaggerIn>
 
@@ -158,8 +164,7 @@ export function NfcSuccessPanel({
             >
               <Icon name="alert" size={18} color={colors.warning} />
               <UiText variant="bodySmall" color={colors.textDark} style={{ flex: 1 }}>
-                The document&#8217;s security file could not be read, so the chip data cannot be fully verified. You can
-                scan again or continue.
+                {t('nfc.success.noSecurityFile')}
               </UiText>
             </View>
           </StaggerIn>
@@ -182,7 +187,7 @@ export function NfcSuccessPanel({
           {!result.sod ? (
             <>
               <View style={{ height: spacing.sm }} />
-              <UiButton label="Scan again" variant="ghost" onPress={onRescan} />
+              <UiButton label={t('nfc.success.scanAgain')} variant="ghost" onPress={onRescan} />
             </>
           ) : null}
         </View>

@@ -3,6 +3,7 @@ import { businessKey } from '../i18n/business-variants';
 import type { TextFn } from '../i18n/types';
 import type { DocumentCapturePhase } from '../store/state';
 import { supportingDocumentsIntro } from '../lib/supportingDocumentsIntro';
+import { inSentence } from './readyPrimerContent';
 
 // ---------------------------------------------------------------------------
 // The sheet header's words for the steps whose header is fixed copy. The
@@ -41,9 +42,10 @@ export const applicantRoleMeta = (t: TextFn = defaultText): HeaderCopy => ({
   description: t('business.applicant.description'),
 });
 
-export const nfcMeta = (t: TextFn = defaultText): HeaderCopy => ({
-  title: t('nfc.title'),
-  description: t('nfc.description'),
+/** The chip step names the document it reads: "Scan Passport Chip". */
+export const nfcMeta = (t: TextFn = defaultText, document = t('idType.name.document')): HeaderCopy => ({
+  title: t('nfc.title', { document }),
+  description: t('nfc.description', { document: inSentence(document) }),
 });
 
 /** The line under the title counts what the flow actually asks for. */
@@ -86,7 +88,7 @@ export function proofOfAddressMeta(
       ? t(nameNeeded ? 'proofOfAddress.description.business' : 'proofOfAddress.description.noName.business', {
           days: maxAgeDays,
         })
-      : `Upload a document that shows your ${nameNeeded ? 'name and home address' : 'home address'}, issued within the last ${maxAgeDays} days.`,
+      : t(nameNeeded ? 'proofOfAddress.description' : 'proofOfAddress.description.noName', { days: maxAgeDays }),
   };
 }
 

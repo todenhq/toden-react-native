@@ -295,3 +295,42 @@ describe('runCaptureChecks never blocks the flow', () => {
     expect(captureCheckProblems(results)).toEqual([]);
   });
 });
+
+// ─── The holder's nationality (kyc-core docs/VOICE_GUIDANCE.md, "Who speaks", 2026-12-08) ─
+
+describe("the holder's nationality from the capture check", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { holderNationality, runCaptureChecks: run } = require('../lib/documentCaptureCheck') as typeof import('../lib/documentCaptureCheck');
+  const card: DocumentCaptureCheckRequest = { mediaId: 'med_1', side: 'back', country: 'CI', idType: 'residence-card' };
+
+  it('keeps a real ISO-2 code from any side, upper case', async () => {
+    const results = await run([card], async () => ({ side: 'back', face: null, barcode: null, country: true, nationality: 'ng' }));
+    expect(holderNationality(results)).toBe('NG');
+  });
+
+  it('keeps nothing from an older server, or from an answer that is not a country code', async () => {
+    expect(holderNationality(await run([card], async () => ({ side: 'back', face: null, barcode: null })))).toBeNull();
+    expect(holderNationality(await run([card], async () => ({ side: 'back', face: null, barcode: null, nationality: 'Nigerian' })))).toBeNull();
+  });
+
+  it('is what the liveness voice is matched to, before the country of the document', () => {
+    const source = readFileSync(join(__dirname, '../screens/LivenessStep.tsx'), 'utf8');
+    expect(source).toContain('s.holderNationality ?? s.selectedCountry ?? s.config.country');
+  });
+});
+
+describe('a blurry document (2026-12-08)', () => {
+  // The verification fails a document too blurry to read, so it is taken
+  // again before submitting, with no way past it.
+  it('asks for a retake after a cut-off document, and never lets it through', () => {
+    const problems = captureCheckProblems([{ side: 'front', face: null, barcode: null, complete: false, sharp: false }]);
+    expect(problems.map((p) => p.kind)).toEqual(['not_complete', 'blurry']);
+    expect(canContinueAnyway([{ side: 'front', kind: 'blurry' }])).toBe(false);
+    expect(captureProblemMessage('blurry')).toMatch(/blurry/);
+    expect(captureRejectionDetail('blurry')).toBe('blur');
+  });
+
+  it('says nothing when the server did not measure the focus', () => {
+    expect(captureCheckProblems([{ side: 'front', face: null, barcode: null }])).toEqual([]);
+  });
+});

@@ -9,6 +9,7 @@ import { Icon } from '../../components/Icon';
 import { withAlpha } from '../../components/UiAlert';
 import { documentReviewCopy } from '../../components/documentReviewCopy';
 import { useText } from '../../i18n/useText';
+import { useFlowLanguage } from '../../i18n/useFlowLanguage';
 import { regionCountryName } from '../../config/regions';
 import { createExitQueue } from '../../components/viewfinder/photoMode';
 import {
@@ -88,6 +89,8 @@ export function CaptureCheckNotice({
   // retake opens the camera's own modal, which iOS refuses while this one is
   // still leaving (the same queue the photo camera and Leave use).
   const exits = useRef(createExitQueue(Platform.OS === 'ios')).current;
+  const t = useText();
+  const language = useFlowLanguage().code;
   const layout = captureNoticeLayout(problems, sheetOpen);
 
   if (layout.inline === 'alert') {
@@ -103,14 +106,14 @@ export function CaptureCheckNotice({
     );
   }
 
-  const noun = captureDocumentNoun(idType);
+  const noun = captureDocumentNoun(idType, t);
   const detectedCountry = detectedIssuingCountry(problems);
   const changeCountry = offersChangeCountry(problems, onChangeCountry !== null) ? onChangeCountry : null;
   const countries = {
     pickedCountry,
-    pickedName: pickedCountry ? regionCountryName(pickedCountry) : '',
+    pickedName: pickedCountry ? regionCountryName(pickedCountry, language) : '',
     detectedCountry,
-    detectedName: detectedCountry ? regionCountryName(detectedCountry) : null,
+    detectedName: detectedCountry ? regionCountryName(detectedCountry, language) : null,
   };
   const copy = wrongCountryCopy({
     noun,
@@ -119,7 +122,7 @@ export function CaptureCheckNotice({
     canSwitch: switchCountry !== null,
     canChangeCountry: changeCountry !== null,
     uploadOnly,
-  });
+  }, t);
   const closeThen = (action: () => void) => () => exits.leave(() => setSheetOpen(false), action);
 
   return (
@@ -163,9 +166,9 @@ function CaptureProblemAlert({
   const title = t('uploadDocument.check.title');
   const continueAnyway = t('common.continueAnyway');
   // Once per kind: two sides with the same problem need one sentence, not two.
-  const messages = [...new Set(problems.map((p) => captureProblemMessage(p.kind)))];
+  const messages = [...new Set(problems.map((p) => captureProblemMessage(p.kind, '', t)))];
   const sides = captureRetakeSides(problems);
-  const copy = documentReviewCopy(uploadOnly ? 'upload' : 'scan', true);
+  const copy = documentReviewCopy(uploadOnly ? 'upload' : 'scan', true, t);
   // The brand amber is a fill colour: on the light tint it is unreadable as
   // text, so the light theme takes a darker amber ink. On the dark tint the
   // amber itself reads well.
@@ -179,7 +182,7 @@ function CaptureProblemAlert({
         accessible
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`${title}. ${messages.join(' ')}`}
+        accessibilityLabel={t('uploadDocument.check.alertAccessibility', { title, messages: messages.join(' ') })}
         style={{
           flexDirection: 'row',
           alignItems: 'flex-start',
@@ -217,10 +220,10 @@ function CaptureProblemAlert({
       {sides.map((side, i) => (
         <UiButton
           key={side}
-          label={captureRetakeLabel(side, uploadOnly)}
+          label={captureRetakeLabel(side, uploadOnly, t)}
           variant={i === 0 ? 'primary' : 'outline'}
           leadingIcon="refresh"
-          accessibilityLabel={copy.redoAccessibility(side === 'front' ? 'Front' : 'Back')}
+          accessibilityLabel={copy.redoAccessibility(side)}
           onPress={() => onRetake(side)}
         />
       ))}
@@ -229,7 +232,7 @@ function CaptureProblemAlert({
           label={continueAnyway}
           variant="outline"
           accessibilityLabel={continueAnyway}
-          accessibilityHint="Carries on with these photos as they are"
+          accessibilityHint={t('uploadDocument.check.continueAnywayHint')}
           onPress={onContinueAnyway}
         />
       ) : null}

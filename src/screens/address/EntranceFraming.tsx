@@ -62,7 +62,7 @@ export function EntrancePlaceholder({
       >
         <Icon name="landmark" size={32} color={`${colors.textSecondary}99`} />
         <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center', maxWidth: 288 }}>
-          Applicants pan real street imagery to frame their entrance here. It loads only for real users.
+          {t('address.entrance.sandboxNote')}
         </UiText>
       </View>
     </StickyActions>

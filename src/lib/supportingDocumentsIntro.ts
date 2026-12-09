@@ -30,10 +30,10 @@ export function supportingDocumentsIntro(
   if (required === total) {
     return total === 1
       ? t('supportingDocuments.intro.required.one')
-      : `We need all ${total} of these documents to continue. Upload one for each item below.`;
+      : t('supportingDocuments.intro.required.all', { total });
   }
 
   // Mixed, and the only case where the asterisk earns its place on the screen.
   // The noun agrees with the TOTAL, which is always two or more here.
-  return `We need ${required} of these ${total} documents to continue, marked with *. Upload the others if you have them.`;
+  return t('supportingDocuments.intro.mixed', { required, total });
 }

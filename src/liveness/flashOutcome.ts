@@ -1,5 +1,6 @@
 import type { FlashResult } from './flashDetector';
 import type { LivenessMode } from './types';
+import { defaultText } from '../i18n/translate';
 
 // ---------------------------------------------------------------------------
 // What to do once a flash (screen-reflection) sequence has run.
@@ -22,7 +23,8 @@ export type FlashOutcome = 'pass' | 'retry' | 'accept_gestures' | 'fallback_gest
 
 export const FLASH_INCONCLUSIVE_RETRIES = 1;
 
-export const FLASH_RETRY_GUIDANCE = 'Move away from bright light and hold still';
+/** The English of the line asking for another flash (the machine reads `presence.flash.retry` through `t`). */
+export const FLASH_RETRY_GUIDANCE = defaultText('presence.flash.retry');
 
 /** No flash in the run could be measured (every one drowned, or none ran). */
 export function flashUnmeasurable(result: Pick<FlashResult, 'total' | 'inconclusive'>): boolean {

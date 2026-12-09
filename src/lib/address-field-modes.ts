@@ -1,5 +1,7 @@
 import type { AddressCollectionConfig } from '../types/workflow';
 import type { AddressState } from '../store/state';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // Per-field modes for the typed details-sheet fields — the CLIENT MIRROR of
 // the server's lib/workflows/address-fields.ts (kyc-core) and of the web
@@ -25,17 +27,6 @@ export const ADDRESS_FIELD_KEYS = [
 ] as const;
 export type AddressFieldKey = (typeof ADDRESS_FIELD_KEYS)[number];
 export type AddressFieldMode = 'off' | 'optional' | 'required';
-
-export const ADDRESS_FIELD_LABELS: Record<AddressFieldKey, string> = {
-  propertyName: 'Building name',
-  propertyNumber: 'House or flat number',
-  street: 'Street name',
-  unit: 'Unit',
-  neighbourhood: 'Neighbourhood',
-  city: 'City',
-  state: 'State',
-  postcode: 'Area code',
-};
 
 const MODES: readonly string[] = ['off', 'optional', 'required'];
 function isAddressFieldMode(value: unknown): value is AddressFieldMode {
@@ -90,9 +81,21 @@ export function missingRequiredAddressFields(
   );
 }
 
+/** Each field's name inside a sentence (lower case in English), by key. */
+const FIELD_NAME_KEYS: Record<AddressFieldKey, string> = {
+  propertyName: 'address.fieldName.propertyName',
+  propertyNumber: 'address.fieldName.propertyNumber',
+  street: 'address.fieldName.street',
+  unit: 'address.fieldName.unit',
+  neighbourhood: 'address.fieldName.neighbourhood',
+  city: 'address.fieldName.city',
+  state: 'address.fieldName.state',
+  postcode: 'address.fieldName.postcode',
+};
+
 /** The nudge under Continue when required fields are still blank. */
-export function missingFieldsNudge(missing: AddressFieldKey[]): string {
-  return `This flow needs: ${missing.map((k) => ADDRESS_FIELD_LABELS[k].toLowerCase()).join(', ')}.`;
+export function missingFieldsNudge(missing: AddressFieldKey[], t: TextFn = defaultText): string {
+  return t('address.missingFields', { fields: missing.map((k) => t(FIELD_NAME_KEYS[k])).join(', ') });
 }
 
 /**

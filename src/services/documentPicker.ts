@@ -8,7 +8,9 @@
  * degrades to photo-only where it is unavailable, matching the null-degrade
  * posture the platform uses for every other optional native dependency.
  */
-import { UPLOAD_HINT, UPLOAD_HINT_PHOTOS } from '../config/uploadLimits';
+import { uploadHint } from '../config/uploadLimits';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 import { nativeModulePresent } from '../lib/native-module-present';
 
 export type DocumentPickerModule = typeof import('expo-document-picker');
@@ -25,8 +27,8 @@ export function documentPickerAvailable(lookup?: NativeLookup): boolean {
 }
 
 /** The line under a drop zone, saying only what this build can actually attach. */
-export function documentUploadHint(lookup?: NativeLookup): string {
-  return documentPickerAvailable(lookup) ? UPLOAD_HINT : UPLOAD_HINT_PHOTOS;
+export function documentUploadHint(lookup?: NativeLookup, t: TextFn = defaultText): string {
+  return uploadHint(t, !documentPickerAvailable(lookup));
 }
 
 export function loadDocumentPicker(): DocumentPickerModule | null {

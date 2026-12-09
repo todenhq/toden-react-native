@@ -1,5 +1,51 @@
 # Changelog
 
+## 4.8.0
+
+No breaking API changes. Things to check in your integration:
+
+- **The flow speaks 59 languages.** `language` now shows the whole flow in that language, not only your custom texts: a supported code (`fr`, `pt-BR`, `ar`) or `auto` for the device's own. A new `languageSelector` prop adds a language button to the header. A workflow may set both; your props win. New exports: `SUPPORTED_LANGUAGES`, `AUTO_LANGUAGE`, `matchLanguage`, `isRightToLeft`, `loadLanguagePack` and the `SupportedLanguage` and `LanguagePack` types.
+- **Languages are downloaded, not bundled.** The language in use is fetched from Toden when the flow opens, kept on the device and checked for a newer version; the flow waits for it for at most 3 seconds, then opens in English. Your app's size does not grow with the languages. `expo-localization`, when your app has it, lets `auto` read the device's region.
+- **The ID's country is no longer picked from the visitor's location.** On a flow that offers several countries, the country row opens on the country your app passed, else the country of the phone number it passed, else the workflow's primary country. The IP and the device's region only suggest. If your flow relied on the location to fill it in, pass `country`.
+- **Two customisable texts now name the document.** The chip step's `nfc.title` and `nfc.description` take a `{document}` placeholder, filled with the chosen ID ("Scan Passport Chip"). A workflow's own wording for them is shown as written; add `{document}` to it to name the document too. Many texts that were fixed in English are now translated; they are not in the customisable list.
+- The submission now carries the language the flow was shown in (`metadata.device.flowLanguage`).
+
+**Deploy note for Toden:** this needs the Toden server release that ships with it. Against an older server it degrades safely: languages other than English are not downloaded (the flow shows English), the voice speaks English, a blurry document is not asked for again, the language is not recorded, each document's capture method is not recorded, Toden's selfie check does not ask again for a black and white selfie (the SDK's own camera check still runs), and a password-locked PDF is not refused at upload. Toden can switch the camera colour check off, for everyone or for one organisation, without a release.
+
+### Added
+
+- **The flow in 59 languages.** Every screen, sheet and message, and the names of countries and IDs, are shown in the chosen language; Arabic and the other right-to-left languages are laid out from the right.
+- **A language button in the header**, a globe beside the language's code (`EN`, `PT-BR`), on every screen but the full-screen cameras, opening a searchable list of every language.
+- **The liveness voice speaks the flow's language**, with a voice matched to the language's region; where there is none, the device's own voice in that language, else English as before. Where the document names a holder's nationality other than its own country (a residence card held by a foreign national), the voice is matched to the holder's.
+- **A blurry document photo is taken again before submitting.** When the capture check reads a photo as too blurry to read, the person is asked to retake it, after a cut-off document and with no way past it. The verification would otherwise fail on it after it was charged.
+- **Suggested countries for the ID.** The country sheet lists the likely countries first, each tagged Suggested: the country your app passed, the phone number's, the workflow's primary country, the visitor's location and the device's region, at most three.
+- **A camera showing no colour is refused before the liveness and before a document photo.** An infrared camera or a black and white picture cannot be checked for liveness or matched against a colour ID, so the check waits and says, in the flow's language, to turn on a light or switch to another camera, and goes on by itself once the picture has colour. It is recorded as `camera_no_colour` on the session's journey. A selfie Toden's check reads as black and white is asked for again with the same sentence, and Continue anyway is offered only after two retakes, as for a selfie with no face.
+- **Camera or file, for each document.** The SDK now tells Toden whether each document was scanned with the camera or uploaded from a file (the ID's sides, proof of address, supporting and company documents, and the address photo), shown on the result.
+
+### Changed
+
+- **A closer, sharper selfie.** The liveness camera is drawn a little larger behind the window, so a face that fills the window is at a distance the front camera focuses at, and a face may now fill the window without being told to move back. People no longer have to hold the phone far away.
+- **The selfie review shows the face where it was taken.** The photo is drawn exactly where and as large as the camera drew it, instead of moving the face to the window's centre.
+- **The ID's country opens on the person's own country, or empty.** See the integration note above. On the country step of a flow that keeps it separate, no row is marked before a pick, the suggested countries sit at the top, and the country your app passed is no longer marked as chosen.
+- **The picture before the document camera** spans the column, its corner marks in line with the card and button under it.
+- **The header's controls** sit in one soft capsule, and the consent screen's header is as tall as the other SDKs'.
+- **The check and chip screens name the document.** "Checking your passport" while a photo is checked, "Scan Passport Chip" and "Hold your passport flat…" on the chip step, and "These details come from your passport's secure chip" after it, instead of the word "document", in every language.
+- **Document photos are shown as cards, with a viewer to zoom and turn them.** Every captured or uploaded document (the ID's sides, proof of address, supporting and company documents, the entrance photo) is drawn at the document's own shape with an ID card's corners, its side named above it, as on the result in the console. Tapping it opens a viewer to zoom (pinch, double-tap or the buttons) and to turn the picture a quarter at a time; turning it changes only the view, never the photo sent. A two-sided ID is reviewed as one large card with a Front / Back tab; switching sides, by the tab or a sideways flick on the card, turns the card over as the scan does. Retake names the side shown, and a side the check wants again is marked on its tab.
+
+### Fixed
+
+- **No "allow all the time" location ask on a flow whose address step is off.** A workflow that had switched the address step off but kept its background-location setting still asked for it at the end of the flow.
+- **Arabic picked in the header** lays the flow out from the right, and Android's camera blur no longer crashes under a right-to-left language.
+- **The consent screen's links** show their underline on iOS.
+- **The names of Nigeria's NIN and BVN** read in full in another language.
+- **Document and liveness recordings reach Toden instead of being dropped.** A clip under 5 MB is sent as it is; a larger one is shrunk through smaller settings in turn (the last without sound) until it is under 5 MB, and when none gets there the smallest file under Toden's 25 MB upload limit is sent. A shrunk clip still over 5 MB used to be dropped with no smaller try, and a shrink that never finished held the liveness step; it is now given up after 45 seconds. A verification whose scanned ID side has no recording now goes to review, so each dropped clip cost a manual review.
+- **A document recording still uploading is no longer left out of the submission.** The document step still moves on after 8 seconds, but the submission now waits up to 25 more seconds, on its submitting screen, for a recording still on its way and sends it with the verification; one that has not arrived by then is left out and the verification is submitted as before. A recording that landed after the submission used to miss it, sending the verification to review. A recording of a side that was since retaken is still never sent, and on a multi-ID run a late recording is filed with its own ID rather than the next one.
+- **A password-locked PDF is refused with a clear message** instead of leaving the verification waiting. Proof of address, supporting and company documents say, in the flow's language, to upload a copy without the password, or a photo or screenshot of the page.
+- **No jump between "Checking your selfie" and "Submitting verification".** The header stays empty while the selfie is handed over, as it is on the submitted step, so the two loading screens line up.
+- **"Driver's Licence" in UK English**, in the ID list, the titles and the ID number messages, as the rest of the flow is written. The name Toden sends is recognised in either spelling, and the sample card in the capture guide now shows the same name.
+
+
+
 ## 4.7.0
 
 No breaking API changes. Things to check in your integration:

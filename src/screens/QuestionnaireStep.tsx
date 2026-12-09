@@ -8,6 +8,7 @@ import { currencyKeyFor, otherKeyFor, validateQuestionnaire } from '../config/qu
 import { QuestionnaireFieldView } from './QuestionnaireField';
 import type { QuestionnaireAnswerValue } from '../types/workflow';
 import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
 // ---------------------------------------------------------------------------
 // Extra-info questionnaire — compliance declarations asked after capture and
@@ -24,6 +25,7 @@ import { useText } from '../i18n/useText';
 export function QuestionnaireStep(): React.ReactElement {
   const config = useVerificationConfig();
   const t = useText();
+  const { code: language } = useFlowLanguage();
   const store = useVerificationStore();
   const answers = useFlowState((s) => s.questionnaireAnswers);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -38,7 +40,7 @@ export function QuestionnaireStep(): React.ReactElement {
   };
 
   const handleContinue = (): void => {
-    const nextErrors = validateQuestionnaire(fields, answers);
+    const nextErrors = validateQuestionnaire(fields, answers, t, language);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     store.getState().nextStep();

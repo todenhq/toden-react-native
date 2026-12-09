@@ -304,7 +304,7 @@ describe('the wrong-country sheet and its reminder', () => {
     const notice = noticeSource();
     expect(notice).toContain('onClose={() => setSheetOpen(false)}');
     expect(notice).toContain('onSeeOptions={() => setSheetOpen(true)}');
-    expect(sheetSource()).toContain('{CAPTURE_CHECK_SEE_OPTIONS}');
+    expect(sheetSource()).toContain("{t('uploadDocument.check.seeOptions')}");
   });
 
   it('lets the sheet handle another country when other problems come with it', () => {

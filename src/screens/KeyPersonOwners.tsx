@@ -6,6 +6,7 @@ import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiInput } from '../components/UiInput';
 import { emptyKeyPersonOwner, type KeyPersonOwnerEntry } from '../config/keyPeople';
+import { useText } from '../i18n/useText';
 
 const MAX_OWNERS = 10;
 
@@ -31,6 +32,8 @@ export function KeyPersonOwners({
   companyName: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const company = companyName.trim();
   const patch = (index: number, next: Partial<KeyPersonOwnerEntry>) =>
     onChange(owners.map((o, i) => (i === index ? { ...o, ...next } : o)));
 
@@ -44,27 +47,31 @@ export function KeyPersonOwners({
       }}
     >
       <UiText variant="bodySmall" style={{ fontWeight: '600' }}>
-        Who owns {companyName.trim() || 'this company'}? (optional)
+        {t('business.labelOptional', {
+          label: company
+            ? t('keyPeople.form.owners.title', { company })
+            : t('keyPeople.form.owners.titleUnnamed'),
+        })}
       </UiText>
       <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-        A company cannot verify an identity, so tell us the people behind it if you know them.
+        {t('keyPeople.form.owners.description')}
       </UiText>
 
       {owners.map((owner, index) => (
         <View key={index} style={{ marginTop: spacing.sm }}>
           <UiInput
-            label={`Owner ${index + 1}`}
+            label={t('keyPeople.form.owners.ownerLabel', { number: index + 1 })}
             value={owner.name}
             onChangeText={(name) => patch(index, { name })}
-            placeholder="Full name"
+            placeholder={t('keyPeople.form.owners.namePlaceholder')}
             autoCapitalize="words"
           />
           <View style={{ height: spacing.xs }} />
           <UiInput
-            label="Their share (optional)"
+            label={t('business.labelOptional', { label: t('keyPeople.form.owners.shareLabel') })}
             value={owner.ownershipPct}
             onChangeText={(ownershipPct) => patch(index, { ownershipPct })}
-            placeholder="e.g. 75"
+            placeholder={t('keyPeople.form.owners.sharePlaceholder')}
             keyboardType="decimal-pad"
             suffix={
               <UiText variant="bodySmall" color={colors.textMuted}>
@@ -74,12 +81,12 @@ export function KeyPersonOwners({
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Remove owner ${index + 1}`}
+            accessibilityLabel={t('keyPeople.form.owners.removeLabel', { number: index + 1 })}
             onPress={() => onChange(owners.filter((_, i) => i !== index))}
             style={{ paddingVertical: spacing.xs, alignSelf: 'flex-start' }}
           >
             <UiText variant="bodySmall" color={colors.error}>
-              Remove
+              {t('keyPeople.form.owners.remove')}
             </UiText>
           </Pressable>
         </View>
@@ -100,7 +107,7 @@ export function KeyPersonOwners({
           }}
         >
           <UiText variant="bodySmall" style={{ fontWeight: '600' }} color={colors.primary}>
-            {owners.length === 0 ? 'Add an owner' : 'Add another'}
+            {owners.length === 0 ? t('keyPeople.form.owners.add') : t('keyPeople.form.owners.addAnother')}
           </UiText>
         </Pressable>
       ) : null}

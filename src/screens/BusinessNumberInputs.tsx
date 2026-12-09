@@ -41,7 +41,7 @@ export function BusinessNumberInputs({
       <UiInput
         label={
           productDef.inputLabel === 'TIN'
-            ? productDef.inputLabel
+            ? t('business.details.tinLabel')
             : t('business.details.registrationNumberLabel')
         }
         value={number}
@@ -55,7 +55,9 @@ export function BusinessNumberInputs({
         error={
           number !== '' && !numberValid
             ? (!formatOk && regHint.formatError) ||
-              `Enter a valid ${productDef.inputLabel.toLowerCase()}.`
+              (productDef.inputLabel === 'TIN'
+                ? t('business.details.invalidTin')
+                : t('business.details.invalidRegistrationNumber'))
             : null
         }
         helper={regHint.tip ?? undefined}
@@ -64,10 +66,14 @@ export function BusinessNumberInputs({
         <>
           <View style={{ height: spacing.md }} />
           <UiInput
-            label={`${t('business.details.nameLabel')}${requireName ? '' : ' (optional)'}`}
+            label={
+              requireName
+                ? t('business.details.nameLabel')
+                : t('business.labelOptional', { label: t('business.details.nameLabel') })
+            }
             value={name}
             onChangeText={onName}
-            placeholder="Enter the registered business name"
+            placeholder={t('business.details.namePlaceholder')}
             autoCorrect={false}
           />
         </>

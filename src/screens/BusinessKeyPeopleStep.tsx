@@ -42,6 +42,12 @@ import { useReadingScreen } from './useReadingScreen';
 
 type SheetState = { mode: 'add' | 'edit'; section: SectionKey; index?: number } | null;
 
+/** "List at least N people", one sentence per count and progress. */
+const MINIMUM_HINT_KEYS = {
+  one: { plain: 'keyPeople.hints.minimumOne', progress: 'keyPeople.hints.minimumOneProgress' },
+  many: { plain: 'keyPeople.hints.minimumMany', progress: 'keyPeople.hints.minimumManyProgress' },
+} as const;
+
 export function BusinessKeyPeopleStep(): React.ReactElement {
   const config = useVerificationConfig();
   const t = useText();
@@ -126,9 +132,10 @@ export function BusinessKeyPeopleStep(): React.ReactElement {
     rows.length === 0 && minEntries === 0
       ? t('keyPeople.hints.skippable')
       : minEntries > 0 && validCount < minEntries
-        ? `List at least ${minEntries} ${minEntries === 1 ? 'person' : 'people'} to continue${
-            validCount > 0 ? ` (${validCount} of ${minEntries} added)` : ''
-          }.`
+        ? t(MINIMUM_HINT_KEYS[minEntries === 1 ? 'one' : 'many'][validCount > 0 ? 'progress' : 'plain'], {
+            count: minEntries,
+            added: validCount,
+          })
         : null;
 
   return (
@@ -176,7 +183,7 @@ export function BusinessKeyPeopleStep(): React.ReactElement {
             color={colors.textMuted}
             style={{ textAlign: 'center', marginTop: spacing.lg }}
           >
-            {`You can list up to ${MAX_KEY_PEOPLE_ROWS} people here.`}
+            {t('keyPeople.limit', { count: MAX_KEY_PEOPLE_ROWS })}
           </UiText>
         ) : null}
 
@@ -197,20 +204,20 @@ export function BusinessKeyPeopleStep(): React.ReactElement {
             }}
           >
             <UiText variant="bodyMedium" color={overAllocated ? colors.error : colors.textMuted}>
-              Total ownership listed
+              {t('keyPeople.totals.label')}
             </UiText>
             <UiText
               variant="bodyMedium"
               color={overAllocated ? colors.error : colors.textDark}
               style={{ fontWeight: '700' }}
             >
-              {`${fmtPct(totalPct)}%`}
+              {t('keyPeople.totals.value', { pct: fmtPct(totalPct) })}
             </UiText>
           </View>
         ) : null}
         {overAllocated ? (
           <UiText variant="bodyMedium" color={colors.error} style={{ marginTop: spacing.xs }}>
-            {`Together the percentages can't exceed 100%, so reduce them by ${fmtPct(totalPct - 100)}%.`}
+            {t('keyPeople.totals.overError', { over: fmtPct(totalPct - 100) })}
           </UiText>
         ) : null}
 

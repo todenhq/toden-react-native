@@ -7,7 +7,6 @@ import { UiText } from '../../components/Typography';
 import { useText } from '../../i18n/useText';
 import { Icon } from '../../components/Icon';
 import { LineSkeleton } from '../../components/LineSkeleton';
-import { ADDRESS_LINE_PENDING, ADDRESS_LINE_UNAVAILABLE } from '../../lib/address-line';
 
 // The address band under the review card's map (200-line split from
 // AddressReviewStep): the success card's header-band language, so the
@@ -98,16 +97,16 @@ export function ReviewAddressBand({
                   its address is still coming. Web's `text-base font-semibold`:
                   the body face, not a heading. */}
               {hasAddress && !line && labelling ? (
-                <LineSkeleton label={ADDRESS_LINE_PENDING} variant="body" barHeight={12} width="70%" style={{ marginTop: spacing.xs }} />
+                <LineSkeleton label={t('address.line.pending')} variant="body" barHeight={12} width="70%" style={{ marginTop: spacing.xs }} />
               ) : (
                 <UiText variant="body" style={{ marginTop: spacing.xs, fontWeight: '600' }}>
-                  {!hasAddress ? 'No pin placed' : line || ADDRESS_LINE_UNAVAILABLE}
+                  {!hasAddress ? t('address.review.noPin') : line || t('address.line.unavailable')}
                 </UiText>
               )}
 
               {directions ? (
                 <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-                  {`“${directions}”`}
+                  {t('address.review.directionsQuoted', { directions })}
                 </UiText>
               ) : null}
 

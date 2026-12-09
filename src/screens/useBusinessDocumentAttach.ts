@@ -8,6 +8,8 @@ import { loadDocumentPicker } from '../services/documentPicker';
 import { documentPhotoPreparers } from '../services/mediaCompress';
 import { asJpegName, preparePickedPhoto, type PickedPhoto } from '../services/pickedPhoto';
 import type { CapturedPhoto } from '../components/viewfinder/photoMode';
+import { useText } from '../i18n/useText';
+import type { UploadCapture } from '../services/api-types';
 
 // ---------------------------------------------------------------------------
 // Getting a company document off the device — the business-documents step's
@@ -35,6 +37,8 @@ export type AttachBusinessDocument<S extends AttachableSlot = ResolvedBusinessDo
   uri: string,
   mimeType: string | undefined,
   name: string,
+  /** The SDK's camera took it, or the person picked the file. */
+  capture: UploadCapture,
   /** Size in bytes, when the picker reports it. */
   size?: number,
 ) => Promise<void>;
@@ -56,25 +60,26 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
   /** Spread onto the step's PhotoCamera (its title is the slot's label). */
   photoCamera: { open: boolean; onDismiss: () => void; onPhoto: (photo: CapturedPhoto) => void };
 } {
+  const t = useText();
   const tooLarge = useCallback(
     (mime: string | undefined, size: number | undefined): boolean => {
-      const message = uploadSizeError(mime, size);
+      const message = uploadSizeError(mime, size, t);
       if (message) setError(message);
       return message !== null;
     },
-    [setError],
+    [setError, t],
   );
 
   // Shrink a photo, then judge it. The slot key names it: camera and library
   // assets carry generated names, the slot key says what the file IS.
   const attachPhoto = useCallback(
-    async (slot: S, photo: PickedPhoto, name: string): Promise<void> => {
+    async (slot: S, photo: PickedPhoto, name: string, capture: UploadCapture): Promise<void> => {
       onPreparing?.(slot);
       const prepared = await preparePickedPhoto(photo, documentPhotoPreparers).finally(() =>
         onPreparing?.(null),
       );
       if (tooLarge(prepared.mimeType, prepared.size)) return;
-      await attach(slot, prepared.uri, prepared.mimeType, name, prepared.size);
+      await attach(slot, prepared.uri, prepared.mimeType, name, capture, prepared.size);
     },
     [attach, onPreparing, tooLarge],
   );
@@ -95,7 +100,7 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
   const cameraPhoto = useCallback(
     (photo: CapturedPhoto) => {
       const slot = cameraSlotRef.current;
-      if (slot) void attachPhoto(slot, photo, `${slot.key}.jpg`);
+      if (slot) void attachPhoto(slot, photo, `${slot.key}.jpg`, 'camera');
     },
     [attachPhoto],
   );
@@ -104,7 +109,7 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
     async (slot) => {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       const asset = result.canceled ? undefined : result.assets[0];
-      if (asset) await attachPhoto(slot, asset, `${slot.key}.jpg`);
+      if (asset) await attachPhoto(slot, asset, `${slot.key}.jpg`, 'upload');
     },
     [attachPhoto],
   );
@@ -113,7 +118,7 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
     async (slot) => {
       const picker = loadDocumentPicker();
       if (!picker) {
-        setError('Choosing a file is not available in this app. Please photograph the document.');
+        setError(t('business.documents.errorNoFilePicker'));
         return;
       }
       const result = await picker.getDocumentAsync({
@@ -126,19 +131,19 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
       // The picker's `type` filter is advisory on some platforms, so what came
       // back is re-checked rather than trusted.
       if (!isAcceptedPoaMimeType(asset.mimeType)) {
-        setError('Please choose a PDF, JPG or PNG file.');
+        setError(t('business.documents.errorFileTypeChoose'));
         return;
       }
       // An image from Files is shrunk like any photo; a PDF goes as chosen.
       if (!isPdfMime(asset.mimeType)) {
         const photo = { uri: asset.uri, mimeType: asset.mimeType, fileSize: asset.size };
-        await attachPhoto(slot, photo, asJpegName(asset.name ?? slot.key));
+        await attachPhoto(slot, photo, asJpegName(asset.name ?? slot.key), 'upload');
         return;
       }
       if (tooLarge(asset.mimeType, asset.size)) return;
-      await attach(slot, asset.uri, asset.mimeType, asset.name ?? slot.key, asset.size);
+      await attach(slot, asset.uri, asset.mimeType, asset.name ?? slot.key, 'upload', asset.size);
     },
-    [attach, attachPhoto, setError, tooLarge],
+    [attach, attachPhoto, setError, tooLarge, t],
   );
 
   return {

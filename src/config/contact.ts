@@ -105,31 +105,51 @@ export function contactMeta(
   const isEmail = channel === 'email';
   const title = t(businessKey(isEmail ? 'contact.email.title' : 'contact.phone.title', scopedBusiness));
   const live = ctx?.challenge?.channel === channel ? ctx.challenge : null;
-  const by = !isEmail && live?.via ? ` by ${CHANNEL_LABELS[live.via]}` : '';
+  // The channel is named on the phone step only, once one is picked.
+  const via = !isEmail && live?.via ? live.via : null;
+  const vars = { channel: via ? channelLabel(via, t) : undefined };
 
   if (live?.destination) {
-    const length = ctx?.codeLength ?? DEFAULT_CODE_LENGTH;
-    return {
-      title,
-      description: `Enter the ${length}-${ctx?.alphanumeric ? 'character' : 'digit'} code we sent to ${live.destination}${by}.`,
-    };
+    const codeLength = ctx?.codeLength ?? DEFAULT_CODE_LENGTH;
+    const sentVars = { ...vars, codeLength, destination: live.destination };
+    const key = via
+      ? ctx?.alphanumeric
+        ? 'contact.phone.codeSentAlphanumeric'
+        : 'contact.phone.codeSent'
+      : ctx?.alphanumeric
+        ? 'contact.email.codeSentAlphanumeric'
+        : 'contact.email.codeSent';
+    return { title, description: t(key, sentVars) };
   }
 
-  return {
-    title,
-    description: isEmail
-      ? t(businessKey('contact.email.intro', scopedBusiness))
-      : `We'll send a one-time code${by} to confirm this number belongs to ${scopedBusiness ? 'your business' : 'you'}.`,
-  };
+  if (isEmail) return { title, description: t(businessKey('contact.email.intro', scopedBusiness)) };
+  const intro = via
+    ? businessKey('contact.phone.intro', scopedBusiness)
+    : scopedBusiness
+      ? 'contact.phone.introAnyChannel.business'
+      : 'contact.phone.introAnyChannel';
+  return { title, description: t(intro, vars) };
 }
 
 export type PhoneOtpChannel = 'sms' | 'whatsapp';
 
 const KNOWN_CHANNELS: PhoneOtpChannel[] = ['sms', 'whatsapp'];
 
+/** A delivery channel's name, by its text key. */
+const CHANNEL_LABEL_KEYS: Record<PhoneOtpChannel, string> = {
+  sms: 'contact.channel.sms',
+  whatsapp: 'contact.channel.whatsapp',
+};
+
+/** A delivery channel's name in the flow's language. */
+export function channelLabel(channel: PhoneOtpChannel, t: TextFn = defaultText): string {
+  return t(CHANNEL_LABEL_KEYS[channel]);
+}
+
+/** The channels' names in English. */
 export const CHANNEL_LABELS: Record<PhoneOtpChannel, string> = {
-  sms: 'SMS',
-  whatsapp: 'WhatsApp',
+  sms: channelLabel('sms'),
+  whatsapp: channelLabel('whatsapp'),
 };
 
 /**

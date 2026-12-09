@@ -1,4 +1,6 @@
 import type { IdType, SupportedCountry } from '../types/config';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // Per-ID-type format validation — identical rules to the web SDK's
 // `utils/validators.ts` and the Flutter SDK's `validators.dart`.
@@ -10,19 +12,35 @@ export interface ValidationResult {
 
 const DIGITS_ONLY = /^\d+$/;
 
-function digitsExact(value: string, count: number, label: string): ValidationResult {
+/** The ID's name in a message, by its text key. */
+const LABELS = {
+  bvn: 'idNumber.label.bvn',
+  nin: 'idNumber.label.nin',
+  passport: 'idNumber.label.passport',
+  driversLicense: 'idNumber.label.driversLicense',
+  pvc: 'idNumber.label.pvc',
+  ghanaCard: 'idNumber.label.ghanaCard',
+  votersCard: 'idNumber.label.votersCard',
+  ssnit: 'idNumber.label.ssnit',
+  nationalId: 'idNumber.label.nationalId',
+} as const;
+
+type Label = keyof typeof LABELS;
+
+function digitsExact(value: string, count: number, label: Label, t: TextFn): ValidationResult {
   if (!DIGITS_ONLY.test(value)) {
-    return { valid: false, message: `${label} must contain only digits` };
+    return { valid: false, message: t('idNumber.error.digitsOnly', { label: t(LABELS[label]) }) };
   }
   if (value.length !== count) {
-    return { valid: false, message: `${label} must be exactly ${count} digits` };
+    return { valid: false, message: t('idNumber.error.exactDigits', { label: t(LABELS[label]), count }) };
   }
   return { valid: true };
 }
 
-function matchesPattern(value: string, pattern: RegExp, label: string, hint: string): ValidationResult {
+/** `example` is a made-up number in the ID's shape, shown as is. */
+function matchesPattern(value: string, pattern: RegExp, label: Label, example: string, t: TextFn): ValidationResult {
   if (!pattern.test(value)) {
-    return { valid: false, message: `Invalid ${label} format (${hint})` };
+    return { valid: false, message: t('idNumber.error.format', { label: t(LABELS[label]), example }) };
   }
   return { valid: true };
 }
@@ -37,11 +55,11 @@ export function normaliseNgPhone(value: string): string {
   return digits;
 }
 
-function ngPhone(value: string): ValidationResult {
-  if (/[A-Za-z]/.test(value)) return { valid: false, message: 'Phone number must contain only digits' };
+function ngPhone(value: string, t: TextFn): ValidationResult {
+  if (/[A-Za-z]/.test(value)) return { valid: false, message: t('idNumber.error.phoneDigitsOnly') };
   return /^0[789]\d{9}$/.test(normaliseNgPhone(value))
     ? { valid: true }
-    : { valid: false, message: 'Enter a Nigerian mobile number, for example 08031234567' };
+    : { valid: false, message: t('idNumber.error.ngPhone') };
 }
 
 /** The ID types looked up by a phone number, which take the phone keypad. */
@@ -53,36 +71,36 @@ export function isPhoneIdType(idType: string | null | undefined): boolean {
 // Per-ID-type validators (country-prefixed where a key is shared across countries)
 // ---------------------------------------------------------------------------
 
-const validators: Record<string, (value: string) => ValidationResult> = {
+const validators: Record<string, (value: string, t: TextFn) => ValidationResult> = {
   // Nigeria
-  bvn: (v) => digitsExact(v, 11, 'BVN'),
-  'bvn-premium': (v) => digitsExact(v, 11, 'BVN'),
+  bvn: (v, t) => digitsExact(v, 11, 'bvn', t),
+  'bvn-premium': (v, t) => digitsExact(v, 11, 'bvn', t),
   // Tax ID lookups are keyed off the person's NIN — the typed number is a NIN.
-  'tax-id': (v) => digitsExact(v, 11, 'NIN'),
-  nin: (v) => digitsExact(v, 11, 'NIN'),
+  'tax-id': (v, t) => digitsExact(v, 11, 'nin', t),
+  nin: (v, t) => digitsExact(v, 11, 'nin', t),
   'phone-number': ngPhone,
   'nin-phone': ngPhone,
-  vnin: (v) => {
+  vnin: (v, t) => {
     if (v.length !== 16) {
-      return { valid: false, message: 'vNIN must be exactly 16 characters' };
+      return { valid: false, message: t('idNumber.error.vninLength') };
     }
     return { valid: true };
   },
-  'ng-passport': (v) => matchesPattern(v, /^[A-Z]\d{8}$/, 'Passport', 'e.g. A12345678'),
-  'ng-drivers-license': (v) => matchesPattern(v, /^[A-Z]{3}\d{5,12}$/, "Driver's License", 'e.g. ABC12345'),
-  pvc: (v) => digitsExact(v, 19, "Voter's Card (PVC)"),
+  'ng-passport': (v, t) => matchesPattern(v, /^[A-Z]\d{8}$/, 'passport', 'A12345678', t),
+  'ng-drivers-license': (v, t) => matchesPattern(v, /^[A-Z]{3}\d{5,12}$/, 'driversLicense', 'ABC12345', t),
+  pvc: (v, t) => digitsExact(v, 19, 'pvc', t),
 
   // Ghana
-  'ghana-card': (v) => matchesPattern(v, /^GHA-\d{9}-\d$/, 'Ghana Card', 'e.g. GHA-123456789-0'),
-  'gh-voters': (v) => digitsExact(v, 10, "Voter's Card"),
-  ssnit: (v) => digitsExact(v, 13, 'SSNIT'),
-  'gh-passport': (v) => matchesPattern(v, /^[A-Z]\d{7}$/, 'Passport', 'e.g. A1234567'),
+  'ghana-card': (v, t) => matchesPattern(v, /^GHA-\d{9}-\d$/, 'ghanaCard', 'GHA-123456789-0', t),
+  'gh-voters': (v, t) => digitsExact(v, 10, 'votersCard', t),
+  ssnit: (v, t) => digitsExact(v, 13, 'ssnit', t),
+  'gh-passport': (v, t) => matchesPattern(v, /^[A-Z]\d{7}$/, 'passport', 'A1234567', t),
 
   // Kenya
-  'ke-national-id': (v) => digitsExact(v, 8, 'National ID'),
+  'ke-national-id': (v, t) => digitsExact(v, 8, 'nationalId', t),
 
   // South Africa
-  'za-national-id': (v) => digitsExact(v, 13, 'National ID'),
+  'za-national-id': (v, t) => digitsExact(v, 13, 'nationalId', t),
 };
 
 function resolveKey(country: SupportedCountry, idType: IdType): string {
@@ -107,17 +125,18 @@ export function validateIdNumber(
   country: SupportedCountry,
   idType: IdType,
   value: string,
+  t: TextFn = defaultText,
 ): ValidationResult {
   const trimmed = value.trim();
   if (!trimmed) {
-    return { valid: false, message: 'ID number is required' };
+    return { valid: false, message: t('idNumber.error.required') };
   }
   const validator = validators[resolveKey(country, idType)];
   if (!validator) {
     // No specific validator — accept non-empty input.
     return { valid: true };
   }
-  return validator(trimmed);
+  return validator(trimmed, t);
 }
 
 /** Masks an ID number for display — never log the raw value. */

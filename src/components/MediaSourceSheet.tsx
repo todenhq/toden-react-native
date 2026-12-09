@@ -8,6 +8,7 @@ import { UiText } from './Typography';
 import { FloatingSheet } from './glass/FloatingSheet';
 import { SHEET_BODY, SheetCard, SheetRow } from './SheetParts';
 import { UiButton } from './UiButton';
+import { useText } from '../i18n/useText';
 
 /**
  * The SDK's own "where is the document?" sheet.
@@ -42,6 +43,7 @@ export function MediaSourceSheet({
   onClose: () => void;
 }): React.ReactElement | null {
   const { colors } = useTheme();
+  const t = useText();
 
   // iOS: a picker (photo library / files / camera) is a view controller, and
   // UIKit REFUSES to present one while this sheet's own modal is still
@@ -92,7 +94,7 @@ export function MediaSourceSheet({
           ))}
         </SheetCard>
         <View style={{ marginTop: spacing.sm }}>
-          <UiButton label="Cancel" variant="ghost" labelColor={colors.textSecondary} onPress={onClose} />
+          <UiButton label={t('common.cancel')} variant="ghost" labelColor={colors.textSecondary} onPress={onClose} />
         </View>
       </View>
     </FloatingSheet>

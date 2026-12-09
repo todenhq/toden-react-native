@@ -66,9 +66,6 @@ function CameraErrorScaffold({ icon, title, message, centered = true, tint, chil
 
 // ── Permission denied ────────────────────────────────────────────────────────
 
-const DEFAULT_PERMISSION_MESSAGE =
-  'Camera access is required to photograph your document. Please allow camera access, or upload a photo instead.';
-
 export interface CameraPermissionViewProps {
   message?: string;
   onRetry: () => void;
@@ -81,19 +78,25 @@ export function CameraPermissionView({ message, onRetry, onUpload, centered = tr
   // iOS: re-checking in place can't succeed (only Settings grants, which
   // relaunches the app), so omit "Try Again" there — matches Flutter.
   const showRetry = Platform.OS !== 'ios';
+  const t = useText();
   return (
-    <CameraErrorScaffold icon="camera-off" title="Camera access needed" message={message ?? DEFAULT_PERMISSION_MESSAGE} centered={centered}>
-      <UiButton label="Open Settings" onPress={() => void Linking.openSettings()} />
+    <CameraErrorScaffold
+      icon="camera-off"
+      title={t('uploadDocument.camera.deniedTitle')}
+      message={message ?? t('uploadDocument.camera.deniedMessage')}
+      centered={centered}
+    >
+      <UiButton label={t('uploadDocument.camera.openSettings')} onPress={() => void Linking.openSettings()} />
       {showRetry ? (
         <>
           <View style={{ height: spacing.sm }} />
-          <UiButton label="Try Again" variant="outline" onPress={onRetry} />
+          <UiButton label={t('uploadDocument.tryAgain')} variant="outline" onPress={onRetry} />
         </>
       ) : null}
       {onUpload ? (
         <>
           <View style={{ height: spacing.sm }} />
-          <UiButton label="Upload a photo instead" variant="ghost" leadingIcon="upload" onPress={onUpload} />
+          <UiButton label={t('uploadDocument.camera.uploadInstead')} variant="ghost" leadingIcon="upload" onPress={onUpload} />
         </>
       ) : null}
     </CameraErrorScaffold>
@@ -134,9 +137,6 @@ export function CameraPermissionPrimingView({ message, onGrant, centered = true 
 
 // ── Camera unavailable (no device / init failure) ────────────────────────────
 
-const DEFAULT_UNAVAILABLE_MESSAGE =
-  "We couldn't start the camera on this device. Please upload a photo of your document instead.";
-
 export interface CameraUnavailableViewProps {
   message?: string;
   onUpload?: () => void;
@@ -144,9 +144,17 @@ export interface CameraUnavailableViewProps {
 }
 
 export function CameraUnavailableView({ message, onUpload, centered = true }: CameraUnavailableViewProps): React.ReactElement {
+  const t = useText();
   return (
-    <CameraErrorScaffold icon="video-off" title="Camera not available" message={message ?? DEFAULT_UNAVAILABLE_MESSAGE} centered={centered}>
-      {onUpload ? <UiButton label="Upload a photo instead" leadingIcon="upload" onPress={onUpload} /> : null}
+    <CameraErrorScaffold
+      icon="video-off"
+      title={t('uploadDocument.camera.unavailableTitle')}
+      message={message ?? t('uploadDocument.camera.unavailableMessage')}
+      centered={centered}
+    >
+      {onUpload ? (
+        <UiButton label={t('uploadDocument.camera.uploadInstead')} leadingIcon="upload" onPress={onUpload} />
+      ) : null}
     </CameraErrorScaffold>
   );
 }

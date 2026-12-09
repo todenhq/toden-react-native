@@ -69,7 +69,7 @@ export function PoaAcceptedSheet({
                 icon={POA_TYPE_ICONS[kind]}
                 title={labelFor(kind)}
                 selected={kind === selected}
-                accessibilityLabel={`${labelFor(kind)}, ${period}: ${documents.join(', ')}`}
+                accessibilityLabel={t('proofOfAddress.accepted.rowLabel', { kind: labelFor(kind), period, documents: documents.join(', ') })}
               >
                 <View
                   style={{

@@ -8,8 +8,10 @@ import { mapToVerificationError, safeReportError } from '../../services/errors';
 import { declinedRefusalOf } from '../../lib/session-declined';
 import { useFlowState, useVerificationConfig } from '../../components/runtime';
 import { useToast } from '../../components/toast';
+import { useText } from '../../i18n/useText';
 import { recordUploadFailure } from '../../lib/step-log';
 import { SELFIE_CHECK_TIMEOUT_MS, selfieRetakeAdvice, type SelfieCaptureCheckResult } from '../../lib/selfieCaptureCheck';
+import { cameraColourCheckOn } from '../../lib/camera-colour-switch';
 
 // ---------------------------------------------------------------------------
 // The selfie and its liveness video, uploaded as soon as they exist.
@@ -66,6 +68,7 @@ export interface SelfieUpload {
 
 export function useSelfieUpload(): SelfieUpload {
   const toast = useToast();
+  const t = useText();
   const config = useVerificationConfig();
   const api = useFlowState((s) => s.api);
   const setMediaId = useFlowState((s) => s.setMediaId);
@@ -76,6 +79,7 @@ export function useSelfieUpload(): SelfieUpload {
   // step waits on THIS rather than on this hook's local state.
   const setSelfieUpload = useFlowState((s) => s.setSelfieUpload);
   const setLivenessVideoReport = useFlowState((s) => s.setLivenessVideoReport);
+  const colourCheck = useFlowState((s) => cameraColourCheckOn(s.serverConfig));
   const setUploadSha256 = useFlowState((s) => s.setUploadSha256);
   const storedPreview = useFlowState((s) => s.selfiePreviewUri);
   const storedSelfieId = useFlowState((s) => s.mediaIds.selfie);
@@ -184,7 +188,7 @@ export function useSelfieUpload(): SelfieUpload {
             try {
               const videoHash = fileSha256(small);
               const videoId = await withRetry(
-                () => api.upload({ uri: small, type: 'video/mp4' }, 'liveness_video', MAX_VIDEO_BYTES),
+                () => api.upload({ uri: small, type: 'video/mp4' }, 'liveness_video', { maxBytes: MAX_VIDEO_BYTES }),
                 { onRetry },
               );
               await recordHash(videoId, videoHash);
@@ -210,22 +214,22 @@ export function useSelfieUpload(): SelfieUpload {
         // marked it), which reports onError once: no toast, no second report.
         if (declinedRefusalOf(err)) return;
         recordUploadFailure('selfie');
-        const verificationError = mapToVerificationError(err, 'upload');
+        const verificationError = mapToVerificationError(err, 'upload', t);
         setUploadError(verificationError.message);
         setSelfieUpload({ status: 'failed', message: verificationError.message });
-        toast.show({ variant: 'error', title: 'Upload failed', message: verificationError.message });
+        toast.show({ variant: 'error', title: t('presence.upload.failedTitle'), message: verificationError.message });
         safeReportError(config.onError, verificationError);
       }
     },
-    [api, sessionId, setMediaId, clearMediaIds, setUploadSha256, setSelfieUpload, setLivenessVideoReport, config.onError, toast],
+    [api, sessionId, setMediaId, clearMediaIds, setUploadSha256, setSelfieUpload, setLivenessVideoReport, config.onError, toast, t],
   );
 
   const noteRetake = useCallback(() => {
-    if (selfieRetakeAdvice(selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck, checkRetakes)) {
+    if (selfieRetakeAdvice(selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck, checkRetakes, colourCheck)) {
       setCheckRetakes((n) => n + 1);
     }
     setSelfieCheck('idle');
-  }, [selfieCheck, checkRetakes]);
+  }, [selfieCheck, checkRetakes, colourCheck]);
 
   return {
     selfieUri,

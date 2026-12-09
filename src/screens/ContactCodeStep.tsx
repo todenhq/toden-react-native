@@ -7,7 +7,7 @@ import { UiText } from '../components/Typography';
 import { UiAlert } from '../components/UiAlert';
 import { ContactCodeEntry } from '../components/ContactCodeEntry';
 import { ExpiryCountdown } from '../components/ExpiryCountdown';
-import { CHANNEL_LABELS, type PhoneOtpChannel } from '../config/contact';
+import { channelLabel, type PhoneOtpChannel } from '../config/contact';
 import type { OtpInputStyle } from '../types/workflow';
 import { useText } from '../i18n/useText';
 
@@ -89,7 +89,7 @@ export function ContactCodeStep({
           <ExpiryCountdown expiresAt={expiresAt} />
         ) : (
           <UiText variant="bodySmall" color={colors.textMuted}>
-            The code expires in 5 minutes.
+            {t('contact.code.expiresSoon')}
           </UiText>
         )}
         {/* A used-up code sends its replacement from the primary button, so
@@ -126,7 +126,7 @@ export function ContactCodeStep({
               color={colors.textMuted}
               style={{ textAlign: 'center' }}
             >
-              {`Didn't get it? Send by ${CHANNEL_LABELS[otherChannel]} instead`}
+              {t('contact.code.sendOtherChannel', { channel: channelLabel(otherChannel, t) })}
             </UiText>
           </Pressable>
         </>
@@ -144,7 +144,10 @@ export function ContactCodeStep({
             // As the message it was drawn one step quieter, in grey.
             title={
               attemptsLeft !== undefined
-                ? `${error} ${attemptsLeft} ${attemptsLeft === 1 ? 'attempt' : 'attempts'} left.`
+                ? t(attemptsLeft === 1 ? 'contact.error.withAttemptLeft' : 'contact.error.withAttemptsLeft', {
+                    error,
+                    count: attemptsLeft,
+                  })
                 : error
             }
           />

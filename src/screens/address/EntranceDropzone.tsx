@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
@@ -9,14 +9,18 @@ import { OverlayPill, pillSurface } from './EntrancePills';
 import { UiText } from '../../components/Typography';
 import { useText } from '../../i18n/useText';
 import { Spinner } from '../../components/Spinner';
+import { DocumentPreview } from '../../components/DocumentPreview';
 
 const FRAME_HEIGHT = 300;
+/** A picked entrance photo's card: a landscape photo's shape. */
+const PHOTO_ASPECT = 4 / 3;
 
 /**
  * The entrance photo: the hero of its step, so it is a full-width dropzone
  * rather than a button in a list.
  *
- * Filled, it shows the photo itself with Replace and Remove over it. A RESTORED
+ * Filled, it shows the photo itself as a card (DocumentPreview, which opens
+ * the viewer) with Replace and Remove over it. A RESTORED
  * session holds the uploaded mediaId but not the bytes, so that case gets an
  * honest "photo added" placeholder instead of a broken image.
  */
@@ -40,6 +44,70 @@ export function EntranceDropzone({
   const t = useText();
 
   if (uploaded && !uploading) {
+    // Web's tag: `text-[11px] font-semibold uppercase tracking-wider
+    // text-primary` with a 12px check, on a 90% background.
+    const badge = (
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 12,
+          start: 12,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: spacing.sm + 2,
+          paddingVertical: 4,
+          borderRadius: radius.full,
+          ...pillSurface(colors.background, colors.textDark),
+        }}
+      >
+        <Icon name="circle-check" size={12} color={colors.primary} />
+        <UiText
+          variant="bodySmall"
+          color={colors.primary}
+          style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' }}
+        >
+          {t('address.photo.badge')}
+        </UiText>
+      </View>
+    );
+    const actions = (
+      <View
+        style={{
+          position: 'absolute',
+          end: 12,
+          bottom: 12,
+          flexDirection: 'row',
+          gap: spacing.sm,
+        }}
+      >
+        <OverlayPill icon="refresh-ccw" label={t('address.photo.replace')} onPress={onPick} />
+        <OverlayPill icon="x" label={t('address.photo.remove')} accessibilityLabel={t('address.photo.removeLabel')} onPress={onRemove} />
+      </View>
+    );
+
+    // The photo is a card like every document the person adds
+    // (DocumentPreview): tap it to see it whole, zoom in on the house number,
+    // turn it. Replace and Remove stay on it, above the tap.
+    if (previewUri) {
+      return (
+        <DocumentPreview
+          source={{ uri: previewUri }}
+          name={t('address.photo.badge')}
+          aspect={PHOTO_ASPECT}
+          rounded="soft"
+          overlay={
+            <>
+              {badge}
+              {actions}
+            </>
+          }
+        />
+      );
+    }
+
+    // A restored session has the upload but not the bytes: an honest placeholder.
     return (
       <View
         style={{
@@ -53,60 +121,13 @@ export function EntranceDropzone({
           justifyContent: 'center',
         }}
       >
-        {previewUri ? (
-          <Image
-            source={{ uri: previewUri }}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-            resizeMode="cover"
-          />
-        ) : (
-          <>
-            <Icon name="check" size={30} color={colors.success} />
-            <View style={{ height: spacing.sm }} />
-            <UiText variant="bodyMedium" style={{ fontWeight: '600' }}>
-              Entrance photo added
-            </UiText>
-          </>
-        )}
-
-        {/* Web's tag: `text-[11px] font-semibold uppercase tracking-wider
-            text-primary` with a 12px check, on a 90% background. */}
-        <View
-          style={{
-            position: 'absolute',
-            top: 12,
-            left: 12,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            paddingHorizontal: spacing.sm + 2,
-            paddingVertical: 4,
-            borderRadius: radius.full,
-            ...pillSurface(colors.background, colors.textDark),
-          }}
-        >
-          <Icon name="circle-check" size={12} color={colors.primary} />
-          <UiText
-            variant="bodySmall"
-            color={colors.primary}
-            style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' }}
-          >
-            Entrance photo
-          </UiText>
-        </View>
-
-        <View
-          style={{
-            position: 'absolute',
-            right: 12,
-            bottom: 12,
-            flexDirection: 'row',
-            gap: spacing.sm,
-          }}
-        >
-          <OverlayPill icon="refresh-ccw" label="Replace" onPress={onPick} />
-          <OverlayPill icon="x" label="Remove" accessibilityLabel="Remove photo" onPress={onRemove} />
-        </View>
+        <Icon name="check" size={30} color={colors.success} />
+        <View style={{ height: spacing.sm }} />
+        <UiText variant="bodyMedium" style={{ fontWeight: '600' }}>
+          {t('address.photo.added')}
+        </UiText>
+        {badge}
+        {actions}
       </View>
     );
   }
@@ -148,7 +169,7 @@ export function EntranceDropzone({
       </View>
       <View style={{ height: spacing.md }} />
       <UiText variant="body" style={{ fontWeight: '600' }}>
-        {uploading ? 'Uploading photo…' : t('address.photo.cta')}
+        {uploading ? t('address.photo.uploading') : t('address.photo.cta')}
       </UiText>
       {uploading ? null : (
         <>
@@ -159,7 +180,7 @@ export function EntranceDropzone({
           >
             {required
               ? t('address.photo.hint')
-              : 'The gate, front door or the building itself. Optional.'}
+              : t('address.photo.hint.optional')}
           </UiText>
           <View
             style={{
@@ -171,7 +192,7 @@ export function EntranceDropzone({
             }}
           >
             <UiText variant="bodySmall" color={colors.textSecondary} style={{ fontSize: 11, fontWeight: '500' }}>
-              JPEG · PNG · WebP
+              {t('address.photo.formats')}
             </UiText>
           </View>
         </>

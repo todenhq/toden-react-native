@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
-import { MONTH_NAMES, WEEKDAY_INITIALS, addMonth, monthMatrix, parseIsoDate, toIsoDate } from '../lib/calendar';
+import { addMonth, dayLabel, monthMatrix, monthYearLabel, parseIsoDate, toIsoDate, weekdayInitials } from '../lib/calendar';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { useText } from '../i18n/useText';
 import { Icon } from './Icon';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
@@ -37,15 +39,17 @@ export function UiDateField({
   title?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const [open, setOpen] = useState(false);
   const selected = parseIsoDate(value);
+  const shownPlaceholder = placeholder ?? t('general.date.placeholder');
 
   return (
     <>
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={selected ? `Date, ${value}` : (placeholder ?? 'Select a date')}
+        accessibilityLabel={selected ? t('general.date.selected', { value }) : shownPlaceholder}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -62,7 +66,7 @@ export function UiDateField({
         <Icon name="calendar" size={18} color={colors.textSecondary} />
         <View style={{ width: spacing.sm }} />
         <UiText variant="body" color={selected ? undefined : colors.textMuted} style={{ flex: 1 }}>
-          {selected ? value! : (placeholder ?? 'Select a date')}
+          {selected ? value! : shownPlaceholder}
         </UiText>
         <Icon name="chevron-down" size={18} color={colors.textSecondary} />
       </Pressable>
@@ -74,7 +78,7 @@ export function UiDateField({
 
       {open ? (
         <DatePickerSheet
-          title={title ?? placeholder ?? 'Pick a date'}
+          title={title ?? placeholder ?? t('general.date.title')}
           initial={selected}
           onClose={() => setOpen(false)}
           onPick={(iso) => {
@@ -103,6 +107,8 @@ function DatePickerSheet({
   onPick: (iso: string) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   const today = new Date();
   const [cursor, setCursor] = useState({
     year: initial?.year ?? today.getFullYear(),
@@ -117,7 +123,7 @@ function DatePickerSheet({
     !!initial && initial.year === cursor.year && initial.month0 === cursor.month0 && initial.day === d;
 
   return (
-    <FloatingSheet visible onClose={onClose} closeLabel="Close date picker" title={title}>
+    <FloatingSheet visible onClose={onClose} closeLabel={t('general.date.close')} title={title}>
       {/* The calendar on the chip intro's soft card (2026-12-02). */}
       <View
         style={{
@@ -133,23 +139,23 @@ function DatePickerSheet({
           <Pressable
             onPress={() => setCursor((c) => addMonth(c.year, c.month0, -1))}
             hitSlop={8}
-            accessibilityLabel="Previous month"
+            accessibilityLabel={t('general.date.previousMonth')}
             style={{ padding: spacing.sm }}
           >
             <Icon name="chevron-left" size={20} color={colors.textSecondary} />
           </Pressable>
           <Pressable
             onPress={() => setPickingYear((v) => !v)}
-            accessibilityLabel="Choose year"
+            accessibilityLabel={t('general.date.chooseYear')}
             style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}
           >
-            <UiText variant="label">{`${MONTH_NAMES[cursor.month0]} ${cursor.year}`}</UiText>
+            <UiText variant="label">{monthYearLabel(cursor.year, cursor.month0, language)}</UiText>
             <Icon name="chevron-down" size={16} color={colors.textSecondary} />
           </Pressable>
           <Pressable
             onPress={() => setCursor((c) => addMonth(c.year, c.month0, 1))}
             hitSlop={8}
-            accessibilityLabel="Next month"
+            accessibilityLabel={t('general.date.nextMonth')}
             style={{ padding: spacing.sm }}
           >
             <Icon name="chevron-right" size={20} color={colors.textSecondary} />
@@ -182,7 +188,7 @@ function DatePickerSheet({
         ) : (
           <>
             <View style={{ flexDirection: 'row' }}>
-              {WEEKDAY_INITIALS.map((w, i) => (
+              {weekdayInitials(language).map((w, i) => (
                 <UiText
                   key={`${w}${i}`}
                   variant="bodySmall"
@@ -203,7 +209,7 @@ function DatePickerSheet({
                       key={di}
                       onPress={() => onPick(toIsoDate({ year: cursor.year, month0: cursor.month0, day }))}
                       accessibilityRole="button"
-                      accessibilityLabel={`${day} ${MONTH_NAMES[cursor.month0]} ${cursor.year}`}
+                      accessibilityLabel={dayLabel(cursor.year, cursor.month0, day, language)}
                       style={{
                         flex: 1,
                         aspectRatio: 1,

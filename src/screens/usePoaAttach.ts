@@ -7,6 +7,8 @@ import { loadDocumentPicker } from '../services/documentPicker';
 import { documentPhotoPreparers } from '../services/mediaCompress';
 import { asJpegName, preparePickedPhoto, type PickedPhoto } from '../services/pickedPhoto';
 import type { CapturedPhoto } from '../components/viewfinder/photoMode';
+import { useText } from '../i18n/useText';
+import type { UploadCapture } from '../services/api-types';
 
 // ---------------------------------------------------------------------------
 // Getting a proof-of-address document off the device.
@@ -23,6 +25,8 @@ export interface PoaPick {
   uri: string;
   mimeType: string | undefined;
   name: string;
+  /** The SDK's camera took it, or the person picked the file. */
+  capture: UploadCapture;
 }
 
 type UploadFn = (pick: PoaPick) => Promise<void>;
@@ -42,21 +46,22 @@ export function usePoaAttach(
   /** Spread onto the step's PhotoCamera. */
   photoCamera: { open: boolean; onDismiss: () => void; onPhoto: (photo: CapturedPhoto) => void };
 } {
+  const t = useText();
   // A PDF is judged against the shared caps as chosen (15 MB). A photo is
   // resized and re-encoded FIRST and judged on what is sent (5 MB): a camera
   // still is often over 5 MB as taken (see services/pickedPhoto). The
   // uploader gets the prepared photo and must not re-encode it.
   const tooLarge = useCallback(
     (mime: string | undefined, size: number | undefined): boolean => {
-      const message = uploadSizeError(mime, size);
+      const message = uploadSizeError(mime, size, t);
       if (message) setError(message);
       return message !== null;
     },
-    [setError],
+    [setError, t],
   );
 
   const uploadPhoto = useCallback(
-    async (photo: PickedPhoto, name: string): Promise<void> => {
+    async (photo: PickedPhoto, name: string, capture: UploadCapture): Promise<void> => {
       onPreparing?.(true);
       const prepared = await preparePickedPhoto(photo, documentPhotoPreparers).finally(() =>
         onPreparing?.(false),
@@ -66,6 +71,7 @@ export function usePoaAttach(
         uri: prepared.uri,
         mimeType: prepared.mimeType,
         name: asJpegName(name),
+        capture,
       });
     },
     [onPreparing, tooLarge, upload],
@@ -76,7 +82,7 @@ export function usePoaAttach(
   const takePhoto = useCallback(async () => setCameraOpen(true), []);
   const dismissCamera = useCallback(() => setCameraOpen(false), []);
   const cameraPhoto = useCallback(
-    (photo: CapturedPhoto) => void uploadPhoto(photo, 'proof-of-address.jpg'),
+    (photo: CapturedPhoto) => void uploadPhoto(photo, 'proof-of-address.jpg', 'camera'),
     [uploadPhoto],
   );
 
@@ -86,13 +92,13 @@ export function usePoaAttach(
       quality: 1,
     });
     const asset = result.canceled ? undefined : result.assets[0];
-    if (asset) await uploadPhoto(asset, asset.fileName ?? 'proof-of-address.jpg');
+    if (asset) await uploadPhoto(asset, asset.fileName ?? 'proof-of-address.jpg', 'upload');
   }, [uploadPhoto]);
 
   const chooseFile = useCallback(async () => {
     const picker = loadDocumentPicker();
     if (!picker) {
-      setError('Choosing a file is not available in this app. Please photograph the document.');
+      setError(t('proofOfAddress.error.noFilePicker'));
       return;
     }
     const result = await picker.getDocumentAsync({
@@ -105,13 +111,13 @@ export function usePoaAttach(
     // The picker's `type` filter is advisory on some platforms, so what came
     // back is re-checked rather than trusted.
     if (!isAcceptedPoaMimeType(asset.mimeType)) {
-      setError('Please choose a PDF, JPG or PNG file.');
+      setError(t('proofOfAddress.error.fileType'));
       return;
     }
     // An image from Files is shrunk like any photo; a PDF goes as chosen.
     if (!isPdfMime(asset.mimeType)) {
       const photo = { uri: asset.uri, mimeType: asset.mimeType, fileSize: asset.size };
-      await uploadPhoto(photo, asset.name ?? 'proof-of-address.jpg');
+      await uploadPhoto(photo, asset.name ?? 'proof-of-address.jpg', 'upload');
       return;
     }
     if (tooLarge(asset.mimeType, asset.size)) return;
@@ -119,8 +125,9 @@ export function usePoaAttach(
       uri: asset.uri,
       mimeType: asset.mimeType,
       name: asset.name ?? 'proof-of-address',
+      capture: 'upload',
     });
-  }, [setError, tooLarge, upload, uploadPhoto]);
+  }, [setError, t, tooLarge, upload, uploadPhoto]);
 
   // The "where is it?" question is the SDK's own sheet now, not
   // ActionSheetIOS / Alert — both were stock OS dialogs dropped into the

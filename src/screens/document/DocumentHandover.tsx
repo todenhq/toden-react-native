@@ -1,6 +1,7 @@
 import React from 'react';
 
-import { DOCUMENT_HANDOVER_COPY } from '../../components/documentReviewCopy';
+import { documentHandoverCopy } from '../../components/documentReviewCopy';
+import { useText } from '../../i18n/useText';
 import { SubmittedWaiting } from '../SubmittedWaiting';
 
 /**
@@ -10,16 +11,21 @@ import { SubmittedWaiting } from '../SubmittedWaiting';
  */
 export function DocumentHandover({
   retryInfo,
+  documentName,
 }: {
   retryInfo: { attempt: number; total: number } | null;
+  /** The chosen ID's short name, so the title names it: "Checking your passport". */
+  documentName?: string;
 }): React.ReactElement {
+  const t = useText();
+  const copy = documentHandoverCopy(t, documentName);
   return (
     <SubmittedWaiting
-      title={DOCUMENT_HANDOVER_COPY.title}
+      title={copy.title}
       description={
         retryInfo
-          ? `Upload failed. Retrying (${retryInfo.attempt}/${retryInfo.total})…`
-          : DOCUMENT_HANDOVER_COPY.description
+          ? t('uploadDocument.review.retrying', { attempt: retryInfo.attempt, total: retryInfo.total })
+          : copy.description
       }
     />
   );

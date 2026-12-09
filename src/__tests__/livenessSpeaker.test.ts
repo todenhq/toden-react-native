@@ -617,3 +617,92 @@ describe('the voice loads when the flow starts', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+// ─── The flow's language (docs/VOICE_GUIDANCE.md, "Other languages", 2026-12-07) ─
+
+describe('LivenessSpeaker in the flow language', () => {
+  const FRENCH = { 'Hold still': 'Ne bougez plus', 'Nod your head': 'Hochez la tête' };
+  const toEnglish = (text: string) => Object.entries(FRENCH).find(([, fr]) => fr === text)?.[0] ?? text;
+  const flow = { language: 'fr', toEnglish };
+  const MULTI: VoiceManifest = {
+    version: 'v2',
+    voices: {
+      lyra: { languages: ['en'], gender: 'female', country: 'GB' },
+      elise: { languages: ['en'], gender: 'female', country: 'US' },
+      lucie: { languages: ['fr'], gender: 'female', country: 'FR' },
+      vitoria: { languages: ['pt-BR'], gender: 'female', country: 'BR' },
+      ines: { languages: ['pt'], gender: 'female', country: 'PT' },
+    },
+    fallbackCountry: 'US',
+    fallbackCountries: { fr: 'FR', pt: 'PT', 'pt-BR': 'BR' },
+    phrases: {
+      en: { 'presence.position.holdStill': 'Hold still', 'presence.challenge.nod': 'Nod your head' },
+      fr: { 'presence.position.holdStill': 'Ne bougez plus', 'presence.challenge.nod': 'Hochez la tête' },
+      pt: { 'presence.position.holdStill': 'Não se mexa' },
+      'pt-BR': { 'presence.position.holdStill': 'Fique parado' },
+    },
+  };
+
+  async function speakerIn(language: typeof flow | null, manifest: VoiceManifest = MULTI): Promise<LivenessSpeaker> {
+    answerManifest(manifest);
+    const s = new LivenessSpeaker({ localVoice: 'female' }, { flow: language });
+    s.prepareVoice(SERVER, { country: 'FR', userId: 'person-1' });
+    s.setRecordsAudio(false);
+    await settle();
+    return s;
+  }
+
+  it('says the shown line with a voice that speaks the flow language', async () => {
+    const s = await speakerIn(flow);
+    s.speak('Ne bougez plus');
+    expect(played()).toEqual(['presence.position.holdStill']);
+    expect(String(player().replace.mock.calls[0]![0].uri)).toContain('holdStill');
+    expect(downloadFileAsync.mock.calls.map(([url]) => String(url))).toEqual(
+      expect.arrayContaining([expect.stringContaining('/lucie/fr/presence.position.holdStill.mp3')]),
+    );
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('asks for the region the manifest has words for (pt-BR), not its primary language', async () => {
+    const s = await speakerIn({ language: 'pt-BR', toEnglish: (t) => t });
+    s.speak('Fique parado');
+    expect(played()).toEqual(['presence.position.holdStill']);
+    expect(downloadFileAsync.mock.calls.map(([url]) => String(url))).toEqual(
+      expect.arrayContaining([expect.stringContaining('/vitoria/pt-BR/')]),
+    );
+  });
+
+  it('with no Toden voice in the flow language, the device says the line in it when it can', async () => {
+    getAvailableVoicesAsync.mockImplementation(() => Promise.resolve([{ identifier: 'fr-1', language: 'fr-FR', quality: 'Default', name: 'Thomas' }]));
+    const noFrench: VoiceManifest = { ...MULTI, voices: { lyra: MULTI.voices.lyra!, elise: MULTI.voices.elise! }, phrases: { en: MULTI.phrases.en! } };
+    const s = await speakerIn(flow, noFrench);
+    s.speak('Ne bougez plus');
+    expect(deviceSaid()).toEqual([['Ne bougez plus', { language: 'fr' }]]);
+  });
+
+  it('else says the English line, by a Toden voice, as before', async () => {
+    const noFrench: VoiceManifest = { ...MULTI, voices: { lyra: MULTI.voices.lyra!, elise: MULTI.voices.elise! }, phrases: { en: MULTI.phrases.en! } };
+    const s = await speakerIn(flow, noFrench);
+    s.speak('Ne bougez plus');
+    expect(played()).toEqual(['presence.position.holdStill']);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('else the device says the English line in English', async () => {
+    answerManifest({}, 404);
+    const s = new LivenessSpeaker({ localVoice: 'female' }, { flow });
+    s.prepareVoice(SERVER, { country: 'FR' });
+    await settle();
+    s.speak('Hochez la tête');
+    expect(deviceSaid()).toEqual([['Nod your head', { language: 'en-US' }]]);
+  });
+
+  it('changes nothing while the screen is in English', async () => {
+    const s = await speakerIn(null);
+    s.speak('Hold still');
+    expect(downloadFileAsync.mock.calls.map(([url]) => String(url))).toEqual(
+      expect.arrayContaining([expect.stringContaining('/en/presence.position.holdStill.mp3')]),
+    );
+    expect(played()).toEqual(['presence.position.holdStill']);
+  });
+});

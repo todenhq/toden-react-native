@@ -18,6 +18,8 @@ export interface VoiceManifest {
   neighbours?: Record<string, string[]>;
   /** The country whose voices speak when nothing nearer does (US); absent from an older server. */
   fallbackCountry?: string;
+  /** The same per clip language (`fr`: `FR`); English is `fallbackCountry`. Absent from an older server. */
+  fallbackCountries?: Record<string, string>;
   /** Language, then phrase key, then the clip's exact text. */
   phrases: Record<string, Record<string, string>>;
 }
@@ -78,7 +80,7 @@ export function pickVoice(
   manifest: VoiceManifest,
   source: { voice?: string; language: string; applicant?: VoiceApplicant },
 ): string | null {
-  const lang = primaryLanguage(source.language);
+  const lang = clipLanguageOf(manifest, source.language) ?? primaryLanguage(source.language);
   const voices = manifest.voices ?? {};
   const speaks = (id: string) => voices[id]?.languages?.includes(lang) === true;
   const workflowVoice = source.voice && speaks(source.voice) ? source.voice : null;
@@ -105,7 +107,8 @@ export function pickVoice(
     }
   }
   if (workflowVoice) return workflowVoice;
-  const fallback = manifest.fallbackCountry ? from(manifest.fallbackCountry) : [];
+  const fallbackCountry = manifest.fallbackCountries?.[lang] ?? manifest.fallbackCountry;
+  const fallback = fallbackCountry ? from(fallbackCountry) : [];
   return fallback.length > 0 ? one(preferred(fallback)) : null;
 }
 
@@ -151,7 +154,21 @@ export function parseVoiceManifest(body: unknown): VoiceManifest | null {
   return body as VoiceManifest;
 }
 
-/** Whether the manifest has clips for this voice in this language (primary subtag). */
+/**
+ * The manifest's key for a language tag: the tag itself where the manifest has
+ * that region's words (`pt-BR`, `zh-TW`), else its primary subtag (`en-US` is
+ * `en`), else null for a language with no clips.
+ */
+export function clipLanguageOf(manifest: VoiceManifest, tag: string): string | null {
+  const wanted = tag.replace(/_/g, '-').toLowerCase();
+  const phrases = manifest.phrases ?? {};
+  const exact = Object.keys(phrases).find((key) => key.toLowerCase() === wanted);
+  if (exact) return exact;
+  const primary = primaryLanguage(tag);
+  return phrases[primary] ? primary : null;
+}
+
+/** Whether the manifest has clips for this voice in this language (a manifest key, clipLanguageOf). */
 export function manifestHasVoice(manifest: VoiceManifest, voice: string, language: string): boolean {
   const languages = manifest.voices[voice]?.languages;
   return Array.isArray(languages) && languages.includes(language) && !!manifest.phrases[language];

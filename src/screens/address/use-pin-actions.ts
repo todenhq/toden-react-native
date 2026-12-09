@@ -6,7 +6,7 @@ import {
   currentFix as cachedFix,
   currentFixFailure,
   locating as fixInFlight,
-  locationFailureMessage,
+  locationFailureText,
   prefetchCurrentFix,
   type CurrentFix,
 } from '../../lib/address-current-location';
@@ -15,6 +15,7 @@ import { configScope } from '../../lib/scope';
 import { useLabelPin } from './use-label-pin';
 import { fixSourceFor } from './fix-source';
 import type { VerificationStore } from '../../store/state';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The pin's mechanics — the shared current-location fix and every way the pin
@@ -48,6 +49,7 @@ export function usePinActions(
   store: VerificationStore,
   setError: (message: string | null) => void,
 ): PinActions {
+  const t = useText();
   const [fix, setFix] = useState<CurrentFix | null>(cachedFix());
   const [fixPending, setFixPending] = useState(fixInFlight());
 
@@ -122,11 +124,11 @@ export function usePinActions(
         store.getState().setAddress(fixApplied(cur, f));
       } else if (!opts?.silent) {
         // Which remedy the person needs depends on WHY the read failed.
-        setError(locationFailureMessage(currentFixFailure()));
+        setError(locationFailureText(currentFixFailure(), t));
       }
       onDone?.();
     },
-    [adoptGeocodedCountry, fixSource, setError, store],
+    [adoptGeocodedCountry, fixSource, setError, store, t],
   );
 
   const setPin = useCallback(
@@ -173,8 +175,8 @@ export function usePinActions(
     setFixPending(false);
     adoptGeocodedCountry(f?.parts?.country);
     if (f) setPin({ lat: f.lat, lng: f.lng }, f.accuracy);
-    else setError(locationFailureMessage(currentFixFailure()));
-  }, [adoptGeocodedCountry, fixSource, setError, setPin]);
+    else setError(locationFailureText(currentFixFailure(), t));
+  }, [adoptGeocodedCountry, fixSource, setError, setPin, t]);
 
   return {
     labelling,

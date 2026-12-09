@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, Platform, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
+import { FLIP_CURVE, FLIP_MS, FLIP_PERSPECTIVE } from '../../lib/cardFlip';
 import { documentSpecimen, specimenKind } from '../../lib/documentSpecimen';
 import { useReduceMotion } from '../StaggerIn';
 
@@ -25,9 +26,9 @@ import { useReduceMotion } from '../StaggerIn';
 // components/viewfinder/DocumentGhost.tsx, 2026-11-18).
 // ---------------------------------------------------------------------------
 
-/** How long the side just taken is shown before it turns, and the turn. */
+/** How long the side just taken is shown before it turns. The turn itself is
+ *  lib/cardFlip.ts's, which the review's card and the viewer turn with too. */
 export const GHOST_TURN_DELAY_MS = 600;
-const GHOST_TURN_MS = 800;
 
 /** When it starts to leave if nothing is framed: long enough to read it, find the
  *  document and bring it up to the camera. */
@@ -153,8 +154,8 @@ export function DocumentGhost({
       Animated.delay(GHOST_TURN_DELAY_MS),
       Animated.timing(flip, {
         toValue: 1,
-        duration: GHOST_TURN_MS,
-        easing: Easing.bezier(0.65, 0, 0.35, 1),
+        duration: FLIP_MS,
+        easing: Easing.bezier(...FLIP_CURVE),
         useNativeDriver: true,
       }),
     ]);
@@ -197,7 +198,7 @@ export function DocumentGhost({
     height,
     opacity: flip.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: shown }),
     transform: [
-      { perspective: 900 },
+      { perspective: FLIP_PERSPECTIVE },
       { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: [rotateFrom, rotateTo] }) },
     ],
   });

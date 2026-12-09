@@ -51,16 +51,20 @@ const ROOM_Y = 28;
  *  camera's line runs round its window and not on the document's edge. */
 const LINE_GAP = 9;
 const LINE_STROKE = 2.5;
-/** The document's width bounds. Between them it takes all the room it is given. */
+/** The document's width bounds. Between them it takes all the room it is given,
+ *  so the frame marks line up with the card and the button under it (user,
+ *  2026-12-07: capped at 340 they sat well inside both on a large phone). The
+ *  top only keeps a tablet from drawing a giant card. */
 const MIN_WIDTH = 180;
-const MAX_WIDTH = 340;
+const MAX_WIDTH = 560;
 /** Before it has been measured. */
 const FIRST_WIDTH = 270;
-/** The frame marks: their side, line and corner, and how far in they sit. */
+/** The frame marks: their side, line and corner. They sit on the frame's own
+ *  edge, which is the edge of the content column. */
 const MARK = 20;
 const MARK_LINE = 2.5;
 const MARK_RADIUS = 9;
-const MARK_INSET = 6;
+const MARK_INSET = 0;
 
 /** The hold line: an SVG stroke, so it is drawn on the JS driver. */
 const AnimatedOutline = Animated.createAnimatedComponent(Path);

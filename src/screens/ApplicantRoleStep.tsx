@@ -12,9 +12,9 @@ import { Pressable } from 'react-native';
 import { Icon } from '../components/Icon';
 import { CountryFlag } from '../components/CountryFlag';
 import {
-  KEY_PERSON_ROLE_LABELS,
   KEY_PERSON_ROLES,
   initialsOf,
+  keyPersonRoleLabel,
   isKeyPersonRowValid,
   namesLooselyMatch,
 } from '../config/keyPeople';
@@ -33,11 +33,6 @@ import type { ApplicantRole } from '../types/business';
 // ---------------------------------------------------------------------------
 
 const APPLICANT_ROLES: ApplicantRole[] = [...KEY_PERSON_ROLES, 'authorized_representative'];
-
-const APPLICANT_ROLE_LABELS: Record<ApplicantRole, string> = {
-  ...KEY_PERSON_ROLE_LABELS,
-  authorized_representative: 'Authorized representative',
-};
 
 export function ApplicantRoleStep(): React.ReactElement {
   const store = useVerificationStore();
@@ -121,7 +116,7 @@ export function ApplicantRoleStep(): React.ReactElement {
             backgroundColor: colors.primary100,
             alignItems: 'center',
             justifyContent: 'center',
-            marginRight: spacing.sm + 4,
+            marginEnd: spacing.sm + 4,
           }}
         >
           <Icon name="scan-face" size={18} color={colors.primary} />
@@ -141,7 +136,7 @@ export function ApplicantRoleStep(): React.ReactElement {
             <SelfCard
               key={index}
               name={row.name.trim()}
-              subtitle={KEY_PERSON_ROLE_LABELS[row.role]}
+              subtitle={keyPersonRoleLabel(row.role, t) ?? undefined}
               ownershipPct={row.ownershipPct.trim() || null}
               country={row.country.trim() ? row.country.trim().toUpperCase() : null}
               selected={selection === index}
@@ -167,7 +162,7 @@ export function ApplicantRoleStep(): React.ReactElement {
               }}
             >
               <Icon name="check" size={14} color={colors.primary} />
-              <UiText variant="bodySmall" style={{ flex: 1, marginLeft: spacing.xs + 2 }}>
+              <UiText variant="bodySmall" style={{ flex: 1, marginStart: spacing.xs + 2 }}>
                 {t('business.applicant.selfNote')}
               </UiText>
             </View>
@@ -183,21 +178,21 @@ export function ApplicantRoleStep(): React.ReactElement {
           </UiText>
           <UiSelect
             value={role}
-            hint="Select your role"
-            sheetTitle="Your role"
+            hint={t('business.applicant.rolePlaceholder')}
+            sheetTitle={t('business.applicant.roleSheetTitle')}
             options={APPLICANT_ROLES.map((option) => ({
               value: option,
-              label: APPLICANT_ROLE_LABELS[option],
+              label: keyPersonRoleLabel(option, t) ?? option,
             }))}
             onChange={setRole}
           />
 
           <View style={{ height: spacing.md }} />
           <UiInput
-            label="Full name (optional)"
+            label={t('business.labelOptional', { label: t('business.applicant.nameLabel') })}
             value={name}
             onChangeText={setName}
-            placeholder="Enter your full name"
+            placeholder={t('business.applicant.namePlaceholder')}
             autoCapitalize="words"
           />
         </>
@@ -235,6 +230,7 @@ function SelfCard({
   onPress: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <Pressable
       onPress={onPress}
@@ -275,7 +271,7 @@ function SelfCard({
             style={{
               position: 'absolute',
               bottom: -2,
-              right: -4,
+              end: -4,
               borderRadius: 10,
               borderWidth: 2,
               borderColor: selected ? colors.primary50 : colors.background,
@@ -287,14 +283,14 @@ function SelfCard({
         ) : null}
       </View>
 
-      <View style={{ flex: 1, minWidth: 0, marginLeft: spacing.sm + 4 }}>
+      <View style={{ flex: 1, minWidth: 0, marginStart: spacing.sm + 4 }}>
         <UiText variant="bodyMedium" numberOfLines={1} style={{ fontWeight: '600' }}>
           {name}
         </UiText>
         {subtitle ? (
           <UiText variant="bodySmall" color={colors.textMuted} numberOfLines={1} style={{ marginTop: 1 }}>
             {subtitle}
-            {ownershipPct ? ` · ${ownershipPct}% ownership` : ''}
+            {ownershipPct ? ` · ${t('business.applicant.ownership', { pct: ownershipPct })}` : ''}
           </UiText>
         ) : null}
       </View>
@@ -310,7 +306,7 @@ function SelfCard({
           backgroundColor: selected ? colors.primary : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
-          marginLeft: spacing.sm,
+          marginStart: spacing.sm,
         }}
       >
         {selected ? <Icon name="check" size={12} color={colors.background} /> : null}

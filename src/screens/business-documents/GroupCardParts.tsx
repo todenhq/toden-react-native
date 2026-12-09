@@ -6,7 +6,8 @@ import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
 import { Icon } from '../../components/Icon';
 import type { BusinessDocumentGroup } from '../../config/businessDocumentGroups';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './copy';
+import { businessDocumentsCopy } from './copy';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The pieces of a group: its number circle (with a tick badge once it holds a
@@ -50,7 +51,7 @@ export function GroupNumber({
           style={{
             position: 'absolute',
             bottom: -4,
-            right: -6,
+            end: -6,
             width: 16,
             height: 16,
             borderRadius: radius.full,
@@ -71,6 +72,7 @@ export function GroupNumber({
 /** The documents a group accepts, any one of them, with how recent each must be. */
 export function AcceptedDocuments({ group }: { group: BusinessDocumentGroup }): React.ReactElement {
   const { colors } = useTheme();
+  const COPY = businessDocumentsCopy(useText());
   return (
     <View style={{ marginTop: spacing.md }}>
       <UiText variant="bodySmall" color={colors.textMuted} style={{ fontWeight: '500', marginBottom: 6 }}>

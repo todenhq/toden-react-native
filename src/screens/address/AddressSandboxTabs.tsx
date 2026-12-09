@@ -6,6 +6,8 @@ import { Icon, type IconName } from '../../components/Icon';
 import { useFlowState, useVerificationStore, useTheme } from '../../components/runtime';
 import { DashedBorder } from '../../components/DashedBorder';
 import { spacing } from '../../config/theme';
+import { useText } from '../../i18n/useText';
+import { useFlowLanguage } from '../../i18n/useFlowLanguage';
 
 // Dev/sandbox only: the address flow's Test-result tabs — the web SDK's
 // control, on the BusinessSandboxToggle's mechanics. Four equal columns share
@@ -26,37 +28,43 @@ type Outcome =
 // as four outcomes rather than one live state and three dead ones. The pairs
 // are web's `text-emerald-600 dark:text-emerald-400` and friends, hex for hex;
 // `null` takes the theme's muted tone, web's `text-muted-foreground`.
+// `label` and `caption` are text keys.
 const OPTIONS: Array<{
   key: Outcome;
   label: string;
+  caption: string;
   icon: IconName;
   pill: string;
   tint: { light: string; dark: string } | null;
 }> = [
   {
     key: 'address_attested',
-    label: 'Attested',
+    label: 'address.sandbox.attested',
+    caption: 'address.sandbox.attested.caption',
     icon: 'shield',
     pill: '#059669',
     tint: { light: '#059669', dark: '#34d399' },
   },
   {
     key: 'address_corroborated',
-    label: 'Corroborated',
+    label: 'address.sandbox.corroborated',
+    caption: 'address.sandbox.corroborated.caption',
     icon: 'badge-check',
     pill: '#0284c7',
     tint: { light: '#0284c7', dark: '#38bdf8' },
   },
   {
     key: 'address_collected',
-    label: 'Collected',
+    label: 'address.sandbox.collected',
+    caption: 'address.sandbox.collected.caption',
     icon: 'circle-dashed',
     pill: '#475569',
     tint: null,
   },
   {
     key: 'address_mismatch',
-    label: 'Mismatch',
+    label: 'address.sandbox.mismatch',
+    caption: 'address.sandbox.mismatch.caption',
     icon: 'circle-x',
     pill: '#dc2626',
     tint: { light: '#dc2626', dark: '#f87171' },
@@ -66,6 +74,10 @@ const OPTIONS: Array<{
 export function AddressSandboxTabs(): React.ReactElement | null {
   const store = useVerificationStore();
   const { colors, mode } = useTheme();
+  const t = useText();
+  // The row runs from the right in a right-to-left language, so the
+  // indicator slides the other way.
+  const along = useFlowLanguage().rtl ? -1 : 1;
   const environment = useFlowState((s) => s.serverConfig.environment);
   const picked = useFlowState((s) => s.addressSandboxOutcome);
   const shown = picked ?? 'address_attested';
@@ -90,7 +102,7 @@ export function AddressSandboxTabs(): React.ReactElement | null {
   return (
     <View style={{ borderRadius: 12, padding: 12 }}>
       <DashedBorder color={colors.border} radius={12} strokeWidth={1} />
-      <UiText variant="label">Test result</UiText>
+      <UiText variant="label">{t('address.sandbox.label')}</UiText>
       <View style={{ height: spacing.sm }} />
       <View
         onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
@@ -109,7 +121,7 @@ export function AddressSandboxTabs(): React.ReactElement | null {
               position: 'absolute',
               top: 2,
               bottom: 2,
-              left: 2,
+              start: 2,
               width: indicatorWidth,
               borderRadius: 6,
               backgroundColor: OPTIONS[index]!.pill,
@@ -117,7 +129,7 @@ export function AddressSandboxTabs(): React.ReactElement | null {
                 {
                   translateX: slide.interpolate({
                     inputRange: [0, OPTIONS.length - 1],
-                    outputRange: [0, indicatorWidth * (OPTIONS.length - 1)],
+                    outputRange: [0, along * indicatorWidth * (OPTIONS.length - 1)],
                   }),
                 },
               ],
@@ -130,7 +142,7 @@ export function AddressSandboxTabs(): React.ReactElement | null {
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityLabel={label}
+              accessibilityLabel={t(label)}
               accessibilityState={{ selected: active }}
               onPress={() => store.getState().setAddressSandboxOutcome(key)}
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 40 }}
@@ -151,7 +163,7 @@ export function AddressSandboxTabs(): React.ReactElement | null {
       </View>
       <View style={{ height: spacing.sm }} />
       <UiText variant="bodySmall" color={colors.textSecondary}>
-        {OPTIONS[index]!.label} is returned instead of judging the pin.
+        {t(OPTIONS[index]!.caption)}
       </UiText>
     </View>
   );

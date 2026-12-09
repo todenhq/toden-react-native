@@ -13,8 +13,8 @@ import { IMMERSIVE_GLASS } from './immersiveGlass';
 import { useBackCamera } from './useBackCamera';
 import { useTorch } from './useTorch';
 import {
-  PHOTO_COPY,
   PHOTO_SHUTTER,
+  photoCopy,
   photoFileName,
   photoFileUri,
   photoMimeType,
@@ -22,6 +22,7 @@ import {
   type CapturedPhoto,
 } from './photoMode';
 import { recordCameraError } from '../../lib/step-log';
+import { useText } from '../../i18n/useText';
 
 // A photo, not a scan: the immersive document camera's top bar and bottom row
 // over a plain back-camera preview. No auto-capture, no corner, framing or text
@@ -43,6 +44,7 @@ export interface PhotoViewfinderProps {
 }
 
 export function PhotoViewfinder(p: PhotoViewfinderProps): React.ReactElement {
+  const t = useText();
   const device = useBackCamera();
   // Full resolution: the largest 4:3 still the camera offers, at full quality.
   // JPEG, as the system camera wrote, so the result reads as it did.
@@ -147,7 +149,7 @@ export function PhotoViewfinder(p: PhotoViewfinderProps): React.ReactElement {
             onToggleTorch={() => void toggleTorch()}
             bottomInset={p.bottomInset}
             shutterIcon="camera"
-            uploadHint={PHOTO_COPY.uploadHint}
+            uploadHint={photoCopy(t).uploadHint}
           />
         </>
       ) : null}

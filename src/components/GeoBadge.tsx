@@ -17,7 +17,7 @@ export function GeoBadge({ label }: { label: string }): React.ReactElement {
   return (
     <View
       style={{
-        marginRight: spacing.sm,
+        marginEnd: spacing.sm,
         paddingHorizontal: spacing.sm,
         paddingVertical: 2,
         borderRadius: radius.full,

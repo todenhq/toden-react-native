@@ -106,6 +106,12 @@ describe('which events are saved straight away', () => {
     expect(saves).toBe(5);
   });
 
+  it('saves at once a camera with no colour, which may be why the person leaves', () => {
+    recordJourneyEvent('camera_no_colour', undefined, at(0));
+    expect(saves).toBe(1);
+    expect(getStepLog()?.events).toEqual([expect.objectContaining({ code: 'camera_no_colour', step: 'liveness' })]);
+  });
+
   it('saves a failed attempt from the second on: one failure is ordinary', () => {
     recordJourneyEvent('liveness_failed', 'no_face', at(0));
     expect(saves).toBe(0);

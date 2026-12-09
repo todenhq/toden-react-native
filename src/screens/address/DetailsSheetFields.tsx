@@ -7,6 +7,9 @@ import { CountryFlag } from '../../components/CountryFlag';
 import { UiText } from '../../components/Typography';
 import { UiInput } from '../../components/UiInput';
 import type { AddressFieldMode } from '../../lib/address-field-modes';
+import { regionCountryName } from '../../config/regions';
+import { useText } from '../../i18n/useText';
+import { useFlowLanguage } from '../../i18n/useFlowLanguage';
 
 // The edit-details form primitives (200-line split from DetailsSheet).
 // Mirrors the web SDK's DetailsSheetFields; keep the two in lockstep.
@@ -81,20 +84,18 @@ export function SectionHeading({ children }: { children: React.ReactNode }): Rea
  *  not an address field — visually distinct from a disabled input. */
 export function CountryRow({ country }: { country: string | null }): React.ReactElement | null {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   if (!country) return null;
-  let name = country;
-  try {
-    name = new Intl.DisplayNames(['en'], { type: 'region' }).of(country) ?? country;
-  } catch {
-    // The ISO code stands in where DisplayNames is unavailable.
-  }
+  // In the flow's language; the ISO code stands in for an unknown country.
+  const name = regionCountryName(country, language);
   return (
     <View>
       {/* The SAME label treatment UiInput gives its own fields (web: one
           `text-sm font-medium` for both), so the tile's box lines up with the
           input beside it and the two labels read as one row. */}
       <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        Country
+        {t('address.details.country')}
       </UiText>
       <View
         style={{
@@ -115,7 +116,7 @@ export function CountryRow({ country }: { country: string | null }): React.React
         </UiText>
       </View>
       <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 4 }}>
-        From your verification
+        {t('address.details.country.hint')}
       </UiText>
     </View>
   );
@@ -147,25 +148,26 @@ export function AreaFields({
   disabled?: boolean;
   onChange: (patch: DetailPatch) => void;
 }): React.ReactElement | null {
+  const t = useText();
   const on = (k: keyof typeof modes) => modes[k] !== 'off';
   const req = (k: keyof typeof modes) => modes[k] === 'required';
   if (!on('neighbourhood') && !on('city') && !on('state') && !on('postcode')) return null;
   return (
     <View style={{ marginTop: spacing.md }}>
-      <SectionHeading>Area and region</SectionHeading>
+      <SectionHeading>{t('address.details.areaSection')}</SectionHeading>
       {on('neighbourhood') ? (
-        <EditField label="Neighbourhood" value={shown(values.neighbourhood, parts?.area)} placeholder="e.g. Idim Ita" maxLength={80} disabled={disabled} required={req('neighbourhood')} onChange={(neighbourhood) => onChange({ neighbourhood })} />
+        <EditField label={t('address.details.neighbourhood')} value={shown(values.neighbourhood, parts?.area)} placeholder={t('address.details.neighbourhood.placeholder')} maxLength={80} disabled={disabled} required={req('neighbourhood')} onChange={(neighbourhood) => onChange({ neighbourhood })} />
       ) : null}
       {on('city') || on('state') ? (
         <View style={[twoCol, { marginTop: spacing.sm }]}>
           {on('city') ? (
             <View style={col}>
-              <EditField label="City" value={shown(values.city, parts?.city)} placeholder="e.g. Calabar" maxLength={80} disabled={disabled} required={req('city')} onChange={(city) => onChange({ city })} />
+              <EditField label={t('address.details.city')} value={shown(values.city, parts?.city)} placeholder={t('address.details.city.placeholder')} maxLength={80} disabled={disabled} required={req('city')} onChange={(city) => onChange({ city })} />
             </View>
           ) : null}
           {on('state') ? (
             <View style={col}>
-              <EditField label="State" value={shown(values.state, parts?.state)} placeholder="e.g. Cross River" maxLength={80} disabled={disabled} required={req('state')} onChange={(state) => onChange({ state })} />
+              <EditField label={t('address.details.state')} value={shown(values.state, parts?.state)} placeholder={t('address.details.state.placeholder')} maxLength={80} disabled={disabled} required={req('state')} onChange={(state) => onChange({ state })} />
             </View>
           ) : null}
         </View>
@@ -173,7 +175,7 @@ export function AreaFields({
       <View style={[twoCol, { marginTop: spacing.sm }]}>
         {on('postcode') ? (
           <View style={col}>
-            <EditField label="Area code" value={shown(values.postcode, parts?.postcode)} placeholder="e.g. 540281" maxLength={12} disabled={disabled} required={req('postcode')} onChange={(postcode) => onChange({ postcode })} />
+            <EditField label={t('address.details.postcode')} value={shown(values.postcode, parts?.postcode)} placeholder={t('address.details.postcode.placeholder')} maxLength={12} disabled={disabled} required={req('postcode')} onChange={(postcode) => onChange({ postcode })} />
           </View>
         ) : null}
         <View style={col}>

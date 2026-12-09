@@ -33,7 +33,7 @@ export function facePlacement(
 }
 
 /** The capture's own hold line, as before the selfie was chosen. */
-export const CAPTURE_HOLD_STILL = 'Hold still…';
+export const CAPTURE_HOLD_STILL = defaultText('presence.capture.holdStill');
 
 /** PURE. The instruction for the capture's guidance; null leaves it as it is. */
 export function captureGuidanceText(
@@ -45,14 +45,14 @@ export function captureGuidanceText(
   switch (guidance) {
     case 'position': {
       const placement = facePlacement(data, window);
-      return placement ? positionGuidanceText(placement) : null;
+      return placement ? positionGuidanceText(placement, t) : null;
     }
     case 'lookStraight':
       return t('presence.position.lookStraight');
     case 'moveCloser':
       return t('presence.position.moveCloser');
     case 'holdStill':
-      return CAPTURE_HOLD_STILL;
+      return t('presence.capture.holdStill');
     default:
       return null;
   }

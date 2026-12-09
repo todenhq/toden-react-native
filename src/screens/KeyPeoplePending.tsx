@@ -68,7 +68,7 @@ function GhostCard({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, marginRight: spacing.sm }}>
+        <View style={{ flex: 1, marginEnd: spacing.sm }}>
           <GhostBar pulse={pulse} width="42%" height={14} color={colors.border} />
           <GhostBar
             pulse={pulse}
@@ -121,12 +121,12 @@ export function KeyPeoplePending(): React.ReactElement {
       <View
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`${title}. ${body}`}
+        accessibilityLabel={t('keyPeople.pending.label', { title, body })}
         style={{ alignItems: 'center', marginBottom: spacing.md }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Spinner size="small" color={colors.primary} />
-          <UiText variant="bodyMedium" style={{ fontWeight: '600', marginLeft: spacing.sm }}>
+          <UiText variant="bodyMedium" style={{ fontWeight: '600', marginStart: spacing.sm }}>
             {title}
           </UiText>
         </View>

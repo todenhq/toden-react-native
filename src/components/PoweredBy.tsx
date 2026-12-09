@@ -7,6 +7,7 @@ import { useFlowState, useTheme } from './runtime';
 import { UiText } from './Typography';
 import { CustomAttributionMark } from './CustomAttributionMark';
 import { resolveTrustAttribution } from '../lib/trust-attribution';
+import { useText } from '../i18n/useText';
 
 /**
  * Vendor attribution, pinned below the step body on every screen.
@@ -31,6 +32,7 @@ import { resolveTrustAttribution } from '../lib/trust-attribution';
  */
 export function PoweredBy({ bottomInset = 0 }: { bottomInset?: number }): React.ReactElement {
   const { colors, mode } = useTheme();
+  const t = useText();
   // Resolved SERVER-side from the published workflow: the Toden logo,
   // or the org's own logo in its place (lib/trust-attribution).
   const attribution = resolveTrustAttribution(
@@ -61,7 +63,7 @@ export function PoweredBy({ bottomInset = 0 }: { bottomInset?: number }): React.
             the message. The BRAND carries the weight. The same words whichever
             logo follows, as on the web and Flutter SDKs. */}
         <UiText variant="body" color={markColor} style={{ flexShrink: 1, fontSize: 12 }}>
-          Protected by
+          {t('general.attribution.label')}
         </UiText>
 
         {/* The logo is the link, and nothing beyond it is.

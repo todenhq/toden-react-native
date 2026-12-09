@@ -13,6 +13,13 @@
 // ---------------------------------------------------------------------------
 
 import { COUNTRY_NAMES } from './countryNames.g';
+import { regionsIn } from '../i18n/language-pack';
+
+/** A language's country names, or null for English or a language without them. */
+function namesIn(language: string): Readonly<Record<string, string>> | null {
+  if (!language || language === 'en') return null;
+  return regionsIn(language);
+}
 
 let cachedDn: Intl.DisplayNames | null | undefined;
 function displayNames(): Intl.DisplayNames | null {
@@ -29,9 +36,15 @@ function displayNames(): Intl.DisplayNames | null {
   return cachedDn ?? null;
 }
 
-/** English name for an ISO-2 code (falls back to the code itself). */
-export function regionCountryName(code: string): string {
+/**
+ * The name for an ISO-2 code in the flow's `language` (a supported code such
+ * as `fr`; English when left out), falling back to the English name, then to
+ * the code itself.
+ */
+export function regionCountryName(code: string, language = 'en'): string {
   const up = code.toUpperCase();
+  const translated = namesIn(language)?.[up];
+  if (translated) return translated;
   // The generated table FIRST. `Intl.DisplayNames` is not dependable on this
   // runtime — Hermes may ship without region data, in which case every row read
   // as a bare ISO code, which is what this fixes. The table is also shared with
@@ -46,6 +59,15 @@ export function regionCountryName(code: string): string {
     return name;
   } catch {
     return up;
+  }
+}
+
+/** Sorts names in the language's own order, the runtime's default order where it has no collation for it. */
+export function compareNames(a: string, b: string, language: string): number {
+  try {
+    return a.localeCompare(b, language);
+  } catch {
+    return a.localeCompare(b);
   }
 }
 
@@ -101,19 +123,22 @@ export interface RegionGroup {
   countries: Array<{ code: string; name: string }>;
 }
 
-/** Group ISO codes by region (Africa first, 'Other' last), names A→Z within. */
-export function groupCountriesByRegion(codes: string[]): RegionGroup[] {
+/**
+ * Group ISO codes by region (Africa first, 'Other' last), names A→Z within,
+ * named and sorted in the flow's `language` (English when left out).
+ */
+export function groupCountriesByRegion(codes: string[], language = 'en'): RegionGroup[] {
   const buckets = new Map<Region, Array<{ code: string; name: string }>>();
   for (const raw of codes) {
     const code = raw.toUpperCase();
     const region = BY_CODE.get(code) ?? 'Other';
     const list = buckets.get(region) ?? [];
-    list.push({ code, name: regionCountryName(code) });
+    list.push({ code, name: regionCountryName(code, language) });
     buckets.set(region, list);
   }
   return REGION_ORDER.filter((r) => buckets.has(r)).map((region) => ({
     region,
-    countries: buckets.get(region)!.sort((a, b) => a.name.localeCompare(b.name)),
+    countries: buckets.get(region)!.sort((a, b) => compareNames(a.name, b.name, language)),
   }));
 }
 
@@ -139,4 +164,19 @@ export function pinGeoRow<T>(
   const hit = visible.find((item) => codeOf(item).toUpperCase() === geo);
   if (hit === undefined) return { pinned: null, rest: [...visible] };
   return { pinned: hit, rest: visible.filter((item) => item !== hit) };
+}
+
+/**
+ * PURE. The suggested countries lifted out of `visible`, in the order they are
+ * suggested, and the rest in their own order. A suggestion the search (or the
+ * flow) has left out is not pinned, so typing still narrows to what was asked.
+ */
+export function pinSuggestedRows(
+  visible: readonly string[],
+  suggested: readonly string[],
+): { pinned: string[]; rest: string[] } {
+  const shown = new Set(visible.map((code) => code.toUpperCase()));
+  const pinned = suggested.filter((code) => shown.has(code.toUpperCase()));
+  const lifted = new Set(pinned.map((code) => code.toUpperCase()));
+  return { pinned, rest: visible.filter((code) => !lifted.has(code.toUpperCase())) };
 }

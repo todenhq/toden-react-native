@@ -17,6 +17,8 @@ import type {
   WorkflowBusinessConfig,
 } from '../types/business';
 import { regionCountryName } from './regions';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export interface BusinessProductDef {
   key: string;
@@ -85,6 +87,22 @@ export function getBusinessProductDef(key: string): BusinessProductDef {
       placeholder: 'Enter your registration number',
     }
   );
+}
+
+/** The text key for each product's name in the verification type picker. */
+const BUSINESS_PRODUCT_LABEL_KEYS: Readonly<Record<string, string>> = {
+  business: 'business.product.business',
+  'business-address': 'business.product.businessAddress',
+  'business-filings': 'business.product.businessFilings',
+  'business-tax': 'business.product.businessTax',
+  'business-taxid': 'business.product.businessTaxId',
+  'business-tin': 'business.product.businessTin',
+};
+
+/** A product's name in the flow's language; a product this build does not know reads as its key. */
+export function businessProductLabel(key: string, t: TextFn = defaultText): string {
+  const textKey = BUSINESS_PRODUCT_LABEL_KEYS[key];
+  return textKey ? t(textKey) : getBusinessProductDef(key).label;
 }
 
 /** The product keys a business workflow offers (the default when unset). */

@@ -6,7 +6,10 @@ import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { spacing } from '../config/theme';
 import { PeopleLiftedOffThePage } from './KeyPeopleReadingArt';
-import { READING_SCREEN_COPY as COPY, documentPeopleFoundTitle } from '../config/documentPeople';
+import { useText } from '../i18n/useText';
+
+/** What is being looked for, in turn, while the documents are read (text keys). */
+const STAGES = ['keyPeople.reading.stage1', 'keyPeople.reading.stage2', 'keyPeople.reading.stage3'] as const;
 
 // The key-people step while the company's documents are read for the people
 // they name (config/documentPeople.ts). It fills the step, so the person
@@ -25,13 +28,14 @@ export function KeyPeopleReadingScreen({
   found: number | null;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const [stage, setStage] = useState(0);
   const [slow, setSlow] = useState(false);
   const done = found != null;
 
   useEffect(() => {
     if (done) return;
-    const tick = setInterval(() => setStage((s) => (s + 1) % COPY.stages.length), STAGE_MS);
+    const tick = setInterval(() => setStage((s) => (s + 1) % STAGES.length), STAGE_MS);
     const later = setTimeout(() => setSlow(true), SLOW_MS);
     return () => {
       clearInterval(tick);
@@ -39,7 +43,9 @@ export function KeyPeopleReadingScreen({
     };
   }, [done]);
 
-  const status = done ? documentPeopleFoundTitle(found) : COPY.stages[stage]!;
+  const status = done
+    ? t(found === 1 ? 'keyPeople.reading.foundOne' : 'keyPeople.reading.foundMany', { count: found })
+    : t(STAGES[stage]!);
 
   return (
     <View
@@ -50,10 +56,10 @@ export function KeyPeopleReadingScreen({
 
       <View style={{ maxWidth: 360, gap: 8, alignItems: 'center' }}>
         <UiText variant="heading2" color={colors.textDark} style={{ textAlign: 'center' }} accessibilityRole="header">
-          {COPY.title}
+          {t('keyPeople.reading.title')}
         </UiText>
         <UiText variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-          {COPY.description}
+          {t('keyPeople.reading.description')}
         </UiText>
       </View>
 
@@ -82,7 +88,7 @@ export function KeyPeopleReadingScreen({
 
       {!done && slow ? (
         <UiText variant="bodySmall" color={colors.textSecondary} style={{ textAlign: 'center', maxWidth: 360 }}>
-          {COPY.slow}
+          {t('keyPeople.reading.slow')}
         </UiText>
       ) : null}
     </View>

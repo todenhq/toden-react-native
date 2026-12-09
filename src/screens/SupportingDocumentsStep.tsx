@@ -7,7 +7,7 @@ import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
 import { MediaSourceSheet } from '../components/MediaSourceSheet';
 import { PhotoCamera } from '../components/PhotoCamera';
-import { PHOTO_COPY } from '../components/viewfinder/photoMode';
+import { photoCopy } from '../components/viewfinder/photoMode';
 import { SupportingDocumentCard } from './SupportingDocumentCard';
 import { withRetry } from '../services/retry';
 import {
@@ -19,12 +19,13 @@ import { useBusinessDocumentAttach } from './useBusinessDocumentAttach';
 import { documentSourceOptions } from './documentSourceOptions';
 import { documentPickerAvailable } from '../services/documentPicker';
 import { useText } from '../i18n/useText';
-import { VerificationApiError } from '../services/api';
+import { VerificationApiError, type UploadCapture } from '../services/api';
+import { uploadRefusalText } from '../services/uploadErrors';
 import { hasSignature, type SignatureDrawing } from '../lib/signature';
 import { displayFileName } from '../lib/display-file-name';
 import { GroupEnter, type GroupDirection } from './business-documents/GroupEnter';
 import { GroupEdge, TuckedRow } from './business-documents/GroupRow';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './business-documents/copy';
+import { businessDocumentsCopy } from './business-documents/copy';
 import { recordUploadFailure } from '../lib/step-log';
 
 // ---------------------------------------------------------------------------
@@ -43,10 +44,6 @@ import { recordUploadFailure } from '../lib/step-log';
 // a card per document naming what it is being taken FOR, over the same source
 // sheet and the same Continue rule as the business-documents screen.
 // ---------------------------------------------------------------------------
-
-const SIGNATURE_EMPTY = 'Please sign in the box first.';
-const SIGNATURE_FAILED =
-  'Your signature could not be saved. Please check your connection and try again.';
 
 export function SupportingDocumentsStep(): React.ReactElement {
   const config = useVerificationConfig();
@@ -80,7 +77,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
   const missing = slots.filter((s) => s.required && !uploaded.some((d) => d.type === s.key));
 
   const attach = useCallback(
-    async (slot: RequestedSupportingDocument, uri: string, mimeType: string | undefined, name: string) => {
+    async (slot: RequestedSupportingDocument, uri: string, mimeType: string | undefined, name: string, capture: UploadCapture) => {
       setBusySlot(slot.key);
       setError(null);
       setErrorSlot(null);
@@ -89,7 +86,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
         // (it is judged against the size cap on that); a PDF is untouched.
         const isPdf = (mimeType ?? '').toLowerCase().startsWith('application/pdf');
         const mediaId = await withRetry(() =>
-          store.getState().api.upload({ uri, type: mimeType, name }, 'supporting_document'),
+          store.getState().api.upload({ uri, type: mimeType, name }, 'supporting_document', { capture }),
         );
         store.getState().setSupportingDocument({
           type: slot.key,
@@ -100,15 +97,17 @@ export function SupportingDocumentsStep(): React.ReactElement {
           // the camera roll before submitting. A PDF has no preview to show.
           ...(isPdf ? { isPdf: true } : { previewUri: uri }),
         });
-      } catch {
+      } catch (e) {
         recordUploadFailure('supporting_document');
-        setError(`We could not upload ${slot.label.toLowerCase()}. Please try again.`);
+        setError(
+          uploadRefusalText(e, t('supportingDocuments.error.uploadNamed', { document: slot.label.toLowerCase() }), t),
+        );
         setErrorSlot(slot.key);
       } finally {
         setBusySlot(null);
       }
     },
-    [store],
+    [store, t],
   );
 
   const sign = useCallback(
@@ -116,7 +115,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
       setError(null);
       setErrorSlot(null);
       if (!hasSignature(drawing)) {
-        setError(SIGNATURE_EMPTY);
+        setError(t('supportingDocuments.error.signatureEmpty'));
         setErrorSlot(slot.key);
         return;
       }
@@ -132,13 +131,13 @@ export function SupportingDocumentsStep(): React.ReactElement {
       } catch (err) {
         const empty = err instanceof VerificationApiError && err.code === 'signature_empty';
         if (!empty) recordUploadFailure('signature');
-        setError(empty ? SIGNATURE_EMPTY : SIGNATURE_FAILED);
+        setError(empty ? t('supportingDocuments.error.signatureEmpty') : t('supportingDocuments.error.signatureFailed'));
         setErrorSlot(slot.key);
       } finally {
         setBusySlot(null);
       }
     },
-    [store],
+    [store, t],
   );
 
   // A picker failure belongs to no card, so it clears the slot the last upload
@@ -222,9 +221,9 @@ export function SupportingDocumentsStep(): React.ReactElement {
   // What a tucked card says under its title.
   const heldBy = (key: string, label: string): string => {
     const doc = docFor(key);
-    if (!doc) return COPY.skipped;
-    if (doc.method === 'drawn') return 'Signed on screen';
-    return displayFileName(doc.fileName ?? label) ?? COPY.uploaded;
+    if (!doc) return businessDocumentsCopy(t).skipped;
+    if (doc.method === 'drawn') return t('supportingDocuments.signature.saved');
+    return displayFileName(doc.fileName ?? label) ?? businessDocumentsCopy(t).uploaded;
   };
 
   // A camera document skips the source sheet and opens the camera.
@@ -314,7 +313,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
           uploading a document feels the same everywhere in the flow. */}
       <MediaSourceSheet
         open={pickingSlot !== null}
-        title="Upload your document"
+        title={t('supportingDocuments.sourceSheet.title')}
         onClose={() => setPickingSlot(null)}
         options={documentSourceOptions(
           {
@@ -325,6 +324,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
           documentPickerAvailable(),
           // Upload (`file`): what is already on the device, never the camera.
           pickingSlot?.capture !== 'file' && !sheetFromCamera,
+          t,
         )}
       />
 
@@ -334,7 +334,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
       <PhotoCamera
         {...photoCamera}
         title={cameraSlot?.label ?? ''}
-        instruction={PHOTO_COPY.fitDocument}
+        instruction={photoCopy(t).fitDocument}
         onUpload={cameraSlot && cameraSlot.capture !== 'camera' ? () => uploadInstead(cameraSlot) : null}
       />
     </View>

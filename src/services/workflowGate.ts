@@ -7,6 +7,10 @@ import { VerificationError } from '../types/verification';
 import type { VerificationConfig, ResolvedVerificationConfig } from '../types/config';
 import type { ServerConfigState } from '../store/serverConfig';
 import type { ApplicantWorkflowPayload, WorkflowConfigPayload } from './api-types';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+import { storeText } from '../store/text';
+import { CAMERA_COLOUR_CHECK_KEY, servedColourCheckOff } from '../lib/camera-colour-switch';
 
 // ---------------------------------------------------------------------------
 // Resolve-before-mount.
@@ -71,22 +75,18 @@ export class WorkflowTimeoutError extends Error {
   }
 }
 
-function toVerificationError(err: unknown): VerificationError {
+/** The failure as the gate's error screen words it, in the flow's language. */
+function toVerificationError(err: unknown, t: TextFn = defaultText): VerificationError {
   if (err instanceof WorkflowTimeoutError) {
-    return new VerificationError(
-      'network_error',
-      'We could not reach the verification service. Check your connection and try again.',
-    );
+    return new VerificationError('network_error', t('general.error.serviceUnreachable'));
   }
   if (err instanceof VerificationApiError) {
     return new VerificationError(
       err.statusCode === 401 ? 'invalid_api_key' : 'invalid_workflow',
-      err.statusCode === 401
-        ? 'Invalid API key. Please contact support.'
-        : 'This verification workflow could not be loaded. Please contact support.',
+      err.statusCode === 401 ? t('general.error.invalidApiKey') : t('general.error.workflowNotLoadedSupport'),
     );
   }
-  return new VerificationError('invalid_workflow', 'This verification workflow could not be loaded.');
+  return new VerificationError('invalid_workflow', t('general.error.workflowNotLoaded'));
 }
 
 /**
@@ -141,6 +141,9 @@ export async function resolveWorkflow(
         addressBook: res.addressBook,
         playIntegrityCloudProjectNumber: res.deviceAttestation?.playIntegrityCloudProjectNumber ?? null,
         environment: res.environment,
+        // The platform's camera colour switch rides in the flow config
+        // (lib/camera-colour-switch.ts); kept here, never on the merged config.
+        ...(servedColourCheckOff(res.config?.[CAMERA_COLOUR_CHECK_KEY]) ? { cameraColourCheck: false } : {}),
         fatal: false,
       },
     };
@@ -148,9 +151,9 @@ export async function resolveWorkflow(
     // An abort we caused by the deadline reads as a timeout; an abort the
     // caller caused is a cancellation and must propagate untranslated, so the
     // caller can tell "the user left" from "this failed".
-    if (timedOut) throw toVerificationError(new WorkflowTimeoutError());
+    if (timedOut) throw toVerificationError(new WorkflowTimeoutError(), storeText(config));
     if (signal?.aborted) throw err;
-    throw toVerificationError(err);
+    throw toVerificationError(err, storeText(config));
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);

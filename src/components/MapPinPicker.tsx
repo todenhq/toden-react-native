@@ -5,6 +5,7 @@ import { radius } from '../config/theme';
 import { useTheme } from './runtime';
 import { MapPinMarker } from './MapPinMarker';
 import { MapAttribution, MapZoomControls } from './MapChrome';
+import { useText } from '../i18n/useText';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -58,6 +59,7 @@ export function MapPinPicker({
   pinZoom = 17,
 }: MapPinPickerProps) {
   const { colors } = useTheme();
+  const t = useText();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [center, setCenter] = useState<LatLng>(value ?? defaultCenter);
   const [zoom, setZoom] = useState(value ? pinZoom : defaultZoom);
@@ -122,7 +124,7 @@ export function MapPinPicker({
   return (
     <View
       accessibilityLabel={
-        interactive ? 'Map. Drag to position the pin on your address.' : 'Map showing your address'
+        interactive ? t('address.map.label.interactive') : t('address.map.label')
       }
       onLayout={(e) =>
         setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })

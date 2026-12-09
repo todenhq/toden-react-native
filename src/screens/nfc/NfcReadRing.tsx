@@ -10,6 +10,7 @@ import { Icon } from '../../components/Icon';
 import { tapHaptic } from '../../services/haptics';
 import { nfcStageLabel, type NfcReadStage } from '../../emrtd';
 import { nfcRingProgress } from './nfcRingProgress';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The chip read, once the chip is found (redesigned 2026-12-02, with the
@@ -27,17 +28,16 @@ const SIZE = 168;
 const STROKE = 6;
 const R = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * R;
-const KEEP_STILL = 'Keep still until this finishes.';
-const DONE_LABEL = 'Chip read';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function NfcReadRing({ stage }: { stage: NfcReadStage }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const reduceMotion = useReduceMotion();
   const done = stage === 'done';
   const progress = nfcRingProgress(stage);
-  const label = done ? DONE_LABEL : nfcStageLabel(stage);
+  const label = done ? t('nfc.chipRead') : nfcStageLabel(stage, t);
 
   // The ring eases to each step rather than jumping to it. JS-driven: SVG
   // props have no native driver.
@@ -83,7 +83,7 @@ export function NfcReadRing({ stage }: { stage: NfcReadStage }): React.ReactElem
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Reading the chip"
+      accessibilityLabel={t('nfc.ring.reading')}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100), text: label }}
       accessibilityLiveRegion="polite"
       style={{ alignItems: 'center', alignSelf: 'stretch' }}
@@ -144,7 +144,7 @@ export function NfcReadRing({ stage }: { stage: NfcReadStage }): React.ReactElem
         <>
           <View style={{ height: spacing.xs }} />
           <UiText variant="bodyMedium" color={colors.textMuted} style={{ textAlign: 'center' }}>
-            {KEEP_STILL}
+            {t('nfc.ring.keepStill')}
           </UiText>
         </>
       )}

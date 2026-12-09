@@ -45,24 +45,25 @@ export function SubmittedBackgroundAsk({
   const effort = effortWithoutBackground(policy, business);
 
   const reasons: AskReason[] = [
-    { icon: 'check', title: 'Nothing more to do', caption: effortSentence(effort, business) },
-    { icon: 'timer', title: 'Done sooner', caption: withinSentence(confirmWithinDays(policy)) },
+    { icon: 'check', title: t('address.background.reason.effort'), caption: effortSentence(effort, business, t) },
+    { icon: 'timer', title: t('address.background.reason.sooner'), caption: withinSentence(confirmWithinDays(policy), t) },
     {
       icon: 'shield',
-      title: 'Only this address',
-      caption: business
-        ? 'We only check whether your phone is at the premises. We never see where else you go.'
-        : 'We only check whether your phone is at this address. We never see where else you go.',
+      title: t('address.background.reason.only'),
+      caption: business ? t('address.background.reason.only.business') : t('address.background.reason.only.caption'),
     },
   ];
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
   const steps = ask.settingsOffer
-    ? backgroundSettingsSteps(platform)
-    : backgroundAllowSteps({
-        platform,
-        ...(Platform.OS === 'android' ? { androidApi: Number(Platform.Version) } : {}),
-        foregroundGranted: ask.foregroundGranted,
-      });
+    ? backgroundSettingsSteps(platform, t)
+    : backgroundAllowSteps(
+        {
+          platform,
+          ...(Platform.OS === 'android' ? { androidApi: Number(Platform.Version) } : {}),
+          foregroundGranted: ask.foregroundGranted,
+        },
+        t,
+      );
 
   // The permission arrived while Settings was on offer: nothing left to ask.
   useEffect(() => {
@@ -108,7 +109,7 @@ export function SubmittedBackgroundAsk({
         <AskNextStep steps={steps} />
         <View style={{ height: spacing.lg }} />
         {ask.settingsOffer ? (
-          <UiButton label="Open Settings" onPress={() => void openLocationSettings('app')} />
+          <UiButton label={t('address.background.openSettings')} onPress={() => void openLocationSettings('app')} />
         ) : (
           <UiButton label={t('address.background.allow')} loading={busy} onPress={() => void allow()} />
         )}

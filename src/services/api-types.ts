@@ -47,6 +47,21 @@ export interface UploadFile {
   type?: string;
 }
 
+/**
+ * How a document's bytes came to be, sent with the upload as `capture`:
+ * `camera` for a photo the SDK's own live camera took (cropped or re-encoded
+ * after, still a camera photo), `upload` for a file the person picked. Only
+ * documents carry it; a selfie, recording or signature never does.
+ */
+export type UploadCapture = 'camera' | 'upload';
+
+/** Extra settings for one upload. */
+export interface UploadOptions {
+  /** Hard size ceiling: a bigger file is refused here, never sent (best-effort videos). */
+  maxBytes?: number;
+  capture?: UploadCapture;
+}
+
 export interface UploadResponse {
   mediaId: string;
 }
@@ -89,6 +104,17 @@ export interface SelfieCaptureCheckResponse {
   face: boolean | null;
   usable: boolean | null;
   problem: 'no_face' | 'blurry' | 'dark' | 'small' | null;
+  /**
+   * Whether the selfie has colour: false for a black and white (infrared)
+   * picture. Add-only (2026-12-09); absent from older servers.
+   */
+  colour?: boolean | null;
+  /**
+   * Why it cannot be used: one of the `problem` kinds, or `no_colour`, which
+   * outranks them (`problem` then says `dark`, for SDKs that do not read this).
+   * Add-only (2026-12-09); absent from older servers.
+   */
+  reason?: 'no_face' | 'blurry' | 'dark' | 'small' | 'no_colour' | null;
 }
 
 export interface DocumentCaptureCheckResponse {
@@ -97,6 +123,8 @@ export interface DocumentCaptureCheckResponse {
   barcode: boolean | null;
   /** The whole document is in the photo. Absent from servers before 2026-11-09. */
   complete?: boolean | null;
+  /** Sharp enough to read: false when it is too blurry and must be taken again (2026-12-08). Absent from older servers. */
+  sharp?: boolean | null;
   /**
    * `false` = the document's machine-readable zone, read with every check
    * digit valid, names another issuing country than the one picked (the
@@ -117,6 +145,13 @@ export interface DocumentCaptureCheckResponse {
    * chip step is on, so the chip step need not ask for the photo page again.
    */
   chipAccess?: DocumentChipAccess | null;
+  /**
+   * The holder's nationality (ISO-2), sent only where the document names one
+   * other than its own country, such as a residence card (servers from
+   * 2026-12-08). The liveness voice speaks that accent. Personal data: never
+   * logged or saved.
+   */
+  nationality?: string | null;
 }
 
 /** The chip's access key as the document's zone prints it. Personal data: never logged or saved. */
@@ -252,6 +287,12 @@ export interface SdkConfigResponse {
   addressBook?: { save: boolean; reuse: boolean };
   /** Device Intelligence attestation settings (see DeviceAttestationConfig). */
   deviceAttestation?: DeviceAttestationConfig;
+  /**
+   * False when the platform switched the camera colour check off for this
+   * organisation; absent while it is on (lib/camera-colour-switch.ts).
+   * Add-only (2026-12-09).
+   */
+  cameraColourCheck?: boolean;
 }
 
 /**
@@ -340,6 +381,10 @@ export interface ResolvedPlace {
  * may set. Loosely typed on purpose: the server is the contract, and an unknown
  * key added there must not make an older SDK fail to parse. `mergeWorkflowConfig`
  * only reads the keys it knows.
+ *
+ * One key here is the platform's, not the flow's: `cameraColourCheck: false`
+ * when the platform switched the camera colour check off (absent while on). It
+ * is read into the server config (lib/camera-colour-switch.ts), never merged.
  */
 export type WorkflowConfigPayload = Record<string, unknown>;
 

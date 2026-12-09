@@ -43,23 +43,23 @@ export function keyPeopleSectionList(
   if (inScope(['beneficial_owner'])) {
     out.push({
       key: 'ubos',
-      title: 'Beneficial owners',
-      description: `Individuals who own ${pct}% or more of the company.`,
+      title: t('keyPeople.section.ubos.title'),
+      description: t('keyPeople.section.ubos.description', { threshold: pct }),
       addLabel: t('keyPeople.section.ubos.add'),
     });
   }
   if (inScope(['shareholder'])) {
     out.push({
       key: 'shareholders',
-      title: 'Shareholders',
-      description: `People or companies holding under ${pct}%.`,
+      title: t('keyPeople.section.shareholders.title'),
+      description: t('keyPeople.section.shareholders.description', { threshold: pct }),
       addLabel: t('keyPeople.section.shareholders.add'),
     });
   }
   if (inScope(['director', 'signatory'])) {
     out.push({
       key: 'representatives',
-      title: 'Directors & representatives',
+      title: t('keyPeople.section.representatives.title'),
       description: t('keyPeople.section.representatives.description'),
       addLabel: t('keyPeople.section.representatives.add'),
     });

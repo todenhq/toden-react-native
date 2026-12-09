@@ -47,7 +47,7 @@ export function DocumentMarker({
         <View
           style={{
             position: 'absolute',
-            right: -5,
+            end: -5,
             top: -5,
             width: 20,
             height: 20,

@@ -8,14 +8,15 @@ import { Icon } from '../components/Icon';
 import { CountryFlag } from '../components/CountryFlag';
 import {
   rowNeedsEmail,
-  KEY_PERSON_ROLE_LABELS,
   initialsOf,
+  keyPersonRoleLabel,
   isKeyPersonRowValid,
   type KeyPersonEntry,
 } from '../config/keyPeople';
 import { keyPeopleRequireOwnership, rowMissingStake } from '../config/keyPersonStake';
 import { regionCountryName } from '../config/regions';
-import { DOCUMENT_REMOVED_CARD_NOTE } from '../config/documentPeople';
+import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import type { KeyPersonRole } from '../types/business';
 
 // ---------------------------------------------------------------------------
@@ -45,7 +46,9 @@ export function KeyPersonCard({
   onRemove?: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
-  const name = entry.name.trim() || 'Unnamed person';
+  const t = useText();
+  const { code: language } = useFlowLanguage();
+  const name = entry.name.trim() || t('keyPeople.card.unnamedPerson');
   const country = entry.country.trim() ? entry.country.trim().toUpperCase() : null;
   const pct = entry.ownershipPct.trim();
   // A row persisted by the old inline UI (or interrupted mid-edit) may be
@@ -58,21 +61,21 @@ export function KeyPersonCard({
   const named = entry.name.trim().length >= 2;
   const problem =
     named && rowMissingStake(entry, stakeRequired)
-      ? 'Ownership % required, tap to add'
+      ? t('keyPeople.card.ownershipRequired')
       : rowNeedsEmail(entry, required) && entry.email.trim() === '' && named
-        ? 'Email required, tap to add'
-        : 'Incomplete, tap to finish';
+        ? t('keyPeople.card.emailRequired')
+        : t('keyPeople.card.incomplete');
 
   const meta = [
-    roleLabel ?? KEY_PERSON_ROLE_LABELS[entry.role],
+    roleLabel ?? keyPersonRoleLabel(entry.role, t),
     entry.title.trim() || null,
-    pct ? `${pct}% ownership` : null,
+    pct ? t('keyPeople.card.ownership', { pct }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
   // The flag alone doesn't say WHICH country — spell it out, alongside the
   // email their invite goes to.
-  const detail = [country ? regionCountryName(country) : null, entry.email.trim() || null]
+  const detail = [country ? regionCountryName(country, language) : null, entry.email.trim() || null]
     .filter(Boolean)
     .join(' · ');
 
@@ -80,7 +83,7 @@ export function KeyPersonCard({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Edit ${name}`}
+      accessibilityLabel={t('keyPeople.card.edit', { name })}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -110,7 +113,7 @@ export function KeyPersonCard({
             style={{
               position: 'absolute',
               bottom: -2,
-              right: -4,
+              end: -4,
               borderRadius: 10,
               borderWidth: 2,
               borderColor: colors.background,
@@ -122,7 +125,7 @@ export function KeyPersonCard({
         ) : null}
       </View>
 
-      <View style={{ flex: 1, minWidth: 0, marginLeft: spacing.sm + 4 }}>
+      <View style={{ flex: 1, minWidth: 0, marginStart: spacing.sm + 4 }}>
         <UiText variant="bodyMedium" numberOfLines={1} style={{ fontWeight: '600' }}>
           {name}
         </UiText>
@@ -142,7 +145,7 @@ export function KeyPersonCard({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
             <Icon name="file-text" size={14} color={colors.warning} />
             <UiText variant="bodySmall" color={colors.textDark} numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>
-              {DOCUMENT_REMOVED_CARD_NOTE}
+              {t('keyPeople.card.documentRemoved')}
             </UiText>
           </View>
         ) : null}
@@ -152,10 +155,10 @@ export function KeyPersonCard({
       {onRemove ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Remove ${name} from this section`}
+          accessibilityLabel={t('keyPeople.card.removeFromSection', { name })}
           hitSlop={8}
           onPress={onRemove}
-          style={{ marginLeft: 4, padding: 4 }}
+          style={{ marginStart: 4, padding: 4 }}
         >
           <Icon name="close" size={16} color={colors.textMuted} />
         </Pressable>

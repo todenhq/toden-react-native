@@ -67,6 +67,8 @@ export { VerificationError } from './types/verification';
 export type { VerificationTextsConfig } from './types/texts';
 export type { WorkflowTexts, TextVars } from './i18n/types';
 export { CUSTOMISABLE_KEYS, DEFAULT_TEXTS, resolveText } from './i18n';
+export { SUPPORTED_LANGUAGES, AUTO_LANGUAGE, matchLanguage, isRightToLeft } from './i18n';
+export type { SupportedLanguage } from './i18n';
 
 // ID-type matrix + helpers
 export {

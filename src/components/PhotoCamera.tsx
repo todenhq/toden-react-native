@@ -16,6 +16,7 @@ import { createExitQueue, type CapturedPhoto } from './viewfinder/photoMode';
 import { useFlowClose } from './flowClose';
 import { useLeaveGuard } from './leaveGuard';
 import { useDocumentCamera } from '../screens/document/useDocumentCamera';
+import { FlowDirection } from '../i18n/FlowLanguageRoot';
 
 export type { CapturedPhoto } from './viewfinder/photoMode';
 
@@ -85,20 +86,24 @@ export function PhotoCamera(p: PhotoCameraProps): React.ReactElement {
         exits.dismissed();
       }}
     >
-      <View style={{ flex: 1, backgroundColor: '#000000' }}>
-        {mounted ? (
-          <PhotoCameraBody
-            active={p.open}
-            title={p.title}
-            instruction={p.instruction}
-            guideAspect={p.guideAspect}
-            onPhoto={photo}
-            onBack={back}
-            onClose={close}
-            onUpload={upload}
-          />
-        ) : null}
-      </View>
+      {/* Its own window, so its own root in the flow's writing direction. */}
+      <FlowDirection>
+        <View style={{ flex: 1, backgroundColor: '#000000' }}>
+          {mounted ? (
+            <PhotoCameraBody
+              active={p.open}
+              title={p.title}
+              instruction={p.instruction}
+              guideAspect={p.guideAspect}
+              onPhoto={photo}
+              onBack={back}
+              onClose={close}
+              onUpload={upload}
+            />
+          ) : null}
+        </View>
+      </FlowDirection>
+      {/* A sheet in its own window, laid out in the flow's direction by its own root. */}
       {leave.sheet}
     </Modal>
   );

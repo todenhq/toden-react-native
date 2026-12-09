@@ -6,6 +6,9 @@ import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { FlagMark } from './CountryFlag';
 import type { DialCodeOption } from './DialCodePicker';
+import { regionLabel, taggedRowLabel, upperIn } from './regionLabel';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // One country in the dial-code sheet. Extracted from DialCodePicker (200-line
@@ -30,12 +33,14 @@ export function DialCodeRow({
   onPress: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: isSelected }}
-      accessibilityLabel={badge ? `${option.name}, ${badge.toLowerCase()}` : option.name}
+      accessibilityLabel={taggedRowLabel(option.name, badge, language, t)}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -69,6 +74,7 @@ export function DialCodeRow({
  */
 function RowTag({ label, onFill }: { label: string; onFill: boolean }): React.ReactElement {
   const { colors } = useTheme();
+  const { code: language } = useFlowLanguage();
   return (
     <View
       style={{
@@ -83,7 +89,7 @@ function RowTag({ label, onFill }: { label: string; onFill: boolean }): React.Re
         color={colors.textSecondary}
         style={{ fontSize: 10, lineHeight: 14, fontWeight: '600', letterSpacing: 0.25 }}
       >
-        {label.toUpperCase()}
+        {upperIn(label, language)}
       </UiText>
     </View>
   );
@@ -95,6 +101,8 @@ function RowTag({ label, onFill }: { label: string; onFill: boolean }): React.Re
  */
 export function DialCodeRegionHeader({ region }: { region: string }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
   return (
     <UiText
       variant="bodySmall"
@@ -110,7 +118,7 @@ export function DialCodeRegionHeader({ region }: { region: string }): React.Reac
         paddingBottom: 4,
       }}
     >
-      {region.toUpperCase()}
+      {upperIn(regionLabel(region, t), language)}
     </UiText>
   );
 }

@@ -6,6 +6,7 @@ import type { VerificationState } from '../store/state';
 import { useFlowState } from './runtime';
 import { Icon } from './Icon';
 import { UiText } from './Typography';
+import { useText } from '../i18n/useText';
 
 /**
  * "You are not in production" strip, shown above the sheet's header.
@@ -44,6 +45,7 @@ export function SandboxBanner({
   topInset?: number;
 }): React.ReactElement | null {
   const environment = useFlowState((s: VerificationState) => s.serverConfig.environment);
+  const t = useText();
   if (environment !== 'SANDBOX' && environment !== 'DEVELOPMENT') return null;
 
   const sandbox = environment === 'SANDBOX';
@@ -77,10 +79,10 @@ export function SandboxBanner({
         color={AMBER_INK}
         style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}
       >
-        {sandbox ? 'Sandbox' : 'Development'}
+        {sandbox ? t('general.sandboxBanner.sandbox') : t('general.sandboxBanner.development')}
       </UiText>
       <UiText variant="bodySmall" color={AMBER_INK} style={{ fontSize: 11, flexShrink: 1 }}>
-        {sandbox ? 'Test data only, no real checks run' : 'Test environment, results are not live'}
+        {sandbox ? t('general.sandboxBanner.sandboxNote') : t('general.sandboxBanner.developmentNote')}
       </UiText>
     </View>
   );

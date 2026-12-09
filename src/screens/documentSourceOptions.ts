@@ -1,4 +1,6 @@
 import type { MediaSourceOption } from '../components/MediaSourceSheet';
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 // The sources offered for a document, one list for every step that takes one
 // (proof of address, supporting documents, company documents), so uploading
@@ -16,18 +18,19 @@ export function documentSourceOptions(
   sources: { choosePhoto: () => void; takePhoto: () => void; chooseFile: () => void },
   canChooseFile: boolean,
   withCamera = true,
+  t: TextFn = defaultText,
 ): MediaSourceOption[] {
   const options: MediaSourceOption[] = [
     {
       icon: 'image',
-      label: 'Photo library',
-      caption: 'Pick a photo you already have',
+      label: t('uploadDocument.source.library'),
+      caption: t('uploadDocument.source.libraryCaption'),
       onPress: sources.choosePhoto,
     },
     {
       icon: 'camera',
-      label: 'Take a photo',
-      caption: 'Photograph the document now',
+      label: t('uploadDocument.source.camera'),
+      caption: t('uploadDocument.source.cameraCaption'),
       onPress: sources.takePhoto,
     },
   ];
@@ -35,8 +38,8 @@ export function documentSourceOptions(
   if (canChooseFile) {
     options.push({
       icon: 'file-text',
-      label: 'Choose a file',
-      caption: 'A PDF or image from your files',
+      label: t('uploadDocument.source.file'),
+      caption: t('uploadDocument.source.fileCaption'),
       onPress: sources.chooseFile,
     });
   }

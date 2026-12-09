@@ -1,3 +1,4 @@
+import { defaultText } from '../i18n/translate';
 import type { TextFn } from '../i18n/types';
 import type { PoaDocumentSubtype, PoaDocumentType, ProofOfAddressConfig } from '../types/workflow';
 
@@ -50,18 +51,18 @@ export function acceptedSubtypes(
 }
 
 /**
- * "a or b", "a, b, or c": the English disjunction `Intl.ListFormat('en')`
- * writes, for an engine without it (Hermes ships no ListFormat), so the phrase
- * reads as it does on the web SDK.
+ * "a or b", "a, b, or c": the disjunction `Intl.ListFormat('en')` writes, for
+ * an engine without it (Hermes ships no ListFormat), so the phrase reads as it
+ * does on the web SDK. In another language the joins are its translations.
  */
-function englishOr(words: string[]): string {
+function joinOr(words: string[], t: TextFn): string {
   if (words.length <= 1) return words.join('');
-  if (words.length === 2) return `${words[0]} or ${words[1]}`;
-  return `${words.slice(0, -1).join(', ')}, or ${words[words.length - 1]}`;
+  if (words.length === 2) return t('proofOfAddress.list.or.two', { first: words[0], second: words[1] });
+  return t('proofOfAddress.list.or.many', { list: words.slice(0, -1).join(', '), last: words[words.length - 1] });
 }
 
 /** Words joined the language's own way ("or"), where the engine knows how. */
-export function joinWithOr(words: string[], language: string | undefined): string {
+export function joinWithOr(words: string[], language: string | undefined, t: TextFn = defaultText): string {
   const ListFormat = (Intl as unknown as {
     ListFormat?: new (locale: string, options: { type: 'disjunction' }) => { format: (list: string[]) => string };
   }).ListFormat;
@@ -69,10 +70,10 @@ export function joinWithOr(words: string[], language: string | undefined): strin
     try {
       return new ListFormat(language || 'en', { type: 'disjunction' }).format(words);
     } catch {
-      // An unknown language tag: fall through to the English join.
+      // An unknown language tag: fall through to the translated join.
     }
   }
-  return englishOr(words);
+  return joinOr(words, t);
 }
 
 /**
@@ -87,7 +88,7 @@ export function poaKindSummary(
   language: string | undefined,
 ): string {
   const words = acceptedSubtypes(kind, configured).map((s) => t(`proofOfAddress.subtypeShort.${camel(s)}`));
-  const phrase = joinWithOr(words, language);
+  const phrase = joinWithOr(words, language, t);
   return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
 

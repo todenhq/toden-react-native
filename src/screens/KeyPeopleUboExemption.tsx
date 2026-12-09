@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { spacing } from '../config/theme';
+import { useText } from '../i18n/useText';
 
 // The FATF fallback, attested: some companies genuinely have no natural
 // person who qualifies as a UBO (listed companies, complex trusts, nominee
@@ -23,6 +24,7 @@ export function KeyPeopleUboExemption({
   onChange: (checked: boolean) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View style={{ marginTop: spacing.sm + 4 }}>
       <Pressable
@@ -53,18 +55,16 @@ export function KeyPeopleUboExemption({
           {checked ? <Icon name="check" size={13} color={colors.onPrimary} /> : null}
         </View>
         <UiText variant="bodyMedium" color={colors.textSecondary} style={{ flex: 1 }}>
-          UBOs cannot be identified due to public share structures, complex trusts or nominee
-          arrangements.
+          {t('keyPeople.exemption.label')}
         </UiText>
       </Pressable>
       {checked && !hasUbos ? (
         <UiText
           variant="bodySmall"
           color={colors.textSecondary}
-          style={{ marginTop: 6, paddingLeft: 32 }}
+          style={{ marginTop: 6, paddingStart: 32 }}
         >
-          We will record this with the application; a senior person is still identified through
-          the applicant's own verification.
+          {t('keyPeople.exemption.note')}
         </UiText>
       ) : null}
     </View>

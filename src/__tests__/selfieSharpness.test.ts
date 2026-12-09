@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
+import { defaultText } from '../i18n/translate';
+
 import {
   SELFIE_CROP_FRACTION,
   SELFIE_MEASURE_SIZE,
@@ -220,7 +222,8 @@ describe('wiring', () => {
     // (a photo to show) or the sheet's (a restored session).
     expect(step).toContain('soft: !!selfieUri && softSelfieUri === selfieUri');
     expect(read('screens/liveness/LivenessOutcome.tsx')).toContain('soft={soft}');
-    expect(read('screens/liveness/LivenessReview.tsx')).toContain('This photo looks blurry');
+    expect(read('screens/liveness/LivenessReview.tsx')).toContain("t('presence.review.blurry')");
+    expect(defaultText('presence.review.blurry')).toContain('This photo looks blurry');
   });
 
   it('the full-screen review never gates Continue on it either', () => {
@@ -235,8 +238,10 @@ describe('wiring', () => {
     const preview = read('screens/liveness/SelfiePreview.tsx');
     const title = 'This photo looks blurry';
     const body = 'For the best chance of a match, retake it holding the phone steady until your face is sharp.';
-    expect(preview).toContain(title);
-    expect(preview).toContain(body);
+    expect(preview).toContain("t('presence.preview.blurryTitle')");
+    expect(preview).toContain("t('presence.preview.blurryBody')");
+    expect(defaultText('presence.preview.blurryTitle')).toBe(title);
+    expect(defaultText('presence.preview.blurryBody')).toBe(body);
     expect(`${title} ${body}`).not.toContain('—');
   });
 });

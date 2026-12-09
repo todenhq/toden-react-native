@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-nat
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { useTheme } from '../../components/runtime';
+import { useText } from '../../i18n/useText';
 
 /**
  * The NFC scan illustration, ported 1:1 from the web SDK's
@@ -61,6 +62,7 @@ const A70 = 'B3';
 
 export function NfcScanIllustration(): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
 
   // One value per ripple; the element opacity animates while strokeOpacity
   // holds the per-arc base — exactly the web's two-layer opacity.
@@ -152,7 +154,7 @@ export function NfcScanIllustration(): React.ReactElement {
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel="A phone held close to the chip in your document"
+      accessibilityLabel={t('nfc.illustration')}
       style={{ width: '100%', maxWidth: 384, aspectRatio: 320 / 240, alignSelf: 'center' }}
     >
       {/* The document: slides in from the right as the flow opens. */}

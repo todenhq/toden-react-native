@@ -7,6 +7,7 @@ import { UiInput } from '../components/UiInput';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/runtime';
 import { radius } from '../config/theme';
+import { useText } from '../i18n/useText';
 import type { BusinessSearchHit } from '../services/api';
 
 // The result list: count first ("40 results" says whether to narrow before you
@@ -33,6 +34,7 @@ export function BusinessSearchResults({
   onPicked: (hit: BusinessSearchHit) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <>
       {/* Count first: "40 results" says whether to narrow before you start
@@ -48,18 +50,18 @@ export function BusinessSearchResults({
       >
         <UiText variant="bodyMedium" color={colors.textSecondary}>
           {shown.length === hits.length
-            ? `${hits.length} results`
-            : `${shown.length} of ${hits.length} results`}
+            ? t('business.search.resultCount', { count: hits.length })
+            : t('business.search.resultCountFiltered', { shown: shown.length, count: hits.length })}
         </UiText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <UiText variant="bodyMedium" color={colors.textSecondary}>
-            Filter
+            {t('business.search.filterLabel')}
           </UiText>
           <View style={{ width: 176 }}>
             <UiInput
               value={filter}
               onChangeText={onFilter}
-              placeholder="Name or number"
+              placeholder={t('business.search.filterPlaceholder')}
               autoCorrect={false}
               height={40}
               fontSize={14}
@@ -102,12 +104,12 @@ export function BusinessSearchResults({
       </ScrollView>
       {shown.length === 0 && (
         <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: 12 }}>
-          Nothing here matches "{filter.trim()}". Clear the filter to see all {hits.length}.
+          {t('business.search.noFilterMatch', { filter: filter.trim(), count: hits.length })}
         </UiText>
       )}
       {truncated && (
         <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 6 }}>
-          Showing the first {hits.length}. Add more of the name to narrow it down.
+          {t('business.search.truncated', { count: hits.length })}
         </UiText>
       )}
     </>

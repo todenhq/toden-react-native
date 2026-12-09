@@ -5,7 +5,8 @@ import { groupUpload, type BusinessDocumentGroup } from '../../config/businessDo
 import { GroupEnter, type GroupDirection } from './GroupEnter';
 import { GroupPanel } from './GroupPanel';
 import { GroupEdge, GroupRow } from './GroupRow';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './copy';
+import { businessDocumentsCopy } from './copy';
+import { useText } from '../../i18n/useText';
 import type { GroupSlot, GroupUpload } from './useGroupUpload';
 
 // ---------------------------------------------------------------------------
@@ -33,6 +34,7 @@ export function GroupStack({
   // Which way the last move went, worked out when `active` changes (null until
   // the first move, so the step's own entrance is not doubled). Back is the
   // sheet's, so the direction is read off the index, not the press.
+  const t = useText();
   const shown = useRef(active);
   const direction = useRef<GroupDirection>(null);
   if (shown.current !== active) {
@@ -45,8 +47,10 @@ export function GroupStack({
     if (announced.current === active) return;
     announced.current = active;
     const opened = groups[active];
-    if (opened) AccessibilityInfo.announceForAccessibility(COPY.opened(active + 1, groups.length, opened.title));
-  }, [active, groups]);
+    if (opened) {
+      AccessibilityInfo.announceForAccessibility(businessDocumentsCopy(t).opened(active + 1, groups.length, opened.title));
+    }
+  }, [active, groups, t]);
 
   const group = groups[active];
   const previous = groups[active - 1];

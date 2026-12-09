@@ -98,14 +98,14 @@ export function BusinessDetailsFields({
         <>
           <View style={{ height: spacing.md }} />
           <UiInput
-            label={`${t('business.contactEmail.label')} (optional)`}
+            label={t('business.labelOptional', { label: t('business.contactEmail.label') })}
             value={contactEmail}
             onChangeText={(text) => onChange('contactEmail', text)}
-            placeholder="admin@company.com"
+            placeholder={t('business.contactEmail.placeholder')}
             keyboardType="email-address"
             autoCapitalize="none"
             helper={t('business.contactEmail.hint')}
-            error={contactEmailInvalid ? 'Enter a valid email address.' : null}
+            error={contactEmailInvalid ? t('business.error.invalidEmail') : null}
           />
         </>
       ) : null}

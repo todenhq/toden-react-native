@@ -65,9 +65,9 @@ export function PresenceExpectations({
   const off = background === 'off';
   const title = off ? t('address.presence.off.title') : t('address.presence.title');
   const description = off
-    ? finishSentence(effortWithoutBackground(config.addressCollection?.presence, business), business)
+    ? finishSentence(effortWithoutBackground(config.addressCollection?.presence, business), business, t)
     : background === 'on'
-      ? 'Automatic checks are on. Nothing else for you to do.'
+      ? t('address.presence.on.description')
       : t('address.presence.description');
   // Drawn as the chip intro is (BackgroundAskParts; user, 2026-12-02): the
   // live line, a title and its sentence on the page, then the three steps as

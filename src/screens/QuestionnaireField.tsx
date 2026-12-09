@@ -72,7 +72,7 @@ export function QuestionnaireFieldView({
         required={field.required === true}
         helpText={
           field.helpText ??
-          (field.type === 'multiselect' ? 'Choose all that apply.' : undefined)
+          (field.type === 'multiselect' ? t('questionnaire.chooseAll') : undefined)
         }
       />
 
@@ -115,7 +115,7 @@ export function QuestionnaireFieldView({
       {field.type === 'select' ? (
         <UiSelect<string>
           value={typeof value === 'string' ? value : null}
-          hint={field.placeholder ?? 'Select an option'}
+          hint={field.placeholder ?? t('questionnaire.selectPlaceholder')}
           sheetTitle={field.label}
           options={(field.options ?? []).map((option) => ({
             value: option.value,
@@ -156,7 +156,7 @@ export function QuestionnaireFieldView({
             value={detailValue ?? ''}
             maxLength={200}
             placeholder={
-              detailOption.detailPlaceholder || `Tell us more about "${detailOption.label}"`
+              detailOption.detailPlaceholder || t('questionnaire.detailPlaceholder', { option: detailOption.label })
             }
             onChangeText={(text: string) => onDetailChange?.(text || undefined)}
           />

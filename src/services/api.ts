@@ -29,6 +29,7 @@ import type {
   SessionStartResponse,
   SessionSummaryResponse,
   UploadFile,
+  UploadOptions,
   UploadResponse,
   VerificationStatusResponse,
   VerifyRequest,
@@ -270,7 +271,8 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
      * Single multipart upload: the local file is POSTed to our server, which
      * stores it and returns the `mediaId` referenced later by /verify.
      */
-    async upload(file: UploadFile, type: MediaUploadType, maxBytes?: number): Promise<string> {
+    async upload(file: UploadFile, type: MediaUploadType, opts: UploadOptions = {}): Promise<string> {
+      const { maxBytes, capture } = opts;
       const mimeType = normalizeMimeType(file.type, type);
       const name = file.name ?? `${type}.${MIME_EXTENSIONS[mimeType]}`;
       const form = new FormData();
@@ -295,6 +297,8 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
       }
       form.append('file', blob, name);
       form.append('type', type);
+      // Camera or file, shown on the result. A server that predates it ignores it.
+      if (capture) form.append('capture', capture);
       // The attempt session, so the server can count a document's retries.
       appendUploadSession(form, options.sessionId);
 

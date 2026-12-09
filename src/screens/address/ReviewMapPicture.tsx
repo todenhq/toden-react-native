@@ -9,6 +9,7 @@ import { MapPinMarker } from '../../components/MapPinMarker';
 import { reviewMapSurface } from '../../lib/review-map-surface';
 import type { LatLng } from '../../lib/map-tiles';
 import { AddressMapStub } from './AddressMapStub';
+import { useText } from '../../i18n/useText';
 
 // The review card's map (200-line split from AddressReviewStep). The map as a
 // PICTURE: a confirmation screen wants a photograph of the place, not a second
@@ -37,6 +38,7 @@ export function ReviewMapPicture({
   onPictureFailed: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const surface = reviewMapSurface({
     vendorsStubbed,
     hasStaticMap: staticMap != null,
@@ -47,7 +49,7 @@ export function ReviewMapPicture({
     <Pressable
       onPress={onEdit}
       accessibilityRole="button"
-      accessibilityLabel="Edit the pinned location"
+      accessibilityLabel={t('address.review.editPin')}
       // The picture's own clip: the card above it no longer has one, so the
       // entrance can hang over its bottom edge.
       style={{ borderTopLeftRadius: radius.md - 1, borderTopRightRadius: radius.md - 1, overflow: 'hidden' }}
@@ -58,7 +60,7 @@ export function ReviewMapPicture({
         <View>
           <Image
             source={staticMap!}
-            accessibilityLabel="Map of the pinned location"
+            accessibilityLabel={t('address.review.mapLabel')}
             onError={onPictureFailed}
             style={{ width: '100%', height: REVIEW_MAP_HEIGHT, backgroundColor: colors.backgroundSecondary }}
             resizeMode="cover"

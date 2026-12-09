@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import { collectDeviceMetadata } from '../services/deviceMetadata';
+import { shownLanguage } from '../i18n/shown-language';
 import { generateRequestId } from '../utils/uuid';
 import { splitFullName } from '../config/keyPeople';
 import { effectiveCountry } from './derive';
@@ -78,6 +79,8 @@ export function buildApplicantVerifyRequest(
       requestId: generateRequestId(),
       device: {
         ...(collectDeviceMetadata() as unknown as Record<string, unknown>),
+        // The language the flow was shown in, for the verification's result.
+        flowLanguage: shownLanguage(state.config.language),
         ...(fingerprint ? { fingerprint } : {}),
         // The applicant's liveness claim and the proof over their selfie and
         // video, as on the individual submission.

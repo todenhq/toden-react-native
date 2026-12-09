@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { spacing } from '../config/theme';
-import { ID_TYPES } from '../config/idTypes';
+import { ID_TYPES, translatedIdTypeDefinition } from '../config/idTypes';
 import { isPhoneIdType, validateIdNumber } from '../services/validators';
 import type { IdType } from '../types/config';
 import { useEffectiveCountry, useFlowState, useVerificationConfig } from '../components/runtime';
@@ -10,17 +10,18 @@ import { UiText } from '../components/Typography';
 import { UiInput } from '../components/UiInput';
 import { UiButton } from '../components/UiButton';
 import { useText } from '../i18n/useText';
+import type { TextFn } from '../i18n/types';
 
 // Number-only ID entry (BVN / NIN / vNIN) — 1:1 with the Flutter SDK's
 // IdInputScreen. Client-side format validation only; no OCR pre-fill. The step
 // title/description live in the header.
 
-function hintFor(def: { label: string; inputLabel?: string; digits?: number } | null): string {
-  if (!def) return 'Enter your ID number';
+function hintFor(def: { label: string; inputLabel?: string; digits?: number } | null, t: TextFn): string {
+  if (!def) return t('selectDocument.idInput.placeholderGeneric');
   // e.g. Tax ID is looked up by the person's NIN — ask for what they type.
-  const label = def.inputLabel ?? def.label;
-  if (def.digits != null) return `Enter ${def.digits}-digit ${label}`;
-  return `Enter your ${label}`;
+  const idLabel = def.inputLabel ?? def.label;
+  if (def.digits != null) return t('selectDocument.idInput.placeholderDigits', { digits: def.digits, idLabel });
+  return t('selectDocument.idInput.placeholder', { idLabel });
 }
 
 export function IdInputStep(): React.ReactElement {
@@ -38,14 +39,18 @@ export function IdInputStep(): React.ReactElement {
   const [value, setValue] = useState(storedIdNumber ?? '');
   const [error, setError] = useState<string | null>(null);
 
-  const def = useMemo(() => Object.values(ID_TYPES).flat().find((d) => d.key === selectedIdType) ?? null, [selectedIdType]);
+  // Named in the flow's language (config/idTypes.ts documentName).
+  const def = useMemo(() => {
+    const found = Object.values(ID_TYPES).flat().find((d) => d.key === selectedIdType);
+    return found ? translatedIdTypeDefinition(found, t) : null;
+  }, [selectedIdType, t]);
   const isDigits = def?.digits !== undefined;
   const isPhone = isPhoneIdType(selectedIdType);
 
   const valid = useMemo(() => {
     if (!selectedIdType || !value.trim()) return false;
-    return validateIdNumber(country, selectedIdType as IdType, value).valid;
-  }, [country, selectedIdType, value]);
+    return validateIdNumber(country, selectedIdType as IdType, value, t).valid;
+  }, [country, selectedIdType, value, t]);
 
   const handleChange = (text: string) => {
     // Match Flutter: BVN/NIN are digits-only.
@@ -55,7 +60,7 @@ export function IdInputStep(): React.ReactElement {
     // not cost them the digits they already entered.
     setIdNumber(next);
     if (selectedIdType && next.trim()) {
-      const result = validateIdNumber(country, selectedIdType as IdType, next);
+      const result = validateIdNumber(country, selectedIdType as IdType, next, t);
       setError(result.valid ? null : result.message ?? null);
     } else {
       setError(null);
@@ -78,7 +83,7 @@ export function IdInputStep(): React.ReactElement {
       <UiInput
         value={value}
         onChangeText={handleChange}
-        placeholder={hintFor(def)}
+        placeholder={hintFor(def, t)}
         error={error}
         keyboardType={isPhone ? 'phone-pad' : isDigits ? 'number-pad' : 'default'}
         autoCapitalize={isDigits || isPhone ? 'none' : 'characters'}

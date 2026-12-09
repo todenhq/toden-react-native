@@ -18,6 +18,8 @@ import { useInputFontFamily } from './fonts';
 import { FloatingSheet } from './glass/FloatingSheet';
 import { DialCodeDivider, DialCodeRegionHeader, DialCodeRow } from './DialCodeRow';
 import { buildDialCodeItems, dialCodeItemKey, filterDialCodeOptions, type DialCodeItem } from './dialCodeRows';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // THE country sheet — the phone field's dial-code picker, generalised.
@@ -58,10 +60,12 @@ export function DialCodePicker({
   grouped = false,
   onPick,
   onClose,
-  searchPlaceholder = 'Search country or code',
+  searchPlaceholder: searchPlaceholderProp,
   selectedTag,
-  geoTag = 'Your location',
-  emptyText = 'No countries match your search.',
+  geoTag: geoTagProp,
+  suggested = NONE,
+  suggestedTag,
+  emptyText: emptyTextProp,
   title,
 }: {
   visible: boolean;
@@ -84,14 +88,25 @@ export function DialCodePicker({
    * place, only tinted.
    */
   selectedTag?: string;
-  /** The geo row's tag. */
+  /** The geo row's tag; selectDocument.country.yourLocation when left out. */
   geoTag?: string;
+  /**
+   * Countries to list first, in this order, each tagged [suggestedTag]: the
+   * ID's likely countries (lib/id-country-suggestions.ts). None is picked.
+   */
+  suggested?: readonly string[];
+  suggestedTag?: string;
   /** What an empty search says. */
   emptyText?: string;
   /** The sheet's title in the house header ("Country code", the field's caption). */
   title?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const { code: language } = useFlowLanguage();
+  const searchPlaceholder = searchPlaceholderProp ?? t('contact.phone.search');
+  const geoTag = geoTagProp ?? t('selectDocument.country.yourLocation');
+  const emptyText = emptyTextProp ?? t('general.country.noMatchSearch');
   const fontFamily = useInputFontFamily();
   const { height: screenHeight } = useWindowDimensions();
   const [query, setQuery] = useState('');
@@ -118,14 +133,16 @@ export function DialCodePicker({
   // keeping a row that does not match.
   const rows = useMemo(
     () =>
-      buildDialCodeItems(filterDialCodeOptions(options, query), pinned, grouped, selectedTag ? selected : null),
-    [options, query, pinned, grouped, selectedTag, selected],
+      buildDialCodeItems(filterDialCodeOptions(options, query), pinned, grouped, selectedTag ? selected : null, language, suggested),
+    [options, query, pinned, grouped, selectedTag, selected, language, suggested],
   );
   // The hairline sits under the LAST pinned row: the geo guess, else the
   // pinned current answer.
-  const lastPinned = rows.geo ?? rows.selected;
+  const lastPinned = rows.geo ?? rows.selected ?? rows.suggested[rows.suggested.length - 1] ?? null;
   const tagOf = (code: string): string | undefined =>
-    rows.selected != null && code === rows.selected.code
+    rows.suggested.some((o) => o.code === code)
+      ? suggestedTag
+      : rows.selected != null && code === rows.selected.code
       ? selectedTag
       : rows.geo != null && code === rows.geo.code
         ? geoTag
@@ -143,7 +160,7 @@ export function DialCodePicker({
       maxHeight={maxHeight}
       // Ride above a raised keyboard — this sheet's whole job is a search box.
       bottomOffset={keyboard}
-      closeLabel="Close country picker"
+      closeLabel={t('general.country.closePicker')}
       title={title}
       // A select keeps its own style (user, 2026-12-02).
       classicHeader
@@ -177,7 +194,7 @@ export function DialCodePicker({
             <Pressable
               onPress={() => setQuery('')}
               accessibilityRole="button"
-              accessibilityLabel="Clear"
+              accessibilityLabel={t('general.country.clearSearch')}
               hitSlop={10}
               style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
             >
@@ -224,3 +241,5 @@ export function DialCodePicker({
     </FloatingSheet>
   );
 }
+
+const NONE: readonly string[] = [];

@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
+import { defaultText } from '../i18n/translate';
+
 import { LIVENESS_TINT } from '../lib/livenessCutout';
 import { ATTENTION, LIT_STROKE_EXTRA, PULSE_GROW, PULSE_MS, ringClosed, SIDE_OF, sideStates, WAITING, SHADOW_LAYERS } from '../lib/sideRing';
 import { SEGMENT_GAP, sideSegments, WINDOW_SIDES } from '../lib/windowSegments';
@@ -113,7 +115,8 @@ describe('the line round the window', () => {
   it('keeps the step count for screen readers only with head directions', () => {
     expect(read('screens/liveness/LivenessLive.tsx')).toContain('visuallyHidden={!!liveness.directionSides}');
     const surfaces = read('screens/liveness/ImmersiveSurfaces.tsx');
-    expect(surfaces).toMatch(/if \(visuallyHidden\) \{[\s\S]*accessibilityLabel=\{`Step \$\{step\} of \$\{total\}`\}/);
+    expect(surfaces).toMatch(/if \(visuallyHidden\) \{[\s\S]*accessibilityLabel=\{t\('presence\.camera\.stepCount', \{ step, total \}\)\}/);
+    expect(defaultText('presence.camera.stepCount', { step: 2, total: 3 })).toBe('Step 2 of 3');
   });
 });
 

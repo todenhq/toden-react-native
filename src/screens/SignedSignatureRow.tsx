@@ -7,6 +7,7 @@ import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { SignaturePreview } from '../components/SignaturePreview';
 import type { SignatureDrawing } from '../lib/signature';
+import { useText } from '../i18n/useText';
 
 // A signature that has been kept: what was signed, an Edit that reopens the pad
 // with it, and a remove. The same row an uploaded file gets, with the drawing
@@ -28,6 +29,7 @@ export function SignedSignatureRow({
   onRemove: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       style={{
@@ -41,7 +43,7 @@ export function SignedSignatureRow({
       }}
     >
       {drawing ? (
-        <SignaturePreview drawing={drawing} label="Your signature" />
+        <SignaturePreview drawing={drawing} label={t('supportingDocuments.signature.preview')} />
       ) : (
         <View
           style={{
@@ -59,24 +61,24 @@ export function SignedSignatureRow({
       <View style={{ width: spacing.sm + 4 }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <UiText variant="label" style={{ fontWeight: '600' }} numberOfLines={1}>
-          {'Signed on screen'}
+          {t('supportingDocuments.signature.saved')}
         </UiText>
       </View>
       <Pressable
         onPress={onEdit}
         hitSlop={12}
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${label}`}
+        accessibilityLabel={t('supportingDocuments.signature.editLabel', { document: label })}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}
       >
         <Icon name="pen-line" size={14} color={colors.primary} />
         <View style={{ width: 4 }} />
         <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '600' }}>
-          {'Edit'}
+          {t('supportingDocuments.signature.redo')}
         </UiText>
       </Pressable>
       <View style={{ width: spacing.sm + 4 }} />
-      <Pressable onPress={onRemove} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Remove ${label}`}>
+      <Pressable onPress={onRemove} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('supportingDocuments.signature.removeLabel', { document: label })}>
         <Icon name="close" size={16} color={colors.textMuted} />
       </Pressable>
     </View>

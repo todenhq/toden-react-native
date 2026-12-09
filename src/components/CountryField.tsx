@@ -7,6 +7,7 @@ import { UiText } from './Typography';
 import { FlagMark } from './CountryFlag';
 import { DialCodePicker, type DialCodeOption } from './DialCodePicker';
 import { Icon } from './Icon';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // A country select field: a UiSelect-styled collapsed trigger (flag + name
@@ -23,8 +24,8 @@ export function CountryField({
   onChange,
   geoCountry,
   grouped,
-  placeholder = 'Select a country',
-  searchPlaceholder = 'Search country',
+  placeholder: placeholderProp,
+  searchPlaceholder: searchPlaceholderProp,
 }: {
   /** ISO-2 of the current pick; empty/null shows the placeholder. */
   value: string | null;
@@ -39,6 +40,9 @@ export function CountryField({
   searchPlaceholder?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
+  const placeholder = placeholderProp ?? t('general.country.placeholder');
+  const searchPlaceholder = searchPlaceholderProp ?? t('general.country.search');
   const [open, setOpen] = useState(false);
   const name = value ? (options.find((o) => o.code === value)?.name ?? value) : null;
 

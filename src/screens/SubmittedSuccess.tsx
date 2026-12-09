@@ -18,6 +18,7 @@ import { useAwaitingPeople } from './useAwaitingPeople';
 import { KeyPeopleOwnershipNote } from './KeyPeopleOwnershipNote';
 import { Badge } from './SubmittedBadge';
 import type { BackgroundAsk } from '../presence/use-background-ask';
+import { presenceOn } from '../config/presenceOn';
 
 // The submitted step's success screen (split from SubmittedStep, 200-line
 // rule): the org's success copy, the presence expectations, the KYB key
@@ -29,11 +30,11 @@ import type { BackgroundAsk } from '../presence/use-background-ask';
 // thing: they submitted a company, and an address-only applicant submitted a
 // pin. Mirrors the web SDK's successDescription (scope map included).
 const SCOPE_DESCRIPTIONS: Record<string, string> = {
-  address: "Your address verification has been submitted. You'll be notified of the result.",
-  'biometric-authentication': "Your face check has been submitted. You'll be notified of the result.",
-  'biometric-enrollment': "Your selfie is saved as the reference for your future face checks.",
-  questionnaire: "Your answers have been submitted. You'll be notified of the result.",
-  contact: "Your contact verification has been submitted. You'll be notified of the result.",
+  address: 'result.success.description.address',
+  'biometric-authentication': 'result.success.description.faceCheck',
+  'biometric-enrollment': 'result.success.description.faceEnrolmentSaved',
+  questionnaire: 'result.success.description.questionnaire',
+  contact: 'result.success.description.contact',
 };
 
 export function SubmittedSuccess({
@@ -67,7 +68,7 @@ export function SubmittedSuccess({
   // A scoped business workflow names the business in its scope's line.
   const scopeDefault = isScopedBusiness(config)
     ? t(`result.success.description.${scope}.business`)
-    : SCOPE_DESCRIPTIONS[scope];
+    : SCOPE_DESCRIPTIONS[scope] && t(SCOPE_DESCRIPTIONS[scope]);
   const title = t('result.success.title', undefined, config.success?.title);
   const description = scopeDefault
     ? (legacy ? fillTokens(legacy, config.userData) : scopeDefault)
@@ -117,7 +118,7 @@ export function SubmittedSuccess({
           </UiText>
         </StaggerIn>
         {/* A reused saved address starts no presence check on this device. */}
-        {config.addressCollection?.presence?.enabled === true &&
+        {presenceOn(config.addressCollection) &&
         store.getState().address &&
         !store.getState().addressBookReuse ? (
           <PresenceExpectations background={background?.outcome ?? null} onTurnOn={background?.openSettings} />

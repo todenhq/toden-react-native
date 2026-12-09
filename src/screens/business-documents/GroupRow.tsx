@@ -8,7 +8,8 @@ import { Icon } from '../../components/Icon';
 import type { BusinessDocumentGroup } from '../../config/businessDocumentGroups';
 import { displayFileName } from '../../lib/display-file-name';
 import { GroupNumber } from './GroupCardParts';
-import { BUSINESS_DOCUMENTS_COPY as COPY } from './copy';
+import { businessDocumentsCopy } from './copy';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // A neighbouring group's card, tucked behind the open one like the next card
@@ -37,6 +38,7 @@ export function GroupRow({
   /** Present for the previous group only. */
   onOpen?: () => void;
 }): React.ReactElement {
+  const COPY = businessDocumentsCopy(useText());
   const done = fileName !== null;
   // A file name that is a random id, or none at all (a restored upload), reads
   // as Uploaded: the group holds a document, so it is never Skipped.
@@ -68,6 +70,7 @@ export function TuckedRow({
   onOpen?: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const COPY = businessDocumentsCopy(useText());
   const previous = onOpen !== undefined;
 
   const card: ViewStyle = {
@@ -116,7 +119,7 @@ export function TuckedRow({
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${detail}. ${COPY.change}`}
+        accessibilityLabel={COPY.previousLabel(title, detail)}
         style={({ pressed }) => ({
           ...card,
           marginTop: -TUCK,
@@ -143,7 +146,7 @@ export function TuckedRow({
     <View
       accessible
       accessibilityRole="text"
-      accessibilityLabel={`${COPY.next}: ${title}. ${detail}`}
+      accessibilityLabel={COPY.nextLabel(title, detail)}
       style={{
         ...card,
         marginBottom: -TUCK,

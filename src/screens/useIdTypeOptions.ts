@@ -4,6 +4,8 @@ import { availableIdTypes } from '../lib/available-id-types';
 import type { MultiIdPlan } from '../lib/multi-id';
 import type { IdTypeDefinition, SupportedCountry } from '../types/config';
 import { useFlowState, useVerificationConfig } from '../components/runtime';
+import { translatedIdTypeDefinition } from '../config/idTypes';
+import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // The IDs the ID-type step lists for `country`, after every narrowing: the
@@ -14,6 +16,7 @@ import { useFlowState, useVerificationConfig } from '../components/runtime';
 
 export function useIdTypeOptions(country: SupportedCountry, plan: MultiIdPlan | null): IdTypeDefinition[] {
   const config = useVerificationConfig();
+  const t = useText();
   const serverConfig = useFlowState((s) => s.serverConfig);
 
   // One rule with the capture check's country switch (lib/available-id-types.ts).
@@ -34,8 +37,11 @@ export function useIdTypeOptions(country: SupportedCountry, plan: MultiIdPlan | 
         : available;
     // Multi-ID: only the picks that are still free AND leave every later check
     // an option. An ID already used earlier in the run is simply not offered.
-    return plan ? base.filter((t) => plan.safeOptions.includes(t.key)) : base;
-  }, [available, config.enableDocumentCapture, plan]);
+    const offered = plan ? base.filter((d) => plan.safeOptions.includes(d.key)) : base;
+    // Named in the flow's language: the names this SDK writes are translated,
+    // a server's own name shows as it is (config/idTypes.ts documentName).
+    return offered.map((d) => translatedIdTypeDefinition(d, t));
+  }, [available, config.enableDocumentCapture, plan, t]);
 
   return visible;
 }

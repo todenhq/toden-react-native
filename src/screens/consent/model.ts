@@ -85,24 +85,26 @@ export function buildConsentModel(config: VerificationConfig, t: TextFn = defaul
   const faceScope = isFaceScope(scope);
   const firstName = config.userData?.firstName ?? '';
 
+  const scopeTitle = SCOPE_TITLES[scope ?? ''];
   const variantTitle = firstName
-    ? `Welcome, ${firstName}`
+    ? t('welcome.title.named', { firstName })
     : isBusiness
-      ? 'Business Verification'
+      ? t('welcome.title.business')
       : scopedBusiness
         ? t(BUSINESS_SCOPE_TITLE_KEYS[scope ?? ''] ?? '')
-        : SCOPE_TITLES[scope ?? ''];
+        : scopeTitle && t(scopeTitle);
   const title =
     variantTitle === undefined
       ? t('welcome.title', undefined, config.consent?.title)
       : config.consent?.title
         ? fillTokens(config.consent.title, config.userData)
         : variantTitle;
+  const scopeDescription = SCOPE_DESCRIPTIONS[scope ?? ''];
   const variantDescription = isBusiness
-    ? DEFAULT_BUSINESS_DESCRIPTION
+    ? t(DEFAULT_BUSINESS_DESCRIPTION)
     : scopedBusiness
       ? t(BUSINESS_SCOPE_DESCRIPTION_KEYS[scope ?? ''] ?? '')
-      : SCOPE_DESCRIPTIONS[scope ?? ''];
+      : scopeDescription && t(scopeDescription);
   const calm =
     variantDescription === undefined
       ? t('welcome.description', undefined, config.consent?.description)
@@ -151,7 +153,7 @@ export function buildConsentModel(config: VerificationConfig, t: TextFn = defaul
   // hand (a non-chip ID simply skips the step). Individual flows only; a KYB
   // config can't carry `nfc`.
   if (!isBusiness && !scope && config.nfc?.enabled) {
-    steps.push({ icon: 'nfc', label: 'Scan your document’s security chip (NFC)', seconds: 30 });
+    steps.push({ icon: 'nfc', label: t('welcome.process.nfcChip'), seconds: 30 });
   }
   if (!isBusiness && !scope && config.enableSelfie !== false) {
     steps.push(bullet({ icon: 'scan-face', key: 'welcome.process.selfie' }));

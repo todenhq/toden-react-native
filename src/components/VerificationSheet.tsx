@@ -14,13 +14,18 @@ import { StepHeader } from "./StepHeader";
 import { StepIndicator } from "./StepIndicator";
 import { ProgressBar } from "./ProgressBar";
 import { GlassIconButton } from "./GlassIconButton";
-import { GlassSurface } from "./glass/GlassSurface";
+import { LanguageHeaderButton } from "./LanguagePicker";
+
+/** Padding above and below the brand row when it is the header's only row. */
+const SOLE_ROW_PADDING = 19;
+import { GlassSurface, supportsLiquidGlass } from "./glass/GlassSurface";
 import { SandboxBanner, useSandboxBannerVisible } from "./SandboxBanner";
 import { GlassGroup } from "./glass/GlassGroup";
 import { FlashOverlay } from "./FlashOverlay";
 import { ImmersiveSheetControls } from "./ImmersiveSheetControls";
 import { BrightScreen } from "./BrightScreen";
 import { ScrollLockContext } from "./ScrollLock";
+import { useText } from "../i18n/useText";
 
 // Full-screen sheet shell — 1:1 with the Flutter SDK's VerificationBottomSheet:
 //   • a tinted header block (Liquid Glass on iOS 26) with a bottom border:
@@ -88,6 +93,7 @@ export function VerificationSheet({
   immersiveControls = false,
 }: VerificationSheetProps): React.ReactElement {
   const { colors, mode, toggle, forced: themeForced } = useTheme();
+  const t = useText();
   const config = useVerificationConfig();
   const { logoUri, companyName } = useBranding();
   // Android-only (0 on iOS): the translucent Modal blocks adjustResize there,
@@ -121,8 +127,11 @@ export function VerificationSheet({
   // The bar is exempt: it is absolutely positioned ON the bottom edge, so the
   // wider padding is what keeps it clear of the controls.
   const hasRowBelowBrand = !!(title || onBack) || showIndicator;
-  const headerPaddingBottom =
-    hasRowBelowBrand || showBar ? spacing.md : spacing.sm;
+  // With no row below (consent, submitted), the brand row is the header's only
+  // content: it sits centred with the Flutter sheet's height there (20pt above
+  // and below its 38pt controls, so 19 around our 40pt glass row).
+  const headerPaddingBottom = hasRowBelowBrand ? spacing.md : SOLE_ROW_PADDING;
+  const headerPaddingTop = hasRowBelowBrand ? spacing.sm : SOLE_ROW_PADDING;
   const showBrand = !hideBrand && !!logoUri;
 
   // On iOS the modal is a pageSheet by default (sits below the status bar), but
@@ -208,7 +217,7 @@ export function VerificationSheet({
                 // The banner, when shown, already cleared the status bar above
                 // us — padding for it again would leave a gap the width of the
                 // notch between the strip and the brand row.
-                paddingTop: (bannerVisible ? 0 : topInset) + spacing.sm,
+                paddingTop: (bannerVisible ? 0 : topInset) + headerPaddingTop,
               }}
             >
               <View
@@ -219,14 +228,21 @@ export function VerificationSheet({
                 ) : null}
               </View>
 
-              {/* Header controls. When BOTH the theme toggle and close show, they
-                share a single Liquid Glass capsule (each button `plain`). When
-                only one shows — the consumer disabled the other (`disableClose`
-                or `showThemeToggle: false`) — that button stands on its own
-                glass instead of a one-icon capsule. Neither → nothing. */}
+              {/* Header controls: the language (when the flow offers a choice),
+                the theme toggle and close. Two or more share a single Liquid
+                Glass capsule (each button `plain`); one alone stands on its
+                own glass instead of a one-icon capsule. None → nothing. */}
               {(() => {
+                const showLanguage = config.languageSelector === true;
                 const showToggle = config.showThemeToggle !== false;
                 const showClose = !config.disableClose;
+                // Two or more share one glass capsule (each button `plain`);
+                // one alone keeps its own glass. Without Liquid Glass (Android,
+                // iOS before 26) even one sits in the soft capsule, as on
+                // Flutter and the web. Neither → nothing.
+                const shown = [showLanguage, showToggle, showClose].filter(Boolean).length;
+                const grouped = shown > 1 || (shown === 1 && !supportsLiquidGlass());
+                const languageBtn = showLanguage ? <LanguageHeaderButton plain={grouped} /> : null;
                 const toggleBtn = showToggle ? (
                   <GlassIconButton
                     icon={mode === "dark" ? "sun" : "moon"}
@@ -235,29 +251,29 @@ export function VerificationSheet({
                     // (BrightScreen): shown disabled rather than hidden, so
                     // the close button does not jump.
                     disabled={themeForced}
-                    plain={showClose}
-                    accessibilityLabel="Toggle theme"
+                    plain={grouped}
+                    accessibilityLabel={t("general.header.toggleTheme")}
                   />
                 ) : null;
                 const closeBtn = showClose ? (
                   <GlassIconButton
                     icon="close"
                     onPress={onClose}
-                    plain={showToggle}
-                    accessibilityLabel="Close"
+                    plain={grouped}
+                    accessibilityLabel={t("common.close")}
                   />
                 ) : null;
 
-                if (showToggle && showClose) {
+                if (grouped) {
                   return (
                     <GlassGroup style={{ gap: 2 }}>
+                      {languageBtn}
                       {toggleBtn}
                       {closeBtn}
                     </GlassGroup>
                   );
                 }
-                // Exactly one (or zero) — render it standalone with its own glass.
-                return toggleBtn ?? closeBtn;
+                return languageBtn ?? toggleBtn ?? closeBtn;
               })()}
             </View>
 

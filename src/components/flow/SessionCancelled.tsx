@@ -7,7 +7,8 @@ import { UiText } from '../Typography';
 import { UiButton } from '../UiButton';
 import { Icon } from '../Icon';
 import { VerificationSheet } from '../VerificationSheet';
-import { CANCELLED_TITLE, DEFAULT_CANCELLED_MESSAGE } from '../../lib/session-cancelled';
+import { useText } from '../../i18n/useText';
+import { CANCELLED_MESSAGE_KEY, CANCELLED_TITLE_KEY } from '../../lib/session-cancelled';
 import { safeReportError } from '../../services/errors';
 import { VerificationError } from '../../types/verification';
 
@@ -44,7 +45,8 @@ export function SessionCancelled({
   message?: string | null;
   onClose: () => void;
 }): React.ReactElement {
-  return <SessionEnded title={CANCELLED_TITLE} body={message || DEFAULT_CANCELLED_MESSAGE} onClose={onClose} />;
+  const t = useText();
+  return <SessionEnded title={t(CANCELLED_TITLE_KEY)} body={message || t(CANCELLED_MESSAGE_KEY)} onClose={onClose} />;
 }
 
 /** The badge's mood: error for an ending, success or neutral for a refused repeat. */
@@ -61,7 +63,7 @@ export function SessionEnded({
   body,
   onClose,
   tone = 'error',
-  actionLabel = 'Close',
+  actionLabel,
 }: {
   title: string;
   body: string;
@@ -70,6 +72,7 @@ export function SessionEnded({
   actionLabel?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   // Neutral follows the organisation's own primary colour (appearance tokens).
   const badge =
     tone === 'success'
@@ -109,7 +112,7 @@ export function SessionEnded({
           {body}
         </UiText>
         <View style={{ height: spacing.lg }} />
-        <UiButton label={actionLabel} onPress={onClose} />
+        <UiButton label={actionLabel ?? t('common.close')} onPress={onClose} />
       </View>
     </VerificationSheet>
   );

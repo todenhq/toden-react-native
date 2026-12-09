@@ -6,6 +6,7 @@ import { radius, spacing } from '../config/theme';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { Icon } from './Icon';
+import { useText } from '../i18n/useText';
 
 // Top toast — the RN SDK surfaces technical errors (upload/network failures) as a
 // toast that slides down from the top of the modal, rather than an inline alert.
@@ -75,6 +76,7 @@ function ToastView({
   onDismiss,
 }: ToastInput & { onDismiss: () => void }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -120,8 +122,8 @@ function ToastView({
           gap: spacing.sm,
           backgroundColor: colors.background,
           borderRadius: radius.md,
-          borderLeftWidth: 3,
-          borderLeftColor: accent,
+          borderStartWidth: 3,
+          borderStartColor: accent,
           paddingHorizontal: spacing.md,
           paddingVertical: spacing.sm + 2,
           // Subtle elevation so it reads as floating above the content.
@@ -145,7 +147,7 @@ function ToastView({
             {message}
           </UiText>
         </View>
-        <Pressable onPress={onDismiss} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss">
+        <Pressable onPress={onDismiss} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('general.dismiss')}>
           <Icon name="close" size={16} color={colors.textMuted} />
         </Pressable>
       </View>

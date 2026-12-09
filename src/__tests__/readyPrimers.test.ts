@@ -93,10 +93,10 @@ describe('the document intro', () => {
 
   it('calls a passport "Passport" in the step: heading, upload screen and camera hints', () => {
     const step = read('screens/DocumentCaptureStep.tsx');
-    expect(step).toContain('const documentName = shortDocumentLabel(selectedIdType ?? null, documentLabel);');
+    expect(step).toContain('const documentName = shortDocumentLabel(selectedIdType ?? null, documentLabel, t);');
     expect(step).toMatch(/<UploadPhase[\s\S]*?documentLabel=\{documentName\}/);
     expect(step).toMatch(/active=\{camera\.perm === 'granted'\}\s*documentLabel=\{documentName\}/);
-    expect(read('components/stepHeaderMeta.tsx')).toContain('shortDocumentLabel(selectedIdType, label),');
+    expect(read('components/stepHeaderMeta.tsx')).toContain('shortDocumentLabel(selectedIdType, label, t),');
   });
 
   it('scans a one-sided document in the same words as the others', () => {

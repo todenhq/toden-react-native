@@ -5,6 +5,7 @@ import { VerificationApiError } from '../../services/api';
 import { addressBookEmail, addressBookOffer, usableSavedAddresses, type SavedAddress } from '../../lib/address-book';
 import type { AddressBookFlowState } from '../../store/addressBook';
 import { useText } from '../../i18n/useText';
+import { presenceOn } from '../../config/presenceOn';
 
 // The saved address offer's actions: lookup → offer → code → pick. The progress
 // itself lives in the store (store/addressBook.ts), so closing the sheet holds
@@ -24,7 +25,7 @@ export function useAddressBook() {
   const serverConfig = useFlowState((s) => s.serverConfig);
   const email = addressBookEmail(config.userData?.email, contact);
   const reuse = addressBookOffer({ ...config, serverConfig }).reuse;
-  const presence = config.addressCollection?.presence?.enabled === true;
+  const presence = presenceOn(config.addressCollection);
 
   const patch = useCallback(
     (p: Partial<AddressBookFlowState>) => store.getState().patchAddressBookFlow(p),

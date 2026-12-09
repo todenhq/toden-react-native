@@ -44,7 +44,7 @@ describe('the liveness camera', () => {
   it("uses the document camera's back and close buttons", () => {
     const controls = read('components/ImmersiveSheetControls.tsx');
     expect(controls).toContain("import { BackButton, CloseButton } from './viewfinder/ImmersiveControls';");
-    expect(controls).toContain('left: SIDE_MARGIN');
+    expect(controls).toContain('start: SIDE_MARGIN');
     expect(controls).not.toContain('backgroundColor: colors.backgroundSecondary');
   });
 });

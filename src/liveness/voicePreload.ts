@@ -10,7 +10,9 @@
 // Background and best-effort: nothing waits on it.
 // ---------------------------------------------------------------------------
 
-import { resolveVoiceGuidance } from '../config/voiceGuidance';
+import { primaryLanguage, resolveVoiceGuidance } from '../config/voiceGuidance';
+import { deviceLanguageTags, resolveLanguage } from '../i18n/language';
+import { languagePack } from '../i18n/language-pack';
 import { voiceClipServer } from '../services/resolveUrl';
 import type { VoiceGuidanceOption } from '../types/config';
 import { preloadVoiceClips } from './voiceClips';
@@ -27,17 +29,23 @@ export function preloadFlowVoice(config: {
   voiceGuidance?: VoiceGuidanceOption;
   country?: string;
   userId?: string;
+  language?: string | null;
 }): void {
   try {
     const guidance = resolveVoiceGuidance(config.voiceGuidance);
     if (!guidance.enabled || guidance.deviceVoice) return;
     const server = voiceClipServer(config.apiKey, config.devUrl);
     if (!server) return;
+    // The flow's language when its pack is in (the screen shows it), as the
+    // liveness step will ask (liveness/voiceText.ts spokenLanguageOf).
+    const flow = resolveLanguage(config.language, deviceLanguageTags());
+    const speaksFlow = languagePack(flow) !== null && primaryLanguage(flow) !== primaryLanguage(guidance.language);
     preloadVoiceClips(
       {
         server,
         voice: guidance.voice,
-        language: guidance.language,
+        language: speaksFlow ? flow : guidance.language,
+        ...(speaksFlow ? { fallbackLanguage: guidance.language } : {}),
         applicant: voiceApplicant(guidance, { country: config.country, userId: config.userId }),
       },
       { fresh: true },

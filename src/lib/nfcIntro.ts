@@ -4,6 +4,9 @@
 // they are ready. The same wording lives in the web SDK (lib/nfc-intro.ts) and
 // Flutter (config/nfc_intro.dart); keep the three in step.
 
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
+
 export type NfcIntroPlatform = 'ios' | 'android' | 'other';
 
 /** Passports keep the chip in a cover; cards keep it inside the card. */
@@ -35,10 +38,10 @@ export interface NfcIntroCopy {
 }
 
 /** Where the phone's reader is: the top edge on an iPhone, mid-back on Android. */
-function restCaption(platform: NfcIntroPlatform): string {
-  if (platform === 'ios') return 'Rest the top of your iPhone on it.';
-  if (platform === 'android') return 'Rest the middle of the back of your phone on it.';
-  return 'Rest the back of your phone on it.';
+function restCaption(platform: NfcIntroPlatform, t: TextFn): string {
+  if (platform === 'ios') return t('nfc.intro.rest.ios');
+  if (platform === 'android') return t('nfc.intro.rest.android');
+  return t('nfc.intro.rest.other');
 }
 
 /**
@@ -47,40 +50,40 @@ function restCaption(platform: NfcIntroPlatform): string {
  * chip (the usual case), or still to do when it did not (`needsCode`), so the
  * camera opening next is no surprise.
  */
-export function nfcIntroCopy({
-  passport,
-  platform,
-  needsCode,
-}: {
-  passport: boolean;
-  platform: NfcIntroPlatform;
-  needsCode: boolean;
-}): NfcIntroCopy {
-  const doc = passport ? 'passport' : 'card';
+export function nfcIntroCopy(
+  {
+    passport,
+    platform,
+    needsCode,
+  }: {
+    passport: boolean;
+    platform: NfcIntroPlatform;
+    needsCode: boolean;
+  },
+  t: TextFn = defaultText,
+): NfcIntroCopy {
   const rows: NfcIntroRow[] = [
     needsCode
-      ? { icon: 'camera', title: 'Scan the photo page', caption: 'Its printed code unlocks the chip.' }
-      : { icon: 'camera', title: 'Photo page scanned', caption: 'Its printed code unlocks the chip.', done: true },
+      ? { icon: 'camera', title: t('nfc.intro.scanPage.title'), caption: t('nfc.intro.scanPage.caption') }
+      : { icon: 'camera', title: t('nfc.intro.pageScanned.title'), caption: t('nfc.intro.scanPage.caption'), done: true },
     passport
-      ? { icon: 'passport', title: 'Close your passport', caption: 'Lay it on a flat surface.' }
-      : { icon: 'card', title: 'Lay your card flat', caption: 'On a table or another flat surface.' },
+      ? { icon: 'passport', title: t('nfc.intro.closePassport.title'), caption: t('nfc.intro.closePassport.caption') }
+      : { icon: 'card', title: t('nfc.intro.layCard.title'), caption: t('nfc.intro.layCard.caption') },
     {
       icon: 'phone',
-      title: passport ? 'Place your phone on the front cover' : 'Place your phone on the card',
-      caption: restCaption(platform),
+      title: passport ? t('nfc.intro.place.passport') : t('nfc.intro.place.card'),
+      caption: restCaption(platform, t),
     },
     {
       icon: 'hold',
-      title: 'Hold still for a few seconds',
-      caption: passport
-        ? 'If nothing happens, try the back cover.'
-        : 'Keep both still until the read finishes.',
+      title: t('nfc.intro.hold.title'),
+      caption: passport ? t('nfc.intro.hold.passport') : t('nfc.intro.hold.card'),
     },
   ];
   return {
-    title: `Your ${doc} has a chip`,
-    description: `Your phone can read it to confirm your ${doc} is genuine. Here is how.`,
+    title: passport ? t('nfc.intro.title.passport') : t('nfc.intro.title.card'),
+    description: passport ? t('nfc.intro.description.passport') : t('nfc.intro.description.card'),
     rows,
-    before: { lead: 'Before you start', tap: 'Take off a thick phone case' },
+    before: { lead: t('nfc.intro.before.lead'), tap: t('nfc.intro.before.tap') },
   };
 }

@@ -5,11 +5,13 @@ import { Camera, usePhotoOutput, useVideoOutput } from 'react-native-vision-came
 import { radius, spacing } from '../config/theme';
 import { FRAMED_VIEW_AR } from '../services/cardCrop';
 import { DOCUMENT_VIDEO_BITRATE, VIDEO_CAPTURE_RESOLUTION } from '../config/captureSettings';
-import { useTheme } from './runtime';
+import { useFlowState, useTheme } from './runtime';
+import { cameraColourCheckOn } from '../lib/camera-colour-switch';
 import { documentHintIsAction, documentHintText, useAutoCapture, type AutoCaptureState, type CornerFraming } from '../capture';
 import { shortDocumentLabel, specimenTitle } from '../config/idTypes';
 import { useTurnOverHold } from './viewfinder/TurnOverPrompt';
 import { useText } from '../i18n/useText';
+import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import { recordsDocumentClip } from './viewfinder/documentClip';
 import { regionCountryName } from '../config/regions';
 import type { MrzScan } from '../mrz/parse';
@@ -121,6 +123,7 @@ export function CameraViewfinder({
 }: CameraViewfinderProps): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  const language = useFlowLanguage().code;
   // A back camera that can torch, when there is one (useBackCamera.ts).
   const device = useBackCamera();
   // v5: document-conservative still (OCR). Capture via the photo output, not a
@@ -255,7 +258,9 @@ export function CameraViewfinder({
         : null;
       if (fill) {
         setCaptured(true);
-        AccessibilityInfo.announceForAccessibility(side === 'back' ? 'Back captured' : 'Front captured');
+        AccessibilityInfo.announceForAccessibility(
+          side === 'back' ? t('uploadDocument.camera.backCaptured') : t('uploadDocument.camera.frontCaptured'),
+        );
         await new Promise((resolve) => setTimeout(resolve, CAPTURED_TICK_MS));
         if (!mountedRef.current) return;
       }
@@ -266,11 +271,13 @@ export function CameraViewfinder({
       capturingRef.current = false;
       setCaptured(false);
     }
-  }, [busy, ready, recorder, photoOutput, onCapture, guideAspect, fill, side]);
+  }, [busy, ready, recorder, photoOutput, onCapture, guideAspect, fill, side, t]);
 
   // ── Auto-capture ──────────────────────────────────────────────────────────
   // Runs only with a document to check against; without one there is nothing to
   // identify the frame as, and firing on "some text" would shoot anything.
+  // The platform can switch the camera colour check off (lib/camera-colour-switch.ts).
+  const colourCheck = useFlowState((s) => cameraColourCheckOn(s.serverConfig));
   const auto = useAutoCapture({
     enabled: active && ready && !busy && !turning && !captured && !!country && !!idType,
     // The photo waits for its recording; the frame is still read and guided.
@@ -291,6 +298,7 @@ export function CameraViewfinder({
     onFire: () => void capture(),
     viewAr: viewArNow,
     cameraActive: active && ready,
+    colourCheck,
   });
   autoRef.current = auto;
 
@@ -303,14 +311,21 @@ export function CameraViewfinder({
   const hasTorch = device?.hasTorch ?? false;
 
   // While the corner gate holds the shutter, its instruction is the one to show.
-  const blockedHint = auto.cornerHint ? documentHintText(auto.cornerHint, documentLabel) : null;
-  const hintText = blockedHint ?? documentHintText(auto.guidance.hint, documentLabel);
+  // A camera with no colour outranks it: no framing makes that photo usable.
+  const blockedHint = auto.noColour
+    ? t('general.camera.noColour')
+    : auto.cornerHint
+      ? documentHintText(auto.cornerHint, documentLabel, t)
+      : null;
+  const hintText = blockedHint ?? documentHintText(auto.guidance.hint, documentLabel, t);
   // The gate's live instruction once it has a document to judge; the static
   // prompt until then (it needs a country + ID type to say anything useful).
   const hint =
     (country && idType) || blockedHint
       ? hintText
-      : `Align the ${side === 'back' ? 'BACK' : 'FRONT'} of your ${documentLabel}`;
+      : side === 'back'
+        ? t('uploadDocument.camera.alignBack', { document: documentLabel })
+        : t('uploadDocument.camera.alignFront', { document: documentLabel });
   const hintIsAction = !!blockedHint || documentHintIsAction(auto.guidance.hint);
   // Between the sides: the turn-over words in the hint line, in a neutral
   // tone, and the shutter held with them as its reason.
@@ -360,7 +375,7 @@ export function CameraViewfinder({
           side={side}
           twoSided={twoSided}
           country={country ?? ''}
-          documentLabel={shortDocumentLabel(idType ?? null, documentLabel)}
+          documentLabel={shortDocumentLabel(idType ?? null, documentLabel, t)}
           guideAspect={screenAspect}
           hint={shownHint}
           hintIsAction={!turning && hintIsAction}
@@ -393,8 +408,8 @@ export function CameraViewfinder({
           captured={captured}
           subject={{
             idType: idType ?? null,
-            title: specimenTitle(idType ?? null, documentLabel),
-            country: country ? regionCountryName(country) : null,
+            title: specimenTitle(idType ?? null, documentLabel, t),
+            country: country ? regionCountryName(country, language) : null,
             countryCode: country ?? null,
             side,
           }}
@@ -417,7 +432,7 @@ export function CameraViewfinder({
               side="right"
               fill={false}
               active={torch}
-              label={torch ? 'Turn off the torch' : 'Turn on the torch'}
+              label={torch ? t('uploadDocument.camera.torchOff') : t('uploadDocument.camera.torchOn')}
               onPress={() => void toggleTorch()}
             />
           ) : null}

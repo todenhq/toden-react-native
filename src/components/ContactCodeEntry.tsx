@@ -152,6 +152,7 @@ function SegmentedCode({
   keyboard: OtpKeyboard;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const inputRef = useRef<TextInput>(null);
 
   return (
@@ -166,6 +167,9 @@ function SegmentedCode({
         onPress={() => inputRef.current?.focus()}
         accessibilityRole="none"
         style={{
+          // A code is a run of digits, read left to right in every language:
+          // the boxes fill from the left in a right-to-left flow too.
+          direction: 'ltr',
           flexDirection: 'row',
           gap: spacing.xs,
           width: '100%',
@@ -212,7 +216,7 @@ function SegmentedCode({
         autoFocus
         selectionColor="transparent"
         cursorColor="transparent"
-        accessibilityLabel="Verification code"
+        accessibilityLabel={t('contact.code.label')}
         style={{
           position: 'absolute',
           top: 0,

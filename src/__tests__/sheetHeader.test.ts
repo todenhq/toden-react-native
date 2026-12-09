@@ -37,7 +37,7 @@ describe('the sheet header', () => {
   it('slides the sheet down on close, the backdrop and back', () => {
     const sheet = read('components/glass/FloatingSheet.tsx');
     expect(sheet).toContain('onRequestClose={dismiss}');
-    expect(sheet).toMatch(/onPress=\{dismiss\}\s*accessibilityLabel="Dismiss"/);
+    expect(sheet).toMatch(/onPress=\{dismiss\}\s*accessibilityLabel=\{t\('general\.dismiss'\)\}/);
     expect(sheet).not.toMatch(/icon="close"\s*onPress=\{onClose\}/);
   });
 

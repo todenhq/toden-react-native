@@ -20,6 +20,8 @@ import { useTheme } from '../runtime';
 import { useReduceMotion } from '../StaggerIn';
 import { GlassIconButton } from '../GlassIconButton';
 import { UiText } from '../Typography';
+import { FlowDirection } from '../../i18n/FlowLanguageRoot';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
 // FloatingSheet — the shell every bottom sheet in the SDK sits in.
@@ -114,13 +116,15 @@ export function FloatingSheet({
   bottomOffset = 0,
   maxHeight,
   fill = false,
-  closeLabel = 'Close',
+  closeLabel: closeLabelProp,
   onDismiss,
   title,
   description,
   classicHeader = false,
 }: FloatingSheetProps): React.ReactElement {
   const { colors, mode } = useTheme();
+  const t = useText();
+  const closeLabel = closeLabelProp ?? t('common.close');
   // Reduced motion: the sheet fades in and out where it would slide, and the
   // close button, backdrop and Android's back close it at once.
   const reduceMotion = useReduceMotion();
@@ -238,14 +242,16 @@ export function FloatingSheet({
       onRequestClose={dismiss}
       onDismiss={onDismiss}
     >
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      {/* Its own native window, so its own layout root: laid out in the
+          flow's writing direction (i18n/FlowLanguageRoot.tsx). */}
+      <FlowDirection style={{ justifyContent: 'flex-end' }}>
         {/* The backdrop is a SIBLING behind the panel, not its parent. Wrapped
             in Pressables (one to dismiss, one to swallow taps on the panel),
             a scrolling body never got the gesture on Android: the touchable
             took the responder and a long list could not be scrolled. */}
         <Pressable
           onPress={dismiss}
-          accessibilityLabel="Dismiss"
+          accessibilityLabel={t('general.dismiss')}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]}
         />
         <Animated.View style={[panel, { transform: [{ translateY }] }]}>
@@ -274,7 +280,7 @@ export function FloatingSheet({
                 downward swipe. */}
             {title && classicHeader ? (
               // The header as it was, for the select (user, 2026-12-02).
-              <View {...pan.panHandlers} style={{ paddingLeft: spacing.md + 4, paddingRight: CLOSE_INSET, paddingBottom: spacing.sm }}>
+              <View {...pan.panHandlers} style={{ paddingStart: spacing.md + 4, paddingEnd: CLOSE_INSET, paddingBottom: spacing.sm }}>
                 <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 2.5, marginTop: 8, backgroundColor: colors.border }} />
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 6 }}>
                   <View style={{ flex: 1, minWidth: 0, paddingTop: 4 }}>
@@ -295,7 +301,7 @@ export function FloatingSheet({
               // its line) beside the close button, one row.
               // Drawn as the chip intro's title is (2026-12-02): the larger
               // heading and its line in the softer text, with room under them.
-              <View {...pan.panHandlers} style={{ paddingLeft: spacing.lg, paddingRight: CLOSE_INSET, paddingBottom: spacing.md }}>
+              <View {...pan.panHandlers} style={{ paddingStart: spacing.lg, paddingEnd: CLOSE_INSET, paddingBottom: spacing.md }}>
                 <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 2.5, marginTop: 8, backgroundColor: colors.border }} />
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 10 }}>
                   <View style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
@@ -361,7 +367,7 @@ export function FloatingSheet({
             {fill ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : children}
           </View>
         </Animated.View>
-      </View>
+      </FlowDirection>
     </Modal>
   );
 }

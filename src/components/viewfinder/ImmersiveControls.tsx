@@ -7,10 +7,12 @@ import { Icon } from '../Icon';
 import { CountryFlag } from '../CountryFlag';
 import { IMMERSIVE_GLASS } from './immersiveGlass';
 import { SIDE_MARGIN, TOP_BAR_GAP, TOP_BAR_HEIGHT, topBarTop } from '../../capture/immersiveLayout';
+import { useText } from '../../i18n/useText';
 
 // ---------------------------------------------------------------------------
-// The full-screen camera's top bar: back on the left, the document being
-// captured in the middle, and which side of it on the right. One row, one
+// The full-screen camera's top bar: back at the start (the left, or the right
+// in a right-to-left language), the document being captured in the middle,
+// and which side of it at the end. One row, one
 // height, one glass, so the guide below has nothing sitting on its edge.
 // ---------------------------------------------------------------------------
 
@@ -27,11 +29,12 @@ export const GLASS_SURFACE: ViewStyle = {
 
 
 export function BackButton({ onPress }: { onPress: () => void }): React.ReactElement {
+  const t = useText();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Go back"
+      accessibilityLabel={t('uploadDocument.camera.goBack')}
       style={({ pressed }) => ({
         ...GLASS_SURFACE,
         width: TOP_BAR_HEIGHT,
@@ -39,6 +42,7 @@ export function BackButton({ onPress }: { onPress: () => void }): React.ReactEle
         backgroundColor: pressed ? IMMERSIVE_GLASS.pressed : IMMERSIVE_GLASS.fill,
       })}
     >
+      {/* The arrow points the way back: Icon turns it round in a right-to-left language. */}
       <Icon name="back" size={20} color={IMMERSIVE_GLASS.text} />
     </Pressable>
   );
@@ -49,11 +53,12 @@ export function BackButton({ onPress }: { onPress: () => void }): React.ReactEle
  * where the scan draws the side badge: there is no side to name.
  */
 export function CloseButton({ onPress }: { onPress: () => void }): React.ReactElement {
+  const t = useText();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Close"
+      accessibilityLabel={t('common.close')}
       style={({ pressed }) => ({
         ...GLASS_SURFACE,
         width: TOP_BAR_HEIGHT,
@@ -79,12 +84,18 @@ export function DocumentPill({
   /** The side being scanned, said in the same pill ("Passport · Front"). */
   side?: 'front' | 'back';
 }): React.ReactElement {
-  const sideWord = side === 'back' ? 'Back' : side === 'front' ? 'Front' : null;
+  const t = useText();
+  const sideWord =
+    side === 'back' ? t('uploadDocument.review.back') : side === 'front' ? t('uploadDocument.review.front') : null;
+  const sideLabel =
+    side === 'back'
+      ? t('uploadDocument.camera.pillBack', { document: label })
+      : t('uploadDocument.camera.pillFront', { document: label });
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={sideWord ? `${label}, ${side === 'back' ? 'back of the document' : 'front of the document'}` : label}
+      accessibilityLabel={sideWord ? sideLabel : label}
       style={{ ...GLASS_SURFACE, paddingHorizontal: 14, gap: 8, maxWidth }}
     >
       {/* The flag carries the country on its own: a name beside it is the
@@ -149,7 +160,7 @@ export function TopBar({
       }}
     >
       {onBack ? (
-        <View style={{ position: 'absolute', left: SIDE_MARGIN, top: 0 }}>
+        <View style={{ position: 'absolute', start: SIDE_MARGIN, top: 0 }}>
           <BackButton onPress={onBack} />
         </View>
       ) : null}
@@ -157,7 +168,7 @@ export function TopBar({
         <DocumentPill country={country} label={documentLabel} maxWidth={pillMax} side={onClose ? undefined : side} />
       </View>
       {onClose ? (
-        <View style={{ position: 'absolute', right: SIDE_MARGIN, top: 0 }}>
+        <View style={{ position: 'absolute', end: SIDE_MARGIN, top: 0 }}>
           <CloseButton onPress={onClose} />
         </View>
       ) : null}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 
-import { PENDING_TRACK, repeatRefusalScreenCopy, type RepeatRefusal } from '../../lib/repeat-refusal';
+import { pendingTrack, repeatRefusalScreenCopy, type RepeatRefusal } from '../../lib/repeat-refusal';
 import { radius, spacing } from '../../config/theme';
 import { useTheme } from '../runtime';
 import { Icon, type IconName } from '../Icon';
@@ -11,6 +11,7 @@ import { StaggerIn, useReduceMotion } from '../StaggerIn';
 import { MilestoneTrack, type Milestone } from '../MilestoneTrack';
 import { Badge } from '../../screens/SubmittedBadge';
 import { VerificationSheet } from '../VerificationSheet';
+import { useText } from '../../i18n/useText';
 
 /**
  * The workflow refused this run as a repeat (lib/repeat-refusal.ts). Drawn as
@@ -31,11 +32,12 @@ export function SessionRepeatRefused({
   onClose: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
-  const { title, body, tone } = repeatRefusalScreenCopy(refusal);
+  const t = useText();
+  const { title, body, tone } = repeatRefusalScreenCopy(refusal, t);
   const verified = tone === 'success';
   const fg = verified ? colors.success : colors.primary;
   const icons: IconName[] = ['check', 'search', 'bell-ring'];
-  const track: Milestone[] = PENDING_TRACK.map((m, i) => ({
+  const track: Milestone[] = pendingTrack(t).map((m, i) => ({
     ...m,
     icon: icons[i]!,
     state: i === 1 ? 'active' : 'ahead',
@@ -92,7 +94,7 @@ export function SessionRepeatRefused({
           )}
         </View>
         <StaggerIn delayMs={600}>
-          <UiButton label="Close" onPress={onClose} />
+          <UiButton label={t('common.close')} onPress={onClose} />
         </StaggerIn>
       </View>
     </VerificationSheet>

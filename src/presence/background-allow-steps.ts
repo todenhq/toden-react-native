@@ -7,10 +7,14 @@
 // and only then for "all the time". Before Android 10 there is no "all the
 // time" option at all; allowing location is the whole answer.
 //
-// English on purpose, like the rest of this screen: these name the OS's labels.
+// The OS's labels are quoted as its English wording; in another language the
+// translation stands in, which may differ from the phone's own label.
 // Pure, and mirrors the Flutter SDK's presence_background_allow_steps.dart;
 // change both together.
 // ---------------------------------------------------------------------------
+
+import { defaultText } from '../i18n/translate';
+import type { TextFn } from '../i18n/types';
 
 export interface AllowSteps {
   lead: string;
@@ -26,40 +30,33 @@ export interface AllowStepsInput {
   foregroundGranted: boolean;
 }
 
-const WILL_ASK = 'Next, your phone will ask. Tap:';
-
-export function backgroundAllowSteps(input: AllowStepsInput): AllowSteps {
+export function backgroundAllowSteps(input: AllowStepsInput, t: TextFn = defaultText): AllowSteps {
   const { platform, androidApi, foregroundGranted } = input;
+  const willAsk = t('presence.allowSteps.willAsk');
   if (platform === 'ios') {
     return {
-      lead: foregroundGranted
-        ? WILL_ASK
-        : 'Your phone will ask twice. First tap “Allow While Using App”, then:',
-      tap: 'Change to Always Allow',
+      lead: foregroundGranted ? willAsk : t('presence.allowSteps.ios.twice'),
+      tap: t('presence.allowSteps.ios.always'),
     };
   }
   const api = androidApi ?? Number.MAX_SAFE_INTEGER;
-  if (api < 29) return { lead: WILL_ASK, tap: 'Allow' };
+  if (api < 29) return { lead: willAsk, tap: t('presence.allowSteps.android.allow') };
   if (api === 29) {
     return {
-      lead: foregroundGranted
-        ? WILL_ASK
-        : 'Your phone will ask twice. First tap “Allow only while using the app”, then:',
-      tap: 'Allow all the time',
+      lead: foregroundGranted ? willAsk : t('presence.allowSteps.android10.twice'),
+      tap: t('presence.allowSteps.android.allTheTime'),
     };
   }
   return {
-    lead: foregroundGranted
-      ? 'Next, your phone opens its location settings. Choose:'
-      : 'First tap “While using the app”. Your phone then opens its location settings. Choose:',
-    tap: 'Allow all the time',
+    lead: foregroundGranted ? t('presence.allowSteps.android.settings') : t('presence.allowSteps.android.settingsFirst'),
+    tap: t('presence.allowSteps.android.allTheTime'),
   };
 }
 
 /** Shown when the phone's answer could not be seen: where Settings has it. */
-export function backgroundSettingsSteps(platform: 'ios' | 'android'): AllowSteps {
+export function backgroundSettingsSteps(platform: 'ios' | 'android', t: TextFn = defaultText): AllowSteps {
   return {
-    lead: 'If your phone didn’t ask, open Settings and set Location to:',
-    tap: platform === 'ios' ? 'Always' : 'Allow all the time',
+    lead: t('presence.allowSteps.settings.lead'),
+    tap: platform === 'ios' ? t('presence.allowSteps.settings.ios') : t('presence.allowSteps.android.allTheTime'),
   };
 }

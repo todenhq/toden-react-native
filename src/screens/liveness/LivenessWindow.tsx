@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 
 import { useTheme } from '../../components/runtime';
+import { useText } from '../../i18n/useText';
 import { UiPulseLoader } from '../../components/UiPulseLoader';
 import { useReduceMotion } from '../../components/StaggerIn';
 import type { Size } from '../../lib/livenessCutout';
@@ -62,11 +63,12 @@ export function LivenessWindow({
   children?: React.ReactNode;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   const failed = phase === 'failed';
   // Said as the tick shows: the photo is taken, whatever is on screen.
   useEffect(() => {
-    if (phase === 'complete') AccessibilityInfo.announceForAccessibility('Selfie taken');
-  }, [phase]);
+    if (phase === 'complete') AccessibilityInfo.announceForAccessibility(t('presence.complete.announce'));
+  }, [phase, t]);
   const reduceMotion = useReduceMotion();
   const breath = useRef(new Animated.Value(1)).current;
   useEffect(() => {

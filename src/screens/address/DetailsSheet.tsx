@@ -91,11 +91,11 @@ export function DetailsSheet({
       onClose={onClose}
       maxHeight={maxHeight}
       bottomOffset={keyboard}
-      closeLabel="Close"
+      closeLabel={t('common.close')}
       // The house sheet header: "Edit your address", the hint, the close.
       title={t('address.details.title')}
       description={
-        anyRequired ? 'Correct anything the map got wrong. Fields marked * are required.' : t('address.details.hint')
+        anyRequired ? t('address.details.hint.required') : t('address.details.hint')
       }
     >
       <ScrollView
@@ -103,17 +103,17 @@ export function DetailsSheet({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
       >
-        {showStreetSection ? <SectionHeading>Street and building</SectionHeading> : null}
+        {showStreetSection ? <SectionHeading>{t('address.details.streetSection')}</SectionHeading> : null}
         {on('propertyNumber') || on('street') ? (
           <View style={twoCol}>
             {on('propertyNumber') ? (
               <View style={col}>
-                <EditField label="Number" value={values.propertyNumber ?? ''} placeholder="e.g. 11" maxLength={20} disabled={disabled} required={req('propertyNumber')} onChange={(propertyNumber) => onChange({ propertyNumber })} />
+                <EditField label={t('address.details.number')} value={values.propertyNumber ?? ''} placeholder={t('address.details.number.placeholder')} maxLength={20} disabled={disabled} required={req('propertyNumber')} onChange={(propertyNumber) => onChange({ propertyNumber })} />
               </View>
             ) : null}
             {on('street') ? (
               <View style={col}>
-                <EditField label="Street name" value={shown(values.street, parts?.street)} placeholder="e.g. Awolowo Road" maxLength={120} disabled={disabled} required={req('street')} onChange={(street) => onChange({ street })} />
+                <EditField label={t('address.details.street')} value={shown(values.street, parts?.street)} placeholder={t('address.details.street.placeholder')} maxLength={120} disabled={disabled} required={req('street')} onChange={(street) => onChange({ street })} />
               </View>
             ) : null}
           </View>
@@ -122,21 +122,21 @@ export function DetailsSheet({
           <View style={[twoCol, { marginTop: spacing.sm }]}>
             {on('unit') ? (
               <View style={col}>
-                <EditField label="Unit" value={values.unit ?? ''} placeholder="e.g. Flat 4" maxLength={30} disabled={disabled} required={req('unit')} onChange={(unit) => onChange({ unit })} />
+                <EditField label={t('address.details.unit')} value={values.unit ?? ''} placeholder={t('address.details.unit.placeholder')} maxLength={30} disabled={disabled} required={req('unit')} onChange={(unit) => onChange({ unit })} />
               </View>
             ) : null}
             {on('propertyName') ? (
               <View style={col}>
-                <EditField label="Building name" value={values.propertyName ?? ''} placeholder="e.g. Sunrise Villa" maxLength={80} disabled={disabled} required={req('propertyName')} onChange={(propertyName) => onChange({ propertyName })} />
+                <EditField label={t('address.details.building')} value={values.propertyName ?? ''} placeholder={t('address.details.building.placeholder')} maxLength={80} disabled={disabled} required={req('propertyName')} onChange={(propertyName) => onChange({ propertyName })} />
               </View>
             ) : null}
           </View>
         ) : null}
         <View style={{ marginTop: spacing.sm }}>
           <EditField
-            label={`${isBusiness ? 'Directions to the entrance' : 'Directions to this address'}${directionsRequired ? '' : ' (optional)'}`}
+            label={t(directionsLabelKey(isBusiness, directionsRequired))}
             value={values.directions ?? ''}
-            placeholder="e.g. black gate opposite the kiosk, second building after the junction"
+            placeholder={t('address.details.directions.placeholder')}
             maxLength={500}
             multiline
             disabled={disabled}
@@ -156,6 +156,12 @@ export function DetailsSheet({
       </View>
     </FloatingSheet>
   );
+}
+
+/** The directions field's label: whose entrance, and whether it is optional. */
+function directionsLabelKey(isBusiness: boolean, required: boolean): string {
+  if (isBusiness) return required ? 'address.details.directions.business' : 'address.details.directions.business.optional';
+  return required ? 'address.details.directions' : 'address.details.directions.optional';
 }
 
 /** Kept beside the sheet so the pin step's summary row and this share one

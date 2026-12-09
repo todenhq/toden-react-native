@@ -6,6 +6,8 @@ import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { Icon, type IconName } from '../components/Icon';
 import type { AllowSteps } from '../presence/background-allow-steps';
+import { useText } from '../i18n/useText';
+import type { TextFn } from '../i18n/types';
 
 // The pieces of the "allow all the time" screen. Mirrors the Flutter SDK's
 // widgets/background_ask_parts.dart; keep the two in lockstep.
@@ -54,6 +56,14 @@ export function AskHero({ icon = 'radar' }: { icon?: IconName } = {}): React.Rea
   );
 }
 
+/** A reason read aloud as one line: its place, stage, title and caption, and whether it is done. */
+function reasonLabel(r: AskReason, place: number | null, t: TextFn): string {
+  const vars = { stage: r.stage, title: r.title, caption: r.caption };
+  const row = t(r.stage ? 'address.ask.row.stage' : 'address.ask.row', vars);
+  const done = r.done ? t('address.ask.row.done', { row }) : row;
+  return place === null ? done : t('address.ask.row.numbered', { number: place, row: done });
+}
+
 /** The reasons as one grouped card, so they read as a single answer. */
 export function AskReasons({
   reasons,
@@ -65,13 +75,14 @@ export function AskReasons({
   numbered?: boolean;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}>
       {reasons.map((r, i) => (
         <View
           key={r.title}
           accessible
-          accessibilityLabel={`${numbered ? `${i + 1}. ` : ''}${r.stage ? `${r.stage}, ` : ''}${r.title}. ${r.caption}${r.done ? ' Done.' : ''}`}
+          accessibilityLabel={reasonLabel(r, numbered ? i + 1 : null, t)}
           style={{
             flexDirection: 'row',
             gap: spacing.md,
@@ -97,7 +108,7 @@ export function AskReasons({
                 importantForAccessibility="no"
                 style={{
                   position: 'absolute',
-                  right: -5,
+                  end: -5,
                   top: -5,
                   width: 20,
                   height: 20,
@@ -148,10 +159,11 @@ export function AskReasons({
  */
 export function AskNextStep({ steps }: { steps: AllowSteps }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
     <View
       accessible
-      accessibilityLabel={`${steps.lead} ${steps.tap}`}
+      accessibilityLabel={t('presence.allowSteps.label', { lead: steps.lead, tap: steps.tap })}
       style={{
         flexDirection: 'row',
         gap: spacing.md,

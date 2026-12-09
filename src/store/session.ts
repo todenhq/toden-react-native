@@ -12,9 +12,12 @@ import type { SessionStartResponse } from '../services/api-types';
 import type { ResolvedVerificationConfig } from '../types/config';
 import type { MountedWorkflow } from '../services/workflowGate';
 import { pinnedWorkflowConfig } from '../services/pinnedWorkflow';
+import { CAMERA_COLOUR_CHECK_KEY, servedColourCheckOff } from '../lib/camera-colour-switch';
 import { persistentDeviceId } from '../services/fingerprint-sources';
 import { openingStep } from './derive';
 import { cancelledRefusalOf, shouldStopOnSessionStartFailure } from '../lib/session-cancelled';
+import { defaultText } from '../i18n/translate';
+import { storeText } from './text';
 import { repeatRefusalOf } from '../lib/repeat-refusal';
 import { startWithMountToken } from '../services/mount-user-token';
 import { VerificationApiError } from '../services/api';
@@ -89,6 +92,7 @@ export function startAttemptSession(store: VerificationStore, workflow?: Mounted
       // country are checked against the steps of the version they were saved on.
       const pinned = workflow ? pinnedWorkflowConfig(workflow, res) : null;
       if (pinned) adoptPinnedConfig(store, pinned);
+      adoptServedColourCheck(store, res);
       store.getState().setSessionId(res.sessionId, res.url ?? null);
       // Resuming: put the user back where they were, exactly as web does.
       // Media references are pruned server-side of anything expired, so a
@@ -102,7 +106,7 @@ export function startAttemptSession(store: VerificationStore, workflow?: Mounted
       // server will refuse. A declined session stops it the same way, through
       // the API client's onRefusal.
       if (shouldStopOnSessionStartFailure(err)) {
-        const cancelled = cancelledRefusalOf(err);
+        const cancelled = cancelledRefusalOf(err, storeText(store.getState().config));
         if (cancelled) store.getState().markCancelled(cancelled.message);
         const repeat = repeatRefusalOf(err);
         if (repeat) store.getState().markRepeatRefused(repeat);
@@ -125,9 +129,24 @@ export function adoptPinnedConfig(store: VerificationStore, config: ResolvedVeri
   if (opening !== store.getState().currentStep) store.setState({ currentStep: opening });
 }
 
-/** What the person reads when a submission cannot go ahead without a session. */
-export const SESSION_UNAVAILABLE_MESSAGE =
-  'We could not start your verification. Check your connection and try again.';
+/**
+ * The platform's camera colour switch from the session's pinned config: a
+ * snapshot saying `cameraColourCheck: false` switches the check off for the
+ * mount, whether or not the flow itself is switched to that snapshot. The
+ * server config keeps it, so it holds over a pinned config's swap and the
+ * /config answer (lib/camera-colour-switch.ts).
+ */
+export function adoptServedColourCheck(store: VerificationStore, res: SessionStartResponse): void {
+  if (!servedColourCheckOff(res.configSnapshot?.[CAMERA_COLOUR_CHECK_KEY])) return;
+  if (store.getState().serverConfig.cameraColourCheck === false) return;
+  store.setState((s) => ({ serverConfig: { ...s.serverConfig, cameraColourCheck: false } }));
+}
+
+/** The text key of what the person reads when a submission cannot go ahead without a session. */
+const SESSION_UNAVAILABLE_KEY = 'general.error.sessionUnavailable';
+
+/** That message in English. */
+export const SESSION_UNAVAILABLE_MESSAGE = defaultText(SESSION_UNAVAILABLE_KEY);
 
 /**
  * One more try at the attempt session before a submission names it.
@@ -149,13 +168,14 @@ export async function ensureSessionForSubmit(store: VerificationStore): Promise<
   if (s.sessionId) return;
   try {
     const res = await startOnce(s);
+    adoptServedColourCheck(store, res);
     store.getState().setSessionId(res.sessionId, res.url ?? null);
     return;
   } catch (err) {
     if (shouldStopOnSessionStartFailure(err)) throw err;
   }
   if (isBusinessFlow(s.config) && hasApplicantVerification(s.config.business)) {
-    throw new VerificationApiError(SESSION_UNAVAILABLE_MESSAGE, 0, 'session_unavailable');
+    throw new VerificationApiError(storeText(s.config)(SESSION_UNAVAILABLE_KEY), 0, 'session_unavailable');
   }
 }
 
@@ -203,6 +223,7 @@ export async function remountAttemptSession(store: VerificationStore): Promise<s
   const externalUserId = s.config.userId ?? s.config.metadata?.['userId'];
   try {
     const res = await mintSession(s, externalUserId, { anyScope: true });
+    adoptServedColourCheck(store, res);
     store.getState().setSessionId(res.sessionId, res.url ?? null);
     return res.sessionId;
   } catch {
@@ -421,7 +442,7 @@ export function watchSessionProgress(store: VerificationStore): () => void {
       // cancellation stops the flow: no later save or submit can succeed.
       // A decline (session_declined) is caught by the API client's
       // onRefusal, which marks the store before this runs.
-      const cancelled = cancelledRefusalOf(err);
+      const cancelled = cancelledRefusalOf(err, storeText(store.getState().config));
       if (cancelled) store.getState().markCancelled(cancelled.message);
     });
   };

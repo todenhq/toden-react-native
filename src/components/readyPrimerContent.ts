@@ -125,18 +125,24 @@ export function inSentence(name: string): string {
     .join(' ');
 }
 
+/** The SDK's own words for a key, in English: what a workflow's own words are told apart from. */
+const englishStock: TextFn = (key, vars) => resolveText(key, { vars });
+
 /**
  * The words the primer shows: the workflow's for each key, else the SDK's,
  * with the stock title or sentence left out (empty) where the content asks
- * for a workflow's own words only.
+ * for a workflow's own words only. `stock` gives the SDK's own words in the
+ * flow's language (no workflow copy), so a translated stock text still counts
+ * as the SDK's.
  */
 export function primerWords(
   content: ReadyContent,
   t: TextFn,
+  stock: TextFn = englishStock,
 ): { title: string; body: string; checklist: ReadyChecklistItem[] } {
   const keys = content.textKeys;
   const vars = content.textVars;
-  const own = (key: string, text: string): boolean => text !== resolveText(key, { vars });
+  const own = (key: string, text: string): boolean => text !== stock(key, vars);
   const title = keys ? t(keys.title, vars) : content.title;
   const body = keys ? t(keys.body, vars) : content.body;
   return {
