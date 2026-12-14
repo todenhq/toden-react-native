@@ -5,6 +5,7 @@ import { useFlowState, useVerificationConfig, useVerificationStore } from '../co
 import { UiAlert } from '../components/UiAlert';
 import { UiButton } from '../components/UiButton';
 import { UiSelect } from '../components/UiSelect';
+import { FieldLabel } from '../components/UiField';
 import { UiText } from '../components/Typography';
 import { useTheme } from '../components/theme-provider';
 import { CountrySummarySelect, type CountrySummaryCopy } from '../components/CountrySummarySelect';
@@ -130,7 +131,7 @@ export function BankAccountStep(): React.ReactElement | null {
       ) : null}
 
       <View style={{ height: spacing.md }} />
-      <UiText variant="label" style={{ marginBottom: spacing.sm }}>{t('bankAccount.bankLabel')}</UiText>
+      <FieldLabel label={t('bankAccount.bankLabel')} required />
       <UiSelect
         value={bankCode || undefined}
         hint={t(banks === null ? 'bankAccount.bank.loading' : 'bankAccount.bank.placeholder')}

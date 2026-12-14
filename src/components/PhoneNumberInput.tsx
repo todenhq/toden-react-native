@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import {
   getCountries,
@@ -12,6 +12,8 @@ import { radius, sizing, spacing } from '../config/theme';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { UiInput } from './UiInput';
+import { FieldTextInput } from './FieldTextInput';
+import { useFieldControl } from './UiField';
 import { Icon } from './Icon';
 import { CountryFlag } from './CountryFlag';
 import { DialCodePicker, type DialCodeOption } from './DialCodePicker';
@@ -39,6 +41,19 @@ import { offeredPhoneOptions, startingPhoneCountry } from '../lib/phone-countrie
 // actual numbering plan rather than a 6–15 digit heuristic.
 // ---------------------------------------------------------------------------
 
+/** What a caller can do to the field on purpose: the tester's Test data fills it, then focuses it. */
+export interface PhoneNumberInputHandle {
+  /**
+   * Shows `e164` in the field, its dial code set from `country` (ISO-2) when
+   * that country uses the number's calling code, else from the number, and
+   * emits it through onChange as typing would. A deliberate fill, unlike the
+   * one-way `value` seed: it lands even when the same number was seeded before.
+   */
+  fill(e164: string, country?: string | null): void;
+  /** Moves focus to the number box. */
+  focus(): void;
+}
+
 export function PhoneNumberInput({
   value,
   defaultCountry,
@@ -47,6 +62,8 @@ export function PhoneNumberInput({
   autoFocus = false,
   countries,
   onChange,
+  onCountryChange,
+  handleRef,
 }: {
   /**
    * E.164 seed. The field itself stays uncontrolled (the formatter owns the
@@ -74,6 +91,10 @@ export function PhoneNumberInput({
   countries?: readonly string[];
   /** Fires on every edit with the E.164 value ('' until parseable) + validity. */
   onChange: (value: { e164: string; isValid: boolean; country: string }) => void;
+  /** The dial-code country (ISO-2): fires for the first one and on every change. */
+  onCountryChange?: (country: string) => void;
+  /** Fill and focus on purpose (PhoneNumberInputHandle). */
+  handleRef?: React.Ref<PhoneNumberInputHandle>;
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
@@ -136,8 +157,19 @@ export function PhoneNumberInput({
     setNational(formatNationalNumber(parsed.nationalNumber, next));
   }, [value, country]);
   const [open, setOpen] = useState(false);
+  // The country is told outward, the first one included: a caller's list
+  // built for the selected country (the tester's test numbers) follows it.
+  const countryListener = useRef(onCountryChange);
+  countryListener.current = onCountryChange;
+  useEffect(() => {
+    countryListener.current?.(country);
+  }, [country]);
+  const textBox = useRef<TextInput>(null);
 
   const selected = options.find((o) => o.code === country);
+  // Inside a UiField the dial code and the number share the field's box, a
+  // hairline between them (the web SDK's phone field in its Field).
+  const field = useFieldControl();
 
   const emit = (nextCountry: CountryCode, nextNational: string): void => {
     const parsed = parsePhoneNumberFromString(nextNational, nextCountry);
@@ -147,6 +179,26 @@ export function PhoneNumberInput({
       country: nextCountry,
     });
   };
+
+  useImperativeHandle(handleRef, () => ({
+    fill(e164: string, hint?: string | null): void {
+      const parsed = parsePhoneNumberFromString(e164);
+      if (!parsed) return;
+      const hinted = hint?.toUpperCase() as CountryCode | undefined;
+      // The hint picks among countries sharing a calling code (+1); a hint
+      // for another code would format the digits under the wrong plan.
+      const hintFits = hinted && options.some((o) => o.code === hinted) && getCountryCallingCode(hinted) === parsed.countryCallingCode;
+      const next = (hintFits ? hinted : parsed.country ?? country) as CountryCode;
+      seededRef.current = e164;
+      setCountry(next);
+      const formatted = formatNationalNumber(parsed.nationalNumber, next);
+      setNational(formatted);
+      emit(next, formatted);
+    },
+    focus(): void {
+      textBox.current?.focus();
+    },
+  }));
 
   // The caret sits at the end: separators shift on nearly every keystroke, so
   // tracking an interior caret fights the formatter more than it helps.
@@ -165,6 +217,67 @@ export function PhoneNumberInput({
     setNational(regrouped);
     emit(next, regrouped);
   };
+
+  if (field) {
+    const dialCode = (
+      <>
+        <CountryFlag country={country} size={22} />
+        <UiText variant="body">{selected?.dialCode ?? ''}</UiText>
+      </>
+    );
+    const dialStyle = {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      alignSelf: 'stretch' as const,
+      gap: spacing.xs,
+      paddingEnd: 12,
+      borderEndWidth: StyleSheet.hairlineWidth,
+      borderEndColor: colors.border,
+      opacity: disabled ? 0.6 : 1,
+    };
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+        {fixed ? (
+          <View
+            accessible
+            accessibilityLabel={t('general.phone.fixedCode', { country: selected?.name ?? country, code: selected?.dialCode ?? '' })}
+            style={dialStyle}
+          >
+            {dialCode}
+          </View>
+        ) : (
+          <Pressable
+            onPress={disabled ? undefined : () => setOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('general.phone.codeButton', { code: selected?.dialCode ?? '' })}
+            style={dialStyle}
+          >
+            {dialCode}
+            <Icon name="chevron-down" size={14} color={colors.textMuted} />
+          </Pressable>
+        )}
+        <View style={{ flex: 1, paddingStart: 12 }}>
+          <FieldTextInput
+            inputRef={textBox}
+            value={national}
+            onChangeText={onTyped}
+            placeholder={t('contact.phone.placeholder')}
+            keyboardType="phone-pad"
+            autoFocus={autoFocus}
+          />
+        </View>
+        <DialCodePicker
+          visible={open}
+          options={options}
+          selected={country}
+          pinned={geoCountry}
+          title={t('contact.phone.codeTitle')}
+          onPick={pickCountry}
+          onClose={() => setOpen(false)}
+        />
+      </View>
+    );
+  }
 
   return (
     <View>
@@ -215,6 +328,7 @@ export function PhoneNumberInput({
 
         <View style={{ flex: 1 }}>
           <UiInput
+            inputRef={textBox}
             value={national}
             onChangeText={onTyped}
             placeholder={t('contact.phone.placeholder')}

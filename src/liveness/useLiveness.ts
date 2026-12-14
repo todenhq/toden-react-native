@@ -69,7 +69,7 @@ import { Platform } from 'react-native';
 import { SelfieCandidates, type SelfieShot } from '../lib/selfie-candidates';
 import { SelfieCaptureGate } from '../lib/selfie-capture-gate';
 import type { StillFace } from '../lib/selfie-pick';
-import { captureGuidanceText, facePlacement } from './captureGuidance';
+import { captureGuidanceText, facePlaced } from './captureGuidance';
 import { ChallengeCountdown, questionResume } from './questionPause';
 import { colourHoldsStart, type ColourState } from './cameraColour';
 
@@ -85,7 +85,7 @@ export {
   type UseLivenessOptions,
   type UseLivenessReturn,
 } from './livenessState';
-import { LivenessSpeaker } from './speech';
+import { leaveSpeaker, LivenessSpeaker } from './speech';
 import {
   INTEGRITY_FAILED_PATCH,
   CHALLENGE_PASSED_MS,
@@ -323,11 +323,10 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
 
   // The Toden voice's clips start loading when the step opens, behind the
   // primer, so they are ready by the first prompt; until one has loaded its
-  // phrase uses the device voice (speech.ts).
+  // phrase uses the device voice (speech.ts). The speaker is let go when the
+  // step unmounts (below).
   useEffect(() => {
-    const speaker = speakerRef.current;
-    speaker?.prepareVoice(voiceServer, voicePersonRef.current);
-    return () => speaker?.dispose();
+    speakerRef.current?.prepareVoice(voiceServer, voicePersonRef.current);
   }, [voiceServer]);
   // Whether the recording carries sound is settled once the step announces
   // (the microphone has been answered by then).
@@ -505,8 +504,11 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   // instruction says what to fix. The continuity guard has already run on it.
   const onCaptureFrame = useCallback((data: LivenessFaceData) => {
     const s = stateRef.current;
-    if (s.multipleFaces) return;
-    const placed = facePlacement(data, faceWindowRef.current) == null;
+    if (s.multipleFaces) {
+      captureGateRef.current.miss();
+      return;
+    }
+    const placed = facePlaced(data, faceWindowRef.current);
     const decision = captureGateRef.current.frame({
       verdict: selfiesRef.current.latest,
       placed,
@@ -637,6 +639,9 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
           integrityBrokenRef.current = true;
         }
         holdRef.current.reset(); // the hold restarts once a single face is back
+        // No still taken while a second face is in view is the selfie.
+        selfiesRef.current.note(false);
+        captureGateRef.current.miss();
         if (!stateRef.current.multipleFaces) {
           cancelTimer();
           setState((s) => ({
@@ -686,9 +691,13 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       const s = stateRef.current;
       // Score the frame as the selfie, all through the gestures and the final
       // capture. During the gestures a new best asks the screen for a still.
+      // A still in flight is kept only if every frame while it is taken passes
+      // the selfie gate (lib/selfie-candidates.ts note).
+      const placed = facePlaced(data, faceWindowRef.current);
       if (s.phase === 'challenge' || s.phase === 'capturing') {
         const { verdict, score } = selfiesRef.current.consider(data);
-        if (s.phase === 'challenge' && s.positionGuidance == null && s.lightingGuidance == null) {
+        selfiesRef.current.note(placed && (verdict === 'kept' || verdict === 'worse'));
+        if (s.phase === 'challenge' && placed && s.positionGuidance == null && s.lightingGuidance == null) {
           const shot = selfiesRef.current.shoot(verdict, score, Date.now());
           if (shot) callbacksRef.current.onSelfieShot?.(data, shot);
         }
@@ -696,6 +705,8 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
           onCaptureFrame(data);
           return;
         }
+      } else {
+        selfiesRef.current.note(placed);
       }
       if (s.phase === 'positioning') {
         const gate = flashGateRef.current;
@@ -860,6 +871,9 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   const onNoFace = useCallback(() => {
     continuityRef.current.reportNoFace();
     if (pausedRef.current) return;
+    // A still being taken as the face leaves is not the selfie.
+    selfiesRef.current.note(false);
+    captureGateRef.current.miss();
     holdRef.current.reset(); // a hold needs an unbroken face
     // Gone for ~1s on the final capture, the run is broken: the selfie must
     // come from the same live run as the gestures, not whatever comes back.
@@ -946,12 +960,9 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     setState((s) => ({
       ...s,
       phase: 'complete',
-      // No line at all. The ring closing green on the same frame as the
-      // shutter IS the completion signal, and the review screen follows within
-      // the beat — narrating the upload over it said nothing the user needed
-      // and read as a delay. The instruction also drives the voice guidance,
-      // so an empty one is silent as well as blank.
-      instruction: '',
+      // "Capture complete", spoken and shown as on web (user, 2026-12-11).
+      // The step closing next lets it finish (speech.ts finish()).
+      instruction: lineIn(tRef, 'presence.capture.complete'),
       activeChallenge: null,
       positionGuidance: null,
     }));
@@ -1005,6 +1016,22 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
   const landSelfieShot = useCallback((shot: SelfieShot, uri: string | null, face: StillFace | null) => {
     selfiesRef.current.land(shot, uri, face);
   }, []);
+
+  const stillConfirmed = useCallback(() => captureGateRef.current.stillConfirmed(), []);
+
+  const retakeStill = useCallback(() => {
+    if (stateRef.current.phase !== 'capturing') return;
+    if (captureGateRef.current.reopen(Date.now()) === 'give_up') {
+      selfiesRef.current.clear();
+      cancelTimer();
+      setState((s) => ({ ...s, phase: 'failed', failureReason: 'face_lost', activeChallenge: null, positionGuidance: null }));
+      speak(lineIn(tRef, 'presence.failed.faceLost'));
+      return;
+    }
+    const line = placeFaceInstruction(tRef.current);
+    setState((s) => (s.phase === 'capturing' ? { ...s, instruction: line } : s));
+    speak(line);
+  }, [cancelTimer, speak]);
 
   /**
    * Surfaces a failure detected during `capturing` and deliberately withheld.
@@ -1090,14 +1117,16 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
     }
   }, [paused, config, flash, restartRun, startNextChallenge, startTimer]);
 
-  // Cleanup timers + speech on unmount.
+  // Cleanup timers + speech on unmount. With the selfie taken, the phrase
+  // being said is heard out and nothing after it is said; before that, the
+  // voice stops at once (speech.ts leaveSpeaker).
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       cancelTimer();
       if (passTimeoutRef.current) clearTimeout(passTimeoutRef.current);
-      speakerRef.current?.stop();
+      leaveSpeaker(speakerRef.current, stateRef.current.phase);
     };
   }, [cancelTimer]);
 
@@ -1110,6 +1139,8 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       setLighting,
       setCameraColour,
       markComplete,
+      stillConfirmed,
+      retakeStill,
       setFaceWindow,
       reset,
       shouldCapture: state.phase === 'capturing',
@@ -1150,7 +1181,7 @@ export function useLiveness(opts: UseLivenessOptions = {}): UseLivenessReturn {
       directionPlanId: () => plannerRef.current.directionPlanId,
       flashColours: () => plannerRef.current.startFlash(),
     }),
-    [state, onFace, onNoFace, awaitFreshFace, setLighting, setCameraColour, markComplete, setFaceWindow, reset, reportIntegrityFailure, landSelfieShot, flash, completeFlash, flashAttempt, fellBack, config?.mode, wrongWayCount],
+    [state, onFace, onNoFace, awaitFreshFace, setLighting, setCameraColour, markComplete, stillConfirmed, retakeStill, setFaceWindow, reset, reportIntegrityFailure, landSelfieShot, flash, completeFlash, flashAttempt, fellBack, config?.mode, wrongWayCount],
   );
 }
 

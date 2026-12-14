@@ -5,6 +5,7 @@ import { radius, spacing } from '../config/theme';
 import { useTheme, useVerificationConfig } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiInput } from '../components/UiInput';
+import { FieldLabel, OptionalTag } from '../components/UiField';
 import { Icon } from '../components/Icon';
 import { OwnershipSlider } from '../components/OwnershipSlider';
 import { CountryField } from '../components/CountryField';
@@ -144,6 +145,7 @@ export function KeyPersonForm({
         value={entry.name}
         onChangeText={(name) => onChange({ name })}
         placeholder={corp ? t('keyPeople.form.name.placeholderCompany') : t('keyPeople.form.name.placeholderPerson')}
+        required
         // It's a name — start every word capitalized.
         autoCapitalize="words"
         error={
@@ -166,7 +168,8 @@ export function KeyPersonForm({
         <>
           <View style={{ height: spacing.sm }} />
           <UiInput
-            label={t('business.labelOptional', { label: t('keyPeople.form.title.label') })}
+            label={t('keyPeople.form.title.label')}
+            optional={t('business.optional')}
             value={entry.title}
             onChangeText={(title) => onChange({ title })}
             placeholder={t('keyPeople.form.title.placeholder')}
@@ -178,9 +181,11 @@ export function KeyPersonForm({
 
       <View style={{ height: spacing.sm }} />
       <UiInput
-        label={t(stakeRequired ? 'business.labelRequired' : 'business.labelOptional', {
-          label: t('keyPeople.form.ownership.label'),
-        })}
+        // The label convention (user decision 2026-12-11): plain when required,
+        // the "Optional" pill when not; never an asterisk.
+        label={t('keyPeople.form.ownership.label')}
+        required={stakeRequired}
+        optional={stakeRequired ? null : t('business.optional')}
         value={entry.ownershipPct}
         onChangeText={(ownershipPct) => onChange({ ownershipPct })}
         placeholder="0"
@@ -213,7 +218,8 @@ export function KeyPersonForm({
         <>
           <View style={{ height: spacing.sm }} />
           <UiInput
-            label={t('business.labelOptional', { label: t('keyPeople.form.registrationNumber.label') })}
+            label={t('keyPeople.form.registrationNumber.label')}
+            optional={t('business.optional')}
             value={entry.registrationNumber}
             onChangeText={(registrationNumber) => onChange({ registrationNumber })}
             placeholder={t('keyPeople.form.registrationNumber.placeholder')}
@@ -223,12 +229,11 @@ export function KeyPersonForm({
       ) : null}
 
       <View style={{ height: spacing.sm }} />
-      <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        {t('keyPeople.form.country.label')}{' '}
-        <UiText variant="bodyMedium" color={colors.textSecondary}>
-          {corp ? t('keyPeople.form.country.hintCompany') : t('keyPeople.form.country.hintPerson')}
-        </UiText>
-      </UiText>
+      <FieldLabel
+        label={t('keyPeople.form.country.label')}
+        aside={corp ? t('keyPeople.form.country.hintCompany') : t('keyPeople.form.country.hintPerson')}
+        optional={t('business.optional')}
+      />
       {/* The SAME sheet as the phone field's dial-code picker (keyboard-aware,
           autofocused search, results pinned above the keys) — minus the dial
           codes. Two country pickers that feel different would read as a bug. */}
@@ -243,6 +248,7 @@ export function KeyPersonForm({
           <View style={{ height: spacing.sm }} />
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={`${t('keyPeople.form.owners.toggle')}, ${t('business.optional')}`}
             onPress={() => setShowOwners(true)}
             hitSlop={8}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}
@@ -253,8 +259,9 @@ export function KeyPersonForm({
               color={colors.textSecondary}
               style={{ fontWeight: '500' }}
             >
-              {t('business.labelOptional', { label: t('keyPeople.form.owners.toggle') })}
+              {t('keyPeople.form.owners.toggle')}
             </UiText>
+            <OptionalTag text={t('business.optional')} />
           </Pressable>
         </>
       ) : null}
@@ -271,13 +278,9 @@ export function KeyPersonForm({
 
       <View style={{ height: spacing.sm }} />
       <UiInput
-        label={
-          needsEmail
-            ? t('business.labelRequired', { label: t('keyPeople.form.email.label') })
-            : corp
-              ? t('business.labelOptional', { label: t('keyPeople.form.email.label') })
-              : t('keyPeople.form.email.labelOptionalPerson')
-        }
+        label={t('keyPeople.form.email.label')}
+        required={needsEmail}
+        optional={needsEmail ? null : t('business.optional')}
         value={entry.email}
         onChangeText={(email) => onChange({ email })}
         placeholder={t('keyPeople.form.email.placeholder')}
@@ -287,7 +290,9 @@ export function KeyPersonForm({
         helper={
           needsEmail && entry.email.trim() === ''
             ? t('keyPeople.form.email.requiredHint')
-            : undefined
+            : !needsEmail && !corp
+              ? t('keyPeople.form.email.hintPerson')
+              : undefined
         }
       />
 

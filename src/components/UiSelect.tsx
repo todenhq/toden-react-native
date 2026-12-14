@@ -7,6 +7,7 @@ import { useInputFontFamily } from './fonts';
 import { UiText } from './Typography';
 import { Icon } from './Icon';
 import { FloatingSheet } from './glass/FloatingSheet';
+import { useFieldControl } from './UiField';
 import { useText } from '../i18n/useText';
 
 // ---------------------------------------------------------------------------
@@ -35,6 +36,9 @@ export interface UiSelectOption<T> {
    * "GMD" are one letter apart and mean different money.
    */
   description?: string;
+  /** A last choice set apart after a hairline, offered whatever the search
+   *  ("My state or region isn't listed"). */
+  footer?: boolean;
 }
 
 export function UiSelect<T extends string | number>({
@@ -87,11 +91,22 @@ export function UiSelect<T extends string | number>({
   const [query, setQuery] = useState('');
   const keyboard = useKeyboardHeight(open && searchable);
 
+  // Inside a UiField the field's box draws the edge and the states, and a tap
+  // anywhere on it opens the sheet (the web SDK's select in its Field).
+  const field = useFieldControl();
+  useEffect(() => {
+    if (!field) return undefined;
+    field.setActivate(() => {
+      if (enabled && options.length > 0) setOpen(true);
+    });
+    return () => field.setActivate(null);
+  }, [field, enabled, options.length]);
+
   const selected = options.find((o) => o.value === value) ?? null;
   const normalized = query.trim().toLowerCase();
   const visible =
     searchable && normalized !== ''
-      ? options.filter((o) => o.label.toLowerCase().includes(normalized))
+      ? options.filter((o) => o.footer || o.label.toLowerCase().includes(normalized))
       : options;
 
   return (
@@ -103,24 +118,36 @@ export function UiSelect<T extends string | number>({
         disabled={!enabled}
         accessibilityRole="button"
         accessibilityState={{ disabled: !enabled, expanded: open }}
-        accessibilityLabel={selected?.label ?? hint}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          // 17 + the 1px border puts the text where UiInput's sits (its padding
-          // allows for a 2px focus border), so a select and a field stacked
-          // in a form start their text at the same place.
-          paddingHorizontal: spacing.md + 1,
-          // One fixed height, the inputs' (the web select is h-12 too), so the
-          // field never grows when a value with a logo is picked (a bank).
-          height: height ?? sizing.inputHeight,
-          borderRadius: radius.sm,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: enabled ? colors.background : colors.backgroundSecondary,
-          opacity: enabled ? 1 : 0.6,
-          ...(compact ? { alignSelf: 'flex-start' as const } : null),
-        }}
+        accessibilityLabel={field ? `${field.accessibilityLabel}, ${selected?.label ?? hint}` : (selected?.label ?? hint)}
+        accessibilityHint={field?.accessibilityHint}
+        style={
+          field
+            ? {
+                // Bare in the field's box: it fills the box's height (48 less
+                // its border), so the touch target is the whole row.
+                flexDirection: 'row',
+                alignItems: 'center',
+                minHeight: sizing.inputHeight - 2,
+                opacity: enabled ? 1 : 0.6,
+              }
+            : {
+                flexDirection: 'row',
+                alignItems: 'center',
+                // 17 + the 1px border puts the text where UiInput's sits (its padding
+                // allows for a 2px focus border), so a select and a field stacked
+                // in a form start their text at the same place.
+                paddingHorizontal: spacing.md + 1,
+                // One fixed height, the inputs' (the web select is h-12 too), so the
+                // field never grows when a value with a logo is picked (a bank).
+                height: height ?? sizing.inputHeight,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: enabled ? colors.background : colors.backgroundSecondary,
+                opacity: enabled ? 1 : 0.6,
+                ...(compact ? { alignSelf: 'flex-start' as const } : null),
+              }
+        }
       >
         {selected && (selected.selectedLeading ?? selected.leading) ? (
           <>
@@ -205,7 +232,7 @@ export function UiSelect<T extends string | number>({
               // The country picker's list padding (the web's p-1.5, pb-6).
               contentContainerStyle={{ padding: 6, paddingBottom: spacing.lg }}
             >
-              {visible.length === 0 ? (
+              {visible.every((o) => o.footer) ? (
                 <UiText
                   variant="bodySmall"
                   color={colors.textMuted}
@@ -214,11 +241,14 @@ export function UiSelect<T extends string | number>({
                   {t('general.select.noMatches')}
                 </UiText>
               ) : null}
-              {visible.map((option) => {
+              {visible.map((option, i) => {
                 const isSelected = option.value === value;
                 return (
+                  <React.Fragment key={`${String(option.value)}:${option.label}`}>
+                  {option.footer && i > 0 ? (
+                    <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 6 }} />
+                  ) : null}
                   <Pressable
-                    key={`${String(option.value)}:${option.label}`}
                     onPress={() => {
                       setOpen(false);
                       setQuery('');
@@ -261,6 +291,7 @@ export function UiSelect<T extends string | number>({
                     </View>
 
                   </Pressable>
+                  </React.Fragment>
                 );
               })}
             </ScrollView>

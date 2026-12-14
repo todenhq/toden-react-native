@@ -26,21 +26,15 @@ describe('step header copy', () => {
     expect(contactMeta('email', { challenge: { channel: 'email' } }).description).not.toContain('by ');
   });
 
-  it('switches to an instruction once a code is out', () => {
-    const meta = contactMeta('email', { challenge: sentEmail, codeLength: 6 });
-    expect(meta.description).toBe('Enter the 6-digit code we sent to a@b.com.');
+  it('names no channel before a code when the step offers WhatsApp; an SMS-only step still names SMS', () => {
+    const offered = contactMeta('phone', { challenge: { channel: 'phone', via: 'sms' }, whatsappOffered: true });
+    expect(offered.description).toBe("We'll send a one-time code.");
+    expect(contactMeta('phone', { challenge: { channel: 'phone', via: 'sms' } }).description).toContain('by SMS');
   });
 
-  it('honours the configured code length', () => {
-    expect(contactMeta('email', { challenge: sentEmail, codeLength: 4 }).description).toContain(
-      '4-digit',
-    );
-  });
-
-  it('says characters, not digits, for a code with letters', () => {
-    expect(contactMeta('email', { challenge: sentEmail, codeLength: 6, alphanumeric: true }).description).toBe(
-      'Enter the 6-character code we sent to a@b.com.',
-    );
+  it('says nothing under the title once a code is out: the code screen opens with the sentence and Change', () => {
+    expect(contactMeta('email', { challenge: sentEmail, codeLength: 6 }).description).toBeNull();
+    expect(contactMeta('phone', { challenge: { channel: 'phone', via: 'whatsapp', destination: '+2348031234567' } }).description).toBeNull();
   });
 
   it('ignores a challenge raised by the OTHER step', () => {

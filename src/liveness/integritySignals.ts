@@ -2,6 +2,7 @@ import type { FlashResult } from './flashDetector';
 import { flashUnmeasurable } from './flashOutcome';
 import type { PromptTime } from './promptTimeline';
 import type { LivenessMode } from './types';
+import type { FaceCameraIntegrity } from '../lib/capture-cameras';
 
 // ---------------------------------------------------------------------------
 // Capture-integrity signals.
@@ -64,6 +65,8 @@ export interface LivenessVideoReport {
 
 export interface CaptureIntegrity {
   liveness: LivenessIntegrity & { video?: LivenessVideoReport };
+  /** The face check's camera, used and expected, without `suspect` (lib/capture-cameras.ts). */
+  camera?: FaceCameraIntegrity;
 }
 
 export function buildLivenessIntegrity(

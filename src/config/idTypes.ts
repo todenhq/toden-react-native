@@ -21,7 +21,8 @@ export const ID_TYPES: IdTypesByCountry = {
     { key: 'nin-slip',        label: 'NIN (Slip)',                                                    requiresDocumentCapture: true, scanSides: 'front_only'     },
     { key: 'passport',        label: 'International Passport',          pattern: /^[A-Z]\d{8}$/,       requiresDocumentCapture: true, scanSides: 'front_only'     },
     { key: 'drivers-license', label: "Driver's Licence",               pattern: /^[A-Z]{3}\d{5,12}$/, requiresDocumentCapture: true, scanSides: 'front_and_back' },
-    { key: 'pvc',             label: "Permanent Voter's Card",         pattern: /^\d{19}$/,           requiresDocumentCapture: true, scanSides: 'front_and_back' },
+    // "Voter's Card" in every SDK's list, as Flutter names it (user, 2026-12-11).
+    { key: 'pvc',             label: "Voter's Card",         pattern: /^\d{19}$/,           requiresDocumentCapture: true, scanSides: 'front_and_back' },
   ],
   GH: [
     { key: 'ghana-card',      label: 'Ghana Card',                     pattern: /^GHA-\d{9}-\d$/,     requiresDocumentCapture: true, scanSides: 'front_and_back' },
@@ -106,7 +107,11 @@ export function getScanSides(idType: string): 'front_only' | 'front_and_back' {
  * passport whatever its catalogue label says.
  */
 export function shortDocumentLabel(idType: string | null, label: string, t: TextFn = defaultText): string {
-  return idType === 'passport' ? t('idType.name.passport') : documentName(label, t);
+  if (idType === 'passport') return t('idType.name.passport');
+  // Nigeria's Permanent Voter's Card: "Checking your voter's card" (user,
+  // 2026-12-11), as the Flutter SDK names it outside the picker.
+  if (idType === 'pvc') return t('idType.name.votersCard');
+  return documentName(label, t);
 }
 
 /**

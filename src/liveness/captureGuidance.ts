@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import { faceWindowGuidance, type FaceWindow } from '../lib/faceWindow';
-import type { CaptureGuidance } from '../lib/selfie-capture-gate';
+import { faceInFrame, type CaptureGuidance } from '../lib/selfie-capture-gate';
 import type { TextFn } from '../i18n/types';
 import { defaultText } from '../i18n/translate';
 import { FACE_TOO_CLOSE_RATIO, FACE_TOO_FAR_RATIO, type LivenessFaceData } from './types';
@@ -32,6 +32,14 @@ export function facePlacement(
   return null;
 }
 
+/**
+ * PURE. The selfie gate's placement: placed as a face held still is, and the
+ * whole face inside the picture (lib/selfie-capture-gate.ts faceInFrame).
+ */
+export function facePlaced(data: LivenessFaceData, window: FaceWindow | null): boolean {
+  return facePlacement(data, window) == null && faceInFrame(data);
+}
+
 /** The capture's own hold line, as before the selfie was chosen. */
 export const CAPTURE_HOLD_STILL = defaultText('presence.capture.holdStill');
 
@@ -45,7 +53,8 @@ export function captureGuidanceText(
   switch (guidance) {
     case 'position': {
       const placement = facePlacement(data, window);
-      return placement ? positionGuidanceText(placement, t) : null;
+      // Placed but cut off at the picture's edge: back into the circle.
+      return placement ? positionGuidanceText(placement, t) : t('presence.position.placeFace');
     }
     case 'lookStraight':
       return t('presence.position.lookStraight');

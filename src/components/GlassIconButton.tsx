@@ -34,6 +34,8 @@ export interface GlassIconButtonProps {
   plain?: boolean;
   /** Accessible label for screen readers. */
   accessibilityLabel?: string;
+  /** A small status dot at the icon's corner, in this colour (the tester control's pick). */
+  dot?: string;
 }
 
 export function GlassIconButton({
@@ -45,6 +47,7 @@ export function GlassIconButton({
   disabled = false,
   plain = false,
   accessibilityLabel,
+  dot,
 }: GlassIconButtonProps): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
@@ -117,6 +120,22 @@ export function GlassIconButton({
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}
     >
       {content}
+      {dot ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: Math.round(height * 0.16),
+            right: Math.round((width ?? size) * 0.2),
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: dot,
+            borderWidth: 1.5,
+            borderColor: colors.background,
+          }}
+        />
+      ) : null}
     </Pressable>
   );
 }

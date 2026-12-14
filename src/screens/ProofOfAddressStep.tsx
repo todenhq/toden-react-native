@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { spacing } from '../config/theme';
@@ -26,6 +26,11 @@ import type { PoaDocumentType } from '../types/workflow';
 import { useText } from '../i18n/useText';
 import { logChoice } from '../lib/click-log';
 import { recordUploadFailure } from '../lib/step-log';
+import { SampleDocumentAction } from '../components/SampleDocumentAction';
+import { StepFooter } from '../components/StepFooter';
+import { PendingPhotoCard, SavingContinue } from '../components/PendingPhotoCard';
+import { photoSaving } from '../lib/photoSave';
+import { useUploadErrorSheet } from '../components/UploadErrorSheet';
 
 // ---------------------------------------------------------------------------
 // Proof of Address: the applicant says which country the document is from,
@@ -62,9 +67,15 @@ export function ProofOfAddressStep(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   // The picked file, kept for the uploaded card's page.
   const [preview, setPreview] = useState<{ uri: string; isPdf: boolean } | null>(null);
+  // A failed upload opens the error sheet (components/UploadErrorSheet). Its
+  // Try again sends the same file: a camera photo through its own retry, so
+  // its preview reads "Saving…" again. Filled in below, once those exist.
+  const { show: showUploadError, sheet: uploadErrorSheet } = useUploadErrorSheet();
+  const failed = useRef({ retryPhoto: () => {}, chooseAnother: () => {} });
 
   const upload = useCallback(
-    async ({ uri, mimeType, name, capture }: PoaPick) => {
+    async (pick: PoaPick): Promise<boolean> => {
+      const { uri, mimeType, name, capture } = pick;
       setBusy(true);
       setError(null);
       const isPdf = (mimeType ?? '').toLowerCase().startsWith('application/pdf');
@@ -77,17 +88,34 @@ export function ProofOfAddressStep(): React.ReactElement {
         );
         setPreview({ uri, isPdf });
         store.getState().setProofOfAddress(id, selectedType, name);
+        return true;
       } catch (e) {
         recordUploadFailure('proof_of_address');
         setError(uploadFailureMessage(e, t));
+        showUploadError(e, {
+          retry: () => (capture === 'camera' ? failed.current.retryPhoto() : void upload(pick)),
+          chooseAnother: () => failed.current.chooseAnother(),
+        });
+        return false;
       } finally {
         setBusy(false);
       }
     },
-    [selectedType, store, t],
+    [selectedType, store, t, showUploadError],
   );
 
-  const { pick, sheetOpen, closeSheet, choosePhoto, takePhoto, chooseFile, photoCamera } = usePoaAttach(
+  const {
+    pick,
+    sheetOpen,
+    closeSheet,
+    choosePhoto,
+    takePhoto,
+    chooseFile,
+    photoCamera,
+    pendingPhoto,
+    retryPhoto,
+    retakePhoto,
+  } = usePoaAttach(
     upload,
     setError,
     setBusy,
@@ -100,6 +128,7 @@ export function ProofOfAddressStep(): React.ReactElement {
     else void choosePhoto();
   };
   const capture = poa?.capture ?? 'both';
+  failed.current = { retryPhoto, chooseAnother: capture === 'camera' ? () => void takePhoto() : chooseUpload };
 
   const remove = useCallback(() => {
     setPreview(null);
@@ -117,6 +146,7 @@ export function ProofOfAddressStep(): React.ReactElement {
 
   return (
     <View style={{ gap: spacing.md }}>
+      {uploadErrorSheet}
       <MediaSourceSheet
         open={sheetOpen}
         onClose={closeSheet}
@@ -169,9 +199,24 @@ export function ProofOfAddressStep(): React.ReactElement {
 
       <PoaRequirements kinds={types} selected={selectedType} poa={poa} labelFor={labelFor} otherLabel={otherLabel} />
 
-      {uploaded ? (
+      {/* A photo just taken: shown at once, saved behind it (lib/photoSave.ts). */}
+      {pendingPhoto ? (
+        <PendingPhotoCard
+          pending={pendingPhoto}
+          label={labelFor(selectedType)}
+          onRetry={() => {
+            setError(null);
+            retryPhoto();
+          }}
+          onRetake={() => {
+            setError(null);
+            retakePhoto();
+          }}
+        />
+      ) : uploaded ? (
         <PoaUploadedCard
           preview={preview}
+          mediaId={mediaId ?? null}
           fileName={fileName}
           typeLabel={labelFor(selectedType)}
           country={poaCountry}
@@ -187,6 +232,21 @@ export function ProofOfAddressStep(): React.ReactElement {
           onFile={chooseUpload}
         />
       )}
+      {/* Sandbox only: a sample of the chosen kind in place of a file; its
+          upload names the sample, so nothing is sent (lib/sampleDocuments.ts).
+          Pinned above "Protected by" (components/StepFooter), so it is seen
+          without scrolling (user, 2026-12-12). */}
+      {!uploaded && !pendingPhoto ? (
+        <StepFooter>
+          <SampleDocumentAction
+            input={{ type: 'proof_of_address', document: selectedType }}
+            disabled={busy}
+            onPick={([picked]) => {
+              if (picked) void upload({ uri: picked.uri, mimeType: 'image/jpeg', name: `${picked.sample.id}.jpg`, capture: 'upload' });
+            }}
+          />
+        </StepFooter>
+      ) : null}
 
       {error ? (
         <UiText variant="bodySmall" color={colors.error}>
@@ -195,7 +255,9 @@ export function ProofOfAddressStep(): React.ReactElement {
       ) : null}
 
       {/* Continue arrives with the document: before it, the tiles are the action. */}
-      {uploaded ? (
+      {photoSaving(pendingPhoto) ? (
+        <SavingContinue />
+      ) : uploaded && !pendingPhoto ? (
         <UiButton label={t('common.continue')} disabled={!mediaId || busy || !poaCountry} onPress={proceed} />
       ) : null}
     </View>

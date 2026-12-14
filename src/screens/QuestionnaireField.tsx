@@ -6,6 +6,7 @@ import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiDateField } from '../components/UiDateField';
 import { UiInput } from '../components/UiInput';
+import { FieldLabel } from '../components/UiField';
 import { UiSelect } from '../components/UiSelect';
 import { OptionRow } from '../components/OptionRow';
 import { MoneyField as QuestionnaireMoneyField } from './QuestionnaireMoneyField';
@@ -21,9 +22,9 @@ import type { QuestionnaireAnswerValue, QuestionnaireField as FieldDef } from '.
 // once and rendered on every platform — a question that looks like a different
 // control per platform reads as a different question:
 //
-//   label        the question, with a RED * when required (not "(optional)" on
-//                the ones that aren't — most questions are required, so marking
-//                the exception is quieter than marking the rule)
+//   label        the question: plain when required (spoken "Required"), with
+//                the "Optional" pill when not; never an asterisk (the SDK's one
+//                label convention, user decision 2026-12-11)
 //   select       a select field that opens a sheet
 //   multiselect  tappable cards with square checks (the choices are the point)
 //   boolean      two centred Yes / No cards
@@ -67,7 +68,7 @@ export function QuestionnaireFieldView({
 
   return (
     <View style={{ marginBottom: spacing.lg }}>
-      <FieldLabel
+      <QuestionLabel
         text={field.label}
         required={field.required === true}
         helpText={
@@ -153,6 +154,7 @@ export function QuestionnaireFieldView({
         <View style={{ marginTop: spacing.sm }}>
           <UiInput
             label={detailOption.detailLabel || t('questionnaire.detailLabel')}
+            required
             value={detailValue ?? ''}
             maxLength={200}
             placeholder={
@@ -173,7 +175,9 @@ export function QuestionnaireFieldView({
   );
 }
 
-function FieldLabel({
+/** The question and its help line. The row names the question to assistive
+ *  technology, since the controls under it (cards, a picker) do not. */
+function QuestionLabel({
   text,
   required,
   helpText,
@@ -183,18 +187,21 @@ function FieldLabel({
   helpText?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const t = useText();
   return (
-    <View style={{ marginBottom: spacing.xs }}>
-      <UiText variant="body" style={{ fontWeight: '600' }}>
-        {text}
-        {required ? <UiText color={colors.error}> *</UiText> : null}
-      </UiText>
+    <FieldLabel
+      label={text}
+      required={required}
+      optional={required ? null : t('business.optional')}
+      variant="body"
+      textStyle={{ fontWeight: '600' }}
+    >
       {helpText ? (
         <UiText variant="bodySmall" color={colors.textSecondary}>
           {helpText}
         </UiText>
       ) : null}
-    </View>
+    </FieldLabel>
   );
 }
 

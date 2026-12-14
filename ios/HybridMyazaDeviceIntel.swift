@@ -16,6 +16,9 @@ import NitroModules
 
 final class HybridMyazaDeviceIntel: HybridMyazaDeviceIntelSpec {
 
+  /** The message `appAttestAssert` fails with when the stored key is unusable; mirrored in attestation.ts. */
+  static let keyUnusable = "app_attest_key_unusable"
+
   struct DeviceIntelError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
@@ -73,7 +76,19 @@ final class HybridMyazaDeviceIntel: HybridMyazaDeviceIntelSpec {
     return Promise.async {
       let assertion: Data = try await withCheckedThrowingContinuation { cont in
         DCAppAttestService.shared.generateAssertion(keyId, clientDataHash: hash) { data, error in
-          if let data { cont.resume(returning: data) } else { cont.resume(throwing: error ?? DeviceIntelError("no assertion")) }
+          if let data { cont.resume(returning: data); return }
+          // A key this install can no longer use (invalidKey, or invalidInput
+          // for a key left over from an earlier install or signing) can never
+          // assert again: forget it and say so, and the caller attests a fresh
+          // key over the same challenge (services/device-intel/attestation.ts,
+          // 2026-12-13). Any other error keeps the key for next time.
+          let code = (error as? DCError)?.code
+          if code == .invalidKey || code == .invalidInput {
+            MyazaDeviceKeychain.delete(MyazaDeviceKeychain.appAttestAccount)
+            cont.resume(throwing: DeviceIntelError(Self.keyUnusable))
+            return
+          }
+          cont.resume(throwing: error ?? DeviceIntelError("no assertion"))
         }
       }
       return assertion.base64EncodedString()
@@ -85,6 +100,9 @@ final class HybridMyazaDeviceIntel: HybridMyazaDeviceIntelSpec {
   func playIntegrityToken(cloudProjectNumber: String, challengeBase64: String) throws -> Promise<String> {
     Promise.rejected(withError: DeviceIntelError("Play Integrity is Android-only"))
   }
+
+  /// Play Integrity is Android-only: nothing to prepare here.
+  func playIntegrityWarm(cloudProjectNumber: String) throws {}
 
   // MARK: - Presence device key (PresenceDeviceKey.swift)
 

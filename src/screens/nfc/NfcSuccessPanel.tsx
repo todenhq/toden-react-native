@@ -34,7 +34,9 @@ export function NfcSuccessPanel({
   onContinue,
   onRescan,
 }: {
-  result: EmrtdReadResult;
+  /** The chip read; null for a mocked read (MockedChipRead.tsx), which has no
+   *  portrait and nothing missing to warn about. */
+  result: EmrtdReadResult | null;
   mrz: MrzScan | null;
   /** The chosen ID's short name: "These details come from your passport’s secure chip." */
   documentName?: string;
@@ -43,7 +45,7 @@ export function NfcSuccessPanel({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
-  const portraitUri = useChipPortrait(result.dg2);
+  const portraitUri = useChipPortrait(result?.dg2);
   // A URI that turns out unrenderable (a corrupt slice, a format the Image
   // component rejects) must degrade to the generic mark, not an empty circle.
   const [portraitBroken, setPortraitBroken] = useState(false);
@@ -51,7 +53,7 @@ export function NfcSuccessPanel({
   // Once the chip has been read, IT is the source — see emrtd/dg1.ts. The
   // camera scan stays as the fallback for a chip whose DG1 we could not parse,
   // so a read that otherwise worked still shows something.
-  const chip = useMemo(() => parseDg1(result.dg1), [result.dg1]);
+  const chip = useMemo(() => (result ? parseDg1(result.dg1) : null), [result]);
   const holder = chip ?? mrz;
 
   return (
@@ -147,7 +149,7 @@ export function NfcSuccessPanel({
         {/* Said plainly rather than hidden: without the signed security object
             the server cannot verify the chip data against the issuer, so the
             read is worth materially less, and only the person can retry it. */}
-        {!result.sod ? (
+        {result && !result.sod ? (
           <StaggerIn delayMs={320}>
             <View
               accessible
@@ -184,7 +186,7 @@ export function NfcSuccessPanel({
       <StaggerIn delayMs={520} stretch>
         <View>
           <UiButton label={t('common.continue')} onPress={onContinue} />
-          {!result.sod ? (
+          {result && !result.sod ? (
             <>
               <View style={{ height: spacing.sm }} />
               <UiButton label={t('nfc.success.scanAgain')} variant="ghost" onPress={onRescan} />

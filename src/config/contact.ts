@@ -32,6 +32,8 @@ export interface ContactChallenge {
    * sent to …").
    */
   destination?: string;
+  /** The phone field's dial-code country: the header reads the channels served for it. */
+  country?: string;
 }
 
 /** Server-clamped bounds; mirrored so the UI renders the right number of slots. */
@@ -97,11 +99,13 @@ export function contactMeta(
     challenge?: ContactChallenge | null;
     /** Letters as well as digits (config `alphanumericCode`): "6-character". */
     alphanumeric?: boolean;
+    /** The step offers WhatsApp: before a code is out, no channel is named (none is chosen yet). */
+    whatsappOffered?: boolean;
   },
   t: TextFn = defaultText,
   /** A scoped business workflow confirms the company's contact details. */
   scopedBusiness = false,
-): { title: string; description: string } {
+): { title: string; description: string | null } {
   const isEmail = channel === 'email';
   const title = t(businessKey(isEmail ? 'contact.email.title' : 'contact.phone.title', scopedBusiness));
   const live = ctx?.challenge?.channel === channel ? ctx.challenge : null;
@@ -110,25 +114,33 @@ export function contactMeta(
   const vars = { channel: via ? channelLabel(via, t) : undefined };
 
   if (live?.destination) {
-    const codeLength = ctx?.codeLength ?? DEFAULT_CODE_LENGTH;
-    const sentVars = { ...vars, codeLength, destination: live.destination };
-    const key = via
-      ? ctx?.alphanumeric
-        ? 'contact.phone.codeSentAlphanumeric'
-        : 'contact.phone.codeSent'
-      : ctx?.alphanumeric
-        ? 'contact.email.codeSentAlphanumeric'
-        : 'contact.email.codeSent';
-    return { title, description: t(key, sentVars) };
+    // The code screen's own first line says where the code went, with Change inline
+    // (screens/ContactCodeStep.tsx); a subtitle cannot hold the link, so it says nothing.
+    return { title, description: null };
   }
 
-  if (isEmail) return { title, description: t(businessKey('contact.email.intro', scopedBusiness)) };
-  const intro = via
+  return { title, description: contactIntro(channel, { via, whatsappOffered: ctx?.whatsappOffered }, t, scopedBusiness) };
+}
+
+/**
+ * What the code is for, as the header used to word it: a step that offers WhatsApp names no
+ * channel before a code is out; an SMS-only step names SMS. A scoped business flow's entry
+ * screen keeps this business wording (contactEntryCopy).
+ */
+export function contactIntro(
+  channel: 'email' | 'phone',
+  ctx: { via?: PhoneOtpChannel | null; whatsappOffered?: boolean },
+  t: TextFn = defaultText,
+  scopedBusiness = false,
+): string {
+  if (channel === 'email') return t(businessKey('contact.email.intro', scopedBusiness));
+  const via = ctx.via ?? null;
+  const intro = via && !ctx.whatsappOffered
     ? businessKey('contact.phone.intro', scopedBusiness)
     : scopedBusiness
       ? 'contact.phone.introAnyChannel.business'
       : 'contact.phone.introAnyChannel';
-  return { title, description: t(intro, vars) };
+  return t(intro, { channel: via ? channelLabel(via, t) : undefined });
 }
 
 export type PhoneOtpChannel = 'sms' | 'whatsapp';
@@ -198,4 +210,33 @@ export function isValidContactPhone(value: string): boolean {
 /** Strips formatting so the submitted number is E.164. */
 export function normalizeContactPhone(value: string): string {
   return value.replace(/[\s()-]/g, '');
+}
+
+/**
+ * The entry screen's title and the line under it (screens/ContactEntryPanel.tsx, user
+ * 2026-12-13): "Confirm your email" / "Confirm your phone number", and a line naming only the
+ * channels offered for the number. A scoped business flow has its own titles and keeps its
+ * business line (contactIntro).
+ */
+export function contactEntryCopy(
+  channel: 'email' | 'phone',
+  offered: readonly PhoneOtpChannel[],
+  t: TextFn = defaultText,
+  scopedBusiness = false,
+): { title: string; intro: string } {
+  const isEmail = channel === 'email';
+  const title = t(
+    isEmail
+      ? scopedBusiness ? 'contact.entry.emailTitle.business' : 'contact.entry.emailTitle'
+      : scopedBusiness ? 'contact.entry.phoneTitle.business' : 'contact.entry.phoneTitle',
+  );
+  if (scopedBusiness) {
+    const only = offered.length === 1 ? offered[0] : null;
+    return { title, intro: contactIntro(channel, { via: only ?? null, whatsappOffered: offered.includes('whatsapp') && !only }, t, true) };
+  }
+  if (isEmail) return { title, intro: t('contact.entry.emailIntro') };
+  const whatsapp = offered.includes('whatsapp');
+  const sms = offered.includes('sms');
+  const key = whatsapp && sms ? 'contact.entry.phoneIntroBoth' : whatsapp ? 'contact.entry.phoneIntroWhatsapp' : 'contact.entry.phoneIntroSms';
+  return { title, intro: t(key) };
 }

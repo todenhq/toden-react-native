@@ -1,8 +1,9 @@
 import React from 'react';
 import { View } from 'react-native';
 
-import { UiInput } from '../components/UiInput';
 import { UiAlert } from '../components/UiAlert';
+import { UiField } from '../components/UiField';
+import { FieldTextInput } from '../components/FieldTextInput';
 import { BusinessRegionField, type BusinessRegion } from './BusinessRegionField';
 import { BusinessNumberInputs } from './BusinessNumberInputs';
 import { spacing } from '../config/theme';
@@ -34,6 +35,7 @@ export function BusinessDetailsFields({
   modes,
   showCompanyInfo,
   showContactEmail,
+  showRegisterNote,
   notice,
   regions,
   onChange,
@@ -49,17 +51,17 @@ export function BusinessDetailsFields({
   modes: Record<CompanyInfoField, CompanyInfoMode>;
   showCompanyInfo: boolean;
   showContactEmail: boolean;
+  /** Whether the company information says it is checked against the
+   *  register's record (config/businessRegisterGap.ts registerRecordNoteShown). */
+  showRegisterNote: boolean;
   /** Why search by name is not on offer (the server's words), or null. */
   notice?: string | null;
   /** Registry regions, when number entry has to ask for one. */
   regions?: BusinessRegion[];
   onChange: <K extends keyof BusinessState>(key: K, value: BusinessState[K]) => void;
 }): React.ReactElement {
-  const t = useText();
   const regNumber = business.registrationNumber;
   const contactEmail = business.contactEmail;
-  const contactEmailInvalid =
-    contactEmail.trim() !== '' && !isValidContactEmail(contactEmail.trim());
   return (
     <View>
       {notice ? (
@@ -89,6 +91,7 @@ export function BusinessDetailsFields({
             modes={modes}
             country={country}
             geoCountry={geoCountry}
+            showRegisterNote={showRegisterNote}
             onChange={(field, value) => onChange(field, value)}
           />
         </>
@@ -97,18 +100,44 @@ export function BusinessDetailsFields({
       {showContactEmail ? (
         <>
           <View style={{ height: spacing.md }} />
-          <UiInput
-            label={t('business.labelOptional', { label: t('business.contactEmail.label') })}
-            value={contactEmail}
-            onChangeText={(text) => onChange('contactEmail', text)}
-            placeholder={t('business.contactEmail.placeholder')}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            helper={t('business.contactEmail.hint')}
-            error={contactEmailInvalid ? t('business.error.invalidEmail') : null}
-          />
+          <BusinessContactEmailField value={contactEmail} onChange={(text) => onChange('contactEmail', text)} />
         </>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * The optional contact email for key-people verification invites, shown when
+ * the workflow emails full-KYC invite links. Its own component so it keeps its
+ * own blur state. Mirrors the web SDK's BusinessContactEmailField.
+ */
+function BusinessContactEmailField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}): React.ReactElement {
+  const t = useText();
+  const invalid = value.trim() !== '' && !isValidContactEmail(value.trim());
+  return (
+    <UiField
+      label={t('business.contactEmail.label')}
+      optional={t('business.optional')}
+      hint={t('business.contactEmail.hint')}
+      error={invalid ? t('business.error.invalidEmail') : null}
+      prefilled={value !== ''}
+    >
+      <FieldTextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={t('business.contactEmail.placeholder')}
+        keyboardType="email-address"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+      />
+    </UiField>
   );
 }

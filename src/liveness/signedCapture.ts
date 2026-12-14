@@ -12,6 +12,13 @@
 // and checks the two agree before it checks the signature
 // (kyc-core lib/liveness-capture/signed-capture.ts).
 //
+// The document photos this app's own camera took are signed too (2026-12-13):
+// the ID's sides, proof of address, the premises photo, supporting and company
+// documents. The upload hook hashes each one (services/api.ts `cameraUploads`)
+// and each request signs the ones it carries, one `file:` line per file after
+// the face lines. A file picked from the gallery or a file picker is never
+// signed: a signature means this app's camera took it.
+//
 // `captureDigestText` is the wire contract, mirrored by kyc-core and the
 // Flutter SDK. All share one test vector: change every copy in the same
 // commit, or no capture verifies.
@@ -34,10 +41,30 @@ type SignedSlot = (typeof SIGNED_SLOTS)[number];
 /** Each covered file's SHA-256, lowercase hex. A file not sent is absent. */
 export type CaptureMedia = Partial<Record<SignedSlot, string>>;
 
+/** A document photo the proof covers: its media id and the SHA-256 of the file sent. */
+export interface SignedFile {
+  mediaId: string;
+  sha256: string;
+}
+
 /** What rides `integrity.captureProof` on the submission. */
 export interface CaptureProof {
+  /** The face capture's files; empty for a request that carries none (a business submission). */
   media: CaptureMedia;
+  /** The document photos, in the digest's order; absent when there are none. */
+  files?: SignedFile[];
   attestation: DeviceAttestation;
+}
+
+/** What a media id in the digest may be, as Core reads it: never a colon or a line break. */
+const MEDIA_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** The most document files Core reads in one proof. */
+const MAX_SIGNED_FILES = 40;
+
+/** The files in the digest's order: by media id, compared code unit by code unit (as Core and Dart do). */
+function byMediaId(files: readonly SignedFile[]): SignedFile[] {
+  return [...files].sort((a, b) => (a.mediaId < b.mediaId ? -1 : a.mediaId > b.mediaId ? 1 : 0));
 }
 
 /**
@@ -50,13 +77,52 @@ export const CAPTURE_PROOF_TIMEOUT_MS = 4000;
 /**
  * The text the platform's proof covers: one line per file, empty for a
  * selfie or video not sent. The depth frame (liveness/depthFrame.ts, added
- * 2026-11-19) has a line only when one was sent, so a proof without one reads
- * exactly as it did before, and Core checks either.
+ * 2026-11-19) has a line only when one was sent, and each document photo
+ * (2026-12-13) a `file:<mediaId>:<sha256>` line, sorted by media id, so a
+ * proof without either reads exactly as it did before, and Core checks both.
  */
-export function captureDigestText(media: CaptureMedia): string {
+export function captureDigestText(media: CaptureMedia, files: readonly SignedFile[] = []): string {
   const lines = ['toden-capture-v1', `selfie:${media.selfie ?? ''}`, `livenessVideo:${media.livenessVideo ?? ''}`];
   if (media.livenessDepth) lines.push(`livenessDepth:${media.livenessDepth}`);
+  for (const file of byMediaId(files)) lines.push(`file:${file.mediaId}:${file.sha256.toLowerCase()}`);
   return lines.join('\n');
+}
+
+/**
+ * The document photos a request carries, by media id: the ID's sides (each
+ * multi-ID check's too), proof of address, the premises photo, supporting and
+ * company documents. Never the face capture, a recording or a silent frame.
+ */
+export function requestDocumentMediaIds(request: {
+  mediaIds?: { documentFront?: string; documentBack?: string; proofOfAddress?: string; addressPhoto?: string };
+  idChecks?: Array<{ documentFront?: string; documentBack?: string }>;
+  supportingDocuments?: Array<{ mediaId?: string }>;
+  business?: { documents?: Array<{ mediaId?: string }> };
+}): string[] {
+  const m = request.mediaIds ?? {};
+  return [
+    m.documentFront,
+    m.documentBack,
+    m.proofOfAddress,
+    m.addressPhoto,
+    ...(request.idChecks ?? []).flatMap((check) => [check.documentFront, check.documentBack]),
+    ...(request.supportingDocuments ?? []).map((d) => d.mediaId),
+    ...(request.business?.documents ?? []).map((d) => d.mediaId),
+  ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
+/**
+ * The document photos to sign: those of `mediaIds` this app's camera took
+ * (only they were hashed, by the upload hook), once each, in the digest's
+ * order. A picked file has no hash and is left out.
+ */
+export function signedFilesOf(mediaIds: readonly string[], uploadSha256: Readonly<Record<string, string>>): SignedFile[] {
+  const files = new Map<string, SignedFile>();
+  for (const mediaId of mediaIds) {
+    const sha256 = Object.prototype.hasOwnProperty.call(uploadSha256, mediaId) ? uploadSha256[mediaId] : undefined;
+    if (sha256 && MEDIA_ID.test(mediaId) && !files.has(mediaId)) files.set(mediaId, { mediaId, sha256: sha256.toLowerCase() });
+  }
+  return byMediaId([...files.values()]).slice(0, MAX_SIGNED_FILES);
 }
 
 /**
@@ -119,18 +185,22 @@ export async function fileSha256(uri: string, reader: () => FileReader | null = 
 }
 
 /**
- * The platform's proof over `media`, or undefined. Never throws; never exceeds
- * the bound. Spends a single-use device challenge, so call it once per
- * submission.
+ * The platform's proof over `media` and `files`, or undefined, also when there
+ * is nothing to sign. Never throws; never exceeds the bound. Spends a
+ * single-use device challenge, which Core lets serve one verification only, so
+ * call it once per request.
  */
 export async function makeCaptureProof(input: {
   media: CaptureMedia;
+  files?: readonly SignedFile[];
   api: ChallengeApi;
   platform: string;
   playIntegrityCloudProjectNumber?: string | null;
   timeoutMs?: number;
 }): Promise<CaptureProof | undefined> {
-  const digestText = captureDigestText(input.media);
+  const files = byMediaId(input.files ?? []);
+  if (Object.keys(input.media).length === 0 && files.length === 0) return undefined;
+  const digestText = captureDigestText(input.media, files);
   const attestation = await collectAttestation(
     {
       api: input.api,
@@ -140,5 +210,5 @@ export async function makeCaptureProof(input: {
     },
     input.timeoutMs ?? CAPTURE_PROOF_TIMEOUT_MS,
   ).catch(() => undefined);
-  return attestation ? { media: input.media, attestation } : undefined;
+  return attestation ? { media: input.media, ...(files.length > 0 ? { files } : {}), attestation } : undefined;
 }

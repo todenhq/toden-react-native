@@ -10,6 +10,8 @@ import { asJpegName, preparePickedPhoto, type PickedPhoto } from '../services/pi
 import type { CapturedPhoto } from '../components/viewfinder/photoMode';
 import { useText } from '../i18n/useText';
 import type { UploadCapture } from '../services/api-types';
+import type { PendingPhoto } from '../lib/photoSave';
+import { usePhotoSave } from './usePhotoSave';
 
 // ---------------------------------------------------------------------------
 // Getting a company document off the device — the business-documents step's
@@ -41,7 +43,7 @@ export type AttachBusinessDocument<S extends AttachableSlot = ResolvedBusinessDo
   capture: UploadCapture,
   /** Size in bytes, when the picker reports it. */
   size?: number,
-) => Promise<void>;
+) => Promise<boolean>;
 
 type Pick<S extends AttachableSlot> = (slot: S) => Promise<void>;
 
@@ -59,6 +61,14 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
   cameraSlot: S | null;
   /** Spread onto the step's PhotoCamera (its title is the slot's label). */
   photoCamera: { open: boolean; onDismiss: () => void; onPhoto: (photo: CapturedPhoto) => void };
+  /** The camera photo shown while it is saved behind it, or after its save failed; keyed by slot. */
+  pendingPhoto: PendingPhoto | null;
+  /** The same photo again, after a failed save. */
+  retryPhoto: () => void;
+  /** Drop the failed photo and open the camera again for its slot. */
+  retakePhoto: () => void;
+  /** Forget the photo (its document was removed). */
+  discardPhoto: () => void;
 } {
   const t = useText();
   const tooLarge = useCallback(
@@ -73,13 +83,13 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
   // Shrink a photo, then judge it. The slot key names it: camera and library
   // assets carry generated names, the slot key says what the file IS.
   const attachPhoto = useCallback(
-    async (slot: S, photo: PickedPhoto, name: string, capture: UploadCapture): Promise<void> => {
+    async (slot: S, photo: PickedPhoto, name: string, capture: UploadCapture): Promise<boolean> => {
       onPreparing?.(slot);
       const prepared = await preparePickedPhoto(photo, documentPhotoPreparers).finally(() =>
         onPreparing?.(null),
       );
-      if (tooLarge(prepared.mimeType, prepared.size)) return;
-      await attach(slot, prepared.uri, prepared.mimeType, name, capture, prepared.size);
+      if (tooLarge(prepared.mimeType, prepared.size)) return false;
+      return attach(slot, prepared.uri, prepared.mimeType, name, capture, prepared.size);
     },
     [attach, onPreparing, tooLarge],
   );
@@ -97,17 +107,25 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
     setCameraOpen(true);
   }, []);
   const dismissCamera = useCallback(() => setCameraOpen(false), []);
+  // A camera photo is shown at once and saved behind its preview
+  // (lib/photoSave.ts); the library and files keep their own wait.
+  const photoSave = usePhotoSave();
   const cameraPhoto = useCallback(
     (photo: CapturedPhoto) => {
       const slot = cameraSlotRef.current;
-      if (slot) void attachPhoto(slot, photo, `${slot.key}.jpg`, 'camera');
+      if (slot) photoSave.start(slot.key, photo, (taken) => attachPhoto(slot, taken, `${slot.key}.jpg`, 'camera'));
     },
-    [attachPhoto],
+    [attachPhoto, photoSave],
   );
+  const retakePhoto = useCallback(() => {
+    photoSave.discard();
+    if (cameraSlotRef.current) setCameraOpen(true);
+  }, [photoSave]);
 
   const choosePhoto = useCallback<Pick<S>>(
     async (slot) => {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      // The library's EXIF too, for the photo's own details (lib/file-metadata).
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: true });
       const asset = result.canceled ? undefined : result.assets[0];
       if (asset) await attachPhoto(slot, asset, `${slot.key}.jpg`, 'upload');
     },
@@ -152,5 +170,9 @@ export function useBusinessDocumentAttach<S extends AttachableSlot = ResolvedBus
     chooseFile,
     cameraSlot,
     photoCamera: { open: cameraOpen, onDismiss: dismissCamera, onPhoto: cameraPhoto },
+    pendingPhoto: photoSave.pending,
+    retryPhoto: photoSave.retry,
+    retakePhoto,
+    discardPhoto: photoSave.discard,
   };
 }

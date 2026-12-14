@@ -23,6 +23,7 @@ import { isBusinessFlow } from '../config/business';
 import { addressSubmission, withoutReusedPhoto } from './address-submission';
 import { silentCaptureSubmission } from '../lib/silentCapture';
 import { businessSubmission, effectiveCountry } from './derive';
+import { simulatedChipField, testOutcomeField } from '../lib/testResult';
 import type { ClientFingerprint } from '../services/fingerprint';
 import type { VerifyRequest } from '../services/api';
 import type { CaptureIntegrity } from '../liveness/integritySignals';
@@ -57,9 +58,9 @@ export function nfcPayload(
 
 /**
  * `metadata.device.integrity`: the liveness claim, and beside it the
- * platform's proof that the uploaded selfie and video are the files this app
- * sent (`captureProof`, liveness/signedCapture.ts). Undefined when there is
- * neither.
+ * platform's proof that the uploaded selfie, video and document photos are
+ * the files this app sent (`captureProof`, liveness/signedCapture.ts).
+ * Undefined when there is neither.
  */
 export function submittedIntegrity(
   claim: CaptureIntegrity | null,
@@ -95,9 +96,10 @@ export function buildVerifyRequest(
   // Silent capture frames ride an individual submission (a KYB flow's frames
   // belong to the applicant's own leg, submitApplicant.ts).
   const silent = business ? null : silentCaptureSubmission(state.silentFrames);
-  // A business request carries no selfie, so the proof over it rides the
-  // applicant's own request instead (submitApplicant.ts).
-  const integrity = submittedIntegrity(state.captureIntegrity, business ? undefined : captureProof);
+  // The proof over the files this request carries: on a business request its
+  // company documents and premises photo only, made for it by the store; the
+  // face capture's rides the applicant's own request (submitApplicant.ts).
+  const integrity = submittedIntegrity(state.captureIntegrity, captureProof);
 
   return {
   country: business ? business.country : effectiveCountry(state),
@@ -179,6 +181,9 @@ export function buildVerifyRequest(
   // Multi-ID: the chip rides its OWN check (above) — a top-level payload could
   // only ever be attributed to the primary one.
   ...(!multiSlots && state.chipData ? { nfc: nfcPayload(state.chipData) } : {}),
+  // A mocked chip read (Sandbox, or Development with a test result picked):
+  // Core cans an authentic read from its test data. Single-ID only.
+  ...(!multiSlots ? simulatedChipField(state) : {}),
   // Only sent when the flow actually asked — an inactive questionnaire
   // must not put an empty object on the verification record.
   ...(hasActiveQuestionnaire(state.config.questionnaire)
@@ -195,6 +200,9 @@ export function buildVerifyRequest(
   // The attempt session this run happened under: the verification adopts its
   // id, and any registry check paid at selection is not paid again at submit.
   ...(state.sessionId ? { sessionId: state.sessionId } : {}),
+  // The tester's "Test result" pick, only while Core offers the card; nothing
+  // for the real result (lib/testResult.ts).
+  ...testOutcomeField(state.serverConfig, state.testOutcome),
   // `metadata` is free-form passthrough. The SDK-owned keys (`requestId` —
   // the server's idempotency key — and `device`) are written AFTER the
   // caller's metadata so consumer keys can never clobber them. The user

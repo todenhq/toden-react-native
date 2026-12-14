@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, useWindowDimensions, View } from 'react-native';
 
 import { spacing } from '../../config/theme';
 import { useTheme } from '../../components/runtime';
@@ -7,6 +7,7 @@ import { UiText } from '../../components/Typography';
 import { useText } from '../../i18n/useText';
 import { UiButton } from '../../components/UiButton';
 import { FloatingSheet } from '../../components/glass/FloatingSheet';
+import { SheetScrollView } from '../../components/glass/sheetChrome';
 import { addressFieldModes, type AddressFieldKey } from '../../lib/address-field-modes';
 import type { AddressCollectionConfig } from '../../types/workflow';
 import { AreaFields, EditField, SectionHeading, type DetailPatch, type DetailValues } from './DetailsSheetFields';
@@ -95,10 +96,14 @@ export function DetailsSheet({
       // The house sheet header: "Edit your address", the hint, the close.
       title={t('address.details.title')}
       description={
+        // No asterisks (user decision 2026-12-11): the optional fields carry
+        // the "Optional" pill, so the hint points at that instead.
         anyRequired ? t('address.details.hint.required') : t('address.details.hint')
       }
+      // Its scroll view is the body under the pinned bar; the title scrolls in it.
+      scroll={false}
     >
-      <ScrollView
+      <SheetScrollView
         bounces={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
@@ -134,18 +139,19 @@ export function DetailsSheet({
         ) : null}
         <View style={{ marginTop: spacing.sm }}>
           <EditField
-            label={t(directionsLabelKey(isBusiness, directionsRequired))}
+            label={t(isBusiness ? 'address.details.directions.business' : 'address.details.directions')}
             value={values.directions ?? ''}
             placeholder={t('address.details.directions.placeholder')}
             maxLength={500}
             multiline
             disabled={disabled}
+            required={directionsRequired}
             onChange={(directions) => onChange({ directions })}
           />
         </View>
 
         <AreaFields modes={modes} values={values} parts={parts} shown={shown} country={country} disabled={disabled} onChange={onChange} />
-      </ScrollView>
+      </SheetScrollView>
 
       {/* Bottom padding to match the web sheet's pb-6: the card floats clear
           of the screen edge by 8, so 16 here lands the button the same
@@ -156,12 +162,6 @@ export function DetailsSheet({
       </View>
     </FloatingSheet>
   );
-}
-
-/** The directions field's label: whose entrance, and whether it is optional. */
-function directionsLabelKey(isBusiness: boolean, required: boolean): string {
-  if (isBusiness) return required ? 'address.details.directions.business' : 'address.details.directions.business.optional';
-  return required ? 'address.details.directions' : 'address.details.directions.optional';
 }
 
 /** Kept beside the sheet so the pin step's summary row and this share one

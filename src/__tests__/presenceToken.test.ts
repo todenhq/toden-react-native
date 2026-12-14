@@ -109,9 +109,17 @@ describe('the submit', () => {
 });
 
 describe('the contact step', () => {
-  it('names the session on the send and sizes the field from the response', async () => {
-    const step = readFileSync(resolve(__dirname, '../screens/ContactVerificationStep.tsx'), 'utf8');
-    expect(step).toContain('...(sessionId ? { sessionId } : {})');
-    expect(step).toContain('setSentLength(sentCodeLength(res.codeLength, configuredLength))');
+  it('names the session on the send and sizes the field from the response', () => {
+    // The step's calls moved to useContactCodeFlow and its send body to
+    // contactSendBody (4.9.0, 200-line rule); the field is sized from what
+    // the answer named, through the engine's view (lib/contact-code-flow.ts
+    // since round 4; its behaviour: contactCodeFlow.test.ts).
+    const flow = readFileSync(resolve(__dirname, '../screens/useContactCodeFlow.ts'), 'utf8');
+    const body = readFileSync(resolve(__dirname, '../services/contactEngineApi.ts'), 'utf8');
+    const wiring = readFileSync(resolve(__dirname, '../lib/contact-code-flow.ts'), 'utf8');
+    expect(flow).toContain('sessionId,');
+    expect(body).toContain('...(sessionId ? { sessionId } : {})');
+    expect(flow).toContain('configuredLength,');
+    expect(wiring).toContain('sentCodeLength(view.codeLength ?? undefined, deps.configuredLength)');
   });
 });

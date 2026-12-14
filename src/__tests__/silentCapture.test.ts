@@ -105,8 +105,9 @@ describe('where frames are taken', () => {
   it('the liveness step takes none', () => {
     expect(readFileSync(join(screens, 'LivenessStep.tsx'), 'utf8')).not.toMatch(/useSilent|silentCapture|SilentCapture/);
   });
-  it('the document review mounts the front-camera grab', () => {
-    expect(readFileSync(join(screens, 'DocumentCaptureStep.tsx'), 'utf8')).toContain('<SilentFrontCapture');
+  it('the document review mounts the front-camera grab, behind biometric consent', () => {
+    expect(readFileSync(join(screens, 'DocumentCaptureStep.tsx'), 'utf8')).toContain('<ConsentedSilentFrontCapture');
+    expect(readFileSync(join(screens, 'document', 'ConsentedSilentFrontCapture.tsx'), 'utf8')).toContain('allowed === true ? <SilentFrontCapture');
   });
 });
 

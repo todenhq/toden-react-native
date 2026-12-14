@@ -76,6 +76,13 @@ export interface MyazaDeviceIntel extends HybridObject<{ ios: 'swift'; android: 
    */
   playIntegrityToken(cloudProjectNumber: string, challengeBase64: string): Promise<string>;
 
+  /**
+   * Start preparing the token provider for this cloud project in the
+   * background, so it is ready by submit (a first prepare takes seconds).
+   * Fire and forget: never throws, never blocks. A no-op on iOS.
+   */
+  playIntegrityWarm(cloudProjectNumber: string): void;
+
   // ── Presence device key (user token design rev 4, section 14) ────────────
 
   /**

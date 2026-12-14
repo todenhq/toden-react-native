@@ -28,9 +28,9 @@ const PHONES = [
 ];
 
 describe('the layout rhythm', () => {
-  it('puts the top bar 8 under the safe inset and the instruction 12 under the bar', () => {
-    expect(topBarTop(56)).toBe(64);
-    expect(hintTop(56)).toBe(64 + TOP_BAR_HEIGHT + 12);
+  it('puts the top bar 16 under the safe inset, as far as the sides, and the instruction 12 under the bar', () => {
+    expect(topBarTop(56)).toBe(72);
+    expect(hintTop(56)).toBe(72 + TOP_BAR_HEIGHT + 12);
     expect(HINT_MAX_HEIGHT).toBe(2 * HINT_LINE_HEIGHT + 2 * HINT_PADDING_V);
   });
 

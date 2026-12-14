@@ -8,6 +8,7 @@ import { IdTypeStep } from '../screens/IdTypeStep';
 import { IdInputStep } from '../screens/IdInputStep';
 import { DocumentCaptureStep } from '../screens/DocumentCaptureStep';
 import { LivenessStep } from '../screens/LivenessStep';
+import { BiometricConsentGate } from '../screens/BiometricConsentGate';
 import { SubmittedStep } from '../screens/SubmittedStep';
 import { QuestionnaireStep } from '../screens/QuestionnaireStep';
 import { BankAccountStep } from '../screens/BankAccountStep';
@@ -32,6 +33,7 @@ import { MultiIdProgress } from './MultiIdProgress';
 import { useMultiIdPlan } from '../lib/use-multi-id-plan';
 import { countryOnIdStep } from '../lib/id-selection-layout';
 import { FlowCloseContext } from './flowClose';
+import { TestResultSheet } from './TestResultSheet';
 
 // ---------------------------------------------------------------------------
 // The step router — which screen a step renders.
@@ -69,10 +71,18 @@ export function StepView({ step, onClose }: { step: VerificationStep; onClose: (
             screen is not remounted when it goes full screen. */}
         {immersive ? null : <MultiIdProgress plan={plan} />}
         <View style={{ flex: 1 }}>{screen}</View>
+        <TestResultSheet />
       </View>
     );
   }
-  return screen;
+  // The tester's "Test result" sheet: Continue on the opening screen opens it
+  // first, in Sandbox and Development only (components/TestResultSheet.tsx).
+  return (
+    <>
+      {screen}
+      <TestResultSheet />
+    </>
+  );
 }
 
 function stepScreen(step: VerificationStep, onClose: () => void): React.ReactElement {
@@ -86,7 +96,13 @@ function stepScreen(step: VerificationStep, onClose: () => void): React.ReactEle
     case 'document-capture':
       return <DocumentCaptureStep />;
     case 'liveness':
-      return <LivenessStep />;
+      // The flow's face capture (a selfie when the liveness check is off):
+      // biometric consent first, when the server says this session must ask.
+      return (
+        <BiometricConsentGate>
+          <LivenessStep />
+        </BiometricConsentGate>
+      );
     case 'questionnaire':
       return <QuestionnaireStep />;
     case 'bank-account':

@@ -143,6 +143,10 @@ namespace margelo::nitro::myazakyc {
       return __promise;
     }();
   }
+  void JHybridMyazaDeviceIntelSpec::playIntegrityWarm(const std::string& cloudProjectNumber) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString> /* cloudProjectNumber */)>("playIntegrityWarm");
+    method(_javaPart, jni::make_jstring(cloudProjectNumber));
+  }
   std::string JHybridMyazaDeviceIntelSpec::presenceKeyCreate(const std::string& alias) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JString>(jni::alias_ref<jni::JString> /* alias */)>("presenceKeyCreate");
     auto __result = method(_javaPart, jni::make_jstring(alias));

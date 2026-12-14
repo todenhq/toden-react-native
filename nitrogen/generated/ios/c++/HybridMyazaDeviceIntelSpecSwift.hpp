@@ -134,6 +134,12 @@ namespace margelo::nitro::myazakyc {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline void playIntegrityWarm(const std::string& cloudProjectNumber) override {
+      auto __result = _swiftPart.playIntegrityWarm(cloudProjectNumber);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
     inline std::string presenceKeyCreate(const std::string& alias) override {
       auto __result = _swiftPart.presenceKeyCreate(alias);
       if (__result.hasError()) [[unlikely]] {

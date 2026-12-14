@@ -74,6 +74,11 @@ class HybridMyazaDeviceIntel : HybridMyazaDeviceIntelSpec() {
       PlayIntegrityClient.token(context, cloudProjectNumber, challengeBase64)
     }
 
+  override fun playIntegrityWarm(cloudProjectNumber: String) {
+    val context = NitroModules.applicationContext ?: return
+    PlayIntegrityClient.warm(context, cloudProjectNumber)
+  }
+
   // ── Presence device key (PresenceDeviceKey.kt) ───────────────────────────
 
   override fun presenceKeyCreate(alias: String): String =

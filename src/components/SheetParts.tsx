@@ -1,10 +1,14 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { createContext, useContext } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { radius, spacing } from '../config/theme';
 import { useTheme } from './runtime';
-import { UiText } from './Typography';
+import { UiText, type UiTextProps } from './Typography';
 import { Icon, type IconName } from './Icon';
+import { SHEET_BODY, SHEET_BODY_INSET, sheetCardBox, sheetRowPadding } from './sheetBleed';
+import { useSheetTitle } from './glass/sheetChrome';
+
+export { SHEET_BODY, SHEET_BODY_INSET, sheetCardBox, sheetRowPadding };
 
 // ---------------------------------------------------------------------------
 // The pieces every bottom sheet is drawn from, in the chip intro's language
@@ -64,10 +68,12 @@ export function SheetIntro({
   tone?: 'primary' | 'error';
 }): React.ReactElement {
   const { colors } = useTheme();
+  // Tells the sheet's pinned bar where the title ends (glass/sheetChrome.tsx).
+  const titleMeasure = useSheetTitle(title);
   return (
     <View>
       <SheetHero icon={icon} tone={tone} />
-      <UiText variant="heading2" color={colors.textDark} accessibilityRole="header" style={{ marginTop: spacing.md }}>
+      <UiText variant="heading2" color={colors.textDark} accessibilityRole="header" style={{ marginTop: spacing.md }} {...titleMeasure}>
         {title}
       </UiText>
       {description ? (
@@ -79,7 +85,67 @@ export function SheetIntro({
   );
 }
 
-/** The soft grouped card the rows sit in. */
+/**
+ * A sheet's large title written by the sheet itself (not SheetIntro): the
+ * heading, which tells the pinned bar where it ends so its compact copy shows
+ * once it has scrolled under the bar (glass/sheetChrome.tsx).
+ */
+export function SheetTitle({ title, ...props }: Omit<UiTextProps, 'children'> & { title: string }): React.ReactElement {
+  const measure = useSheetTitle(title);
+  return (
+    <UiText variant="heading2" {...props} {...measure}>
+      {title}
+    </UiText>
+  );
+}
+
+/** The side padding of the sheet body around this point, 0 outside a sheet. */
+const SheetBodyInsetContext = createContext(0);
+
+/**
+ * The side padding of the sheet body a grouped card sits in, 0 outside a
+ * sheet: what the card reaches back over and what its rows pad by
+ * (sheetBleed.ts).
+ */
+export function useSheetInset(): number {
+  return useContext(SheetBodyInsetContext);
+}
+
+/**
+ * Tells the grouped cards below that they sit in a sheet body padded by
+ * `inset` at the sides, for a body that pads itself (a scroll view's
+ * content). Every other sheet body is a SheetBody.
+ */
+export function SheetInset({
+  inset = SHEET_BODY_INSET,
+  children,
+}: {
+  inset?: number;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return <SheetBodyInsetContext.Provider value={inset}>{children}</SheetBodyInsetContext.Provider>;
+}
+
+/** A sheet's body: the house padding, told to the grouped cards inside it so they run to the sheet's edges. */
+export function SheetBody({
+  style,
+  children,
+}: {
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <SheetInset inset={SHEET_BODY.paddingHorizontal}>
+      <View style={[SHEET_BODY, style]}>{children}</View>
+    </SheetInset>
+  );
+}
+
+/**
+ * The soft grouped card the rows sit in. In a sheet body it runs to the
+ * sheet's left and right edges with square sides; elsewhere it keeps the
+ * workflow's corner.
+ */
 export function SheetCard({
   children,
   accessibilityRole,
@@ -90,11 +156,12 @@ export function SheetCard({
   accessibilityLabel?: string;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const inset = useSheetInset();
   return (
     <View
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}
+      style={{ ...sheetCardBox(inset), backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}
     >
       {children}
     </View>
@@ -156,6 +223,7 @@ export function SheetRow({
   icon,
   leading,
   title,
+  titleLines,
   caption,
   first,
   selected = false,
@@ -169,6 +237,8 @@ export function SheetRow({
   /** Instead of the icon tile: a flag, a photo. */
   leading?: React.ReactNode;
   title: string;
+  /** At most this many lines of title (an address), else as many as it needs. */
+  titleLines?: number;
   caption?: string | null;
   /** The card's top row: no rule above it. */
   first: boolean;
@@ -181,6 +251,7 @@ export function SheetRow({
   children?: React.ReactNode;
 }): React.ReactElement {
   const { colors } = useTheme();
+  const inset = useSheetInset();
   const label = accessibilityLabel ?? [title, caption].filter(Boolean).join(', ');
   const body = (pressed: boolean): React.ReactElement => (
     <View
@@ -188,7 +259,7 @@ export function SheetRow({
         flexDirection: 'row',
         alignItems: children ? 'flex-start' : 'center',
         gap: spacing.md,
-        padding: spacing.md,
+        ...sheetRowPadding(inset),
         borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
         borderTopColor: colors.border,
         backgroundColor: selected || pressed ? `${colors.primary}14` : 'transparent',
@@ -196,7 +267,7 @@ export function SheetRow({
     >
       {leading ?? (icon ? <SheetTile icon={icon} /> : null)}
       <View style={{ flex: 1, minWidth: 0, paddingTop: children ? 2 : 0 }}>
-        <UiText variant="heading3" color={colors.textDark}>
+        <UiText variant="heading3" color={colors.textDark} numberOfLines={titleLines}>
           {title}
         </UiText>
         {caption ? (
@@ -271,6 +342,3 @@ export function SheetNote({
     </View>
   );
 }
-
-/** A sheet body's padding: the same on every sheet. */
-export const SHEET_BODY = { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg } as const;

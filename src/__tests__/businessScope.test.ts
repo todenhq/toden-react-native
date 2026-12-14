@@ -119,7 +119,7 @@ describe('business wording on scoped screens', () => {
 
   it('words the step headers for the business', () => {
     expect(contactMeta('email', undefined, defaultText, true).title).toBe('Verify your business email');
-    expect(contactMeta('phone', undefined, defaultText, true).description).toMatch(/belongs to your business/);
+    expect(contactMeta('phone', undefined, defaultText, true).description).toBe("We'll send a one-time code.");
     expect(questionnaireMeta(undefined, undefined, defaultText, true).title).toBe('A few questions about your business');
     expect(questionnaireMeta('Our questions', undefined, defaultText, true).title).toBe('Our questions');
     expect(proofOfAddressMeta(90, true, defaultText, true).description).toBe(

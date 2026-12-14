@@ -18,6 +18,7 @@ export const LIVENESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'presence.challenge.flash': 'Hold still. The screen will flash briefly',
   'presence.challenge.passed': 'Good.',
   'presence.capture.holdStill': 'Hold still…',
+  'presence.capture.complete': 'Capture complete',
   'presence.flash.retry': 'Move away from bright light and hold still',
   'presence.failed.timeout': "Time's up. Please try again.",
   'presence.failed.faceLost': 'Face lost. Please try again.',
@@ -58,7 +59,6 @@ export const LIVENESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'presence.preview.readyBody': 'Tap Continue to submit, or Retake to try again.',
   'presence.upload.retryingShort': 'Upload failed, retrying ({attempt}/{total})',
   'presence.review.retrying': 'Upload failed. Retrying ({attempt}/{total})…',
-  'presence.upload.failedTitle': 'Upload failed',
   'presence.upload.failed': 'Your selfie could not be sent. Check your connection and try again.',
   // The server's selfie check (lib/selfieCaptureCheck.ts) and the checking screen
   // with the review off (screens/liveness/SelfieChecking.tsx).
@@ -74,4 +74,7 @@ export const LIVENESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'presence.check.checking': 'Checking your selfie…',
   'presence.check.handoverTitle': 'Checking your selfie',
   'presence.check.handoverDescription': 'This only takes a moment.',
+  // Once the check passed, with the tick: done, not still checking.
+  'presence.check.passedTitle': 'Your selfie looks good',
+  'presence.check.passedDescription': 'Your selfie is uploaded and checked.',
 };

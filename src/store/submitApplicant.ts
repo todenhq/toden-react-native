@@ -15,6 +15,7 @@ import { shownLanguage } from '../i18n/shown-language';
 import { generateRequestId } from '../utils/uuid';
 import { splitFullName } from '../config/keyPeople';
 import { effectiveCountry } from './derive';
+import { simulatedChipField, testOutcomeField } from '../lib/testResult';
 import { nfcPayload, submittedIntegrity } from './submit';
 import { silentCaptureSubmission } from '../lib/silentCapture';
 import type { CaptureProof } from '../liveness/signedCapture';
@@ -57,6 +58,9 @@ export function buildApplicantVerifyRequest(
     // swallowed by the fire-and-forget caller, and reopening the app resumed
     // the application at the applicant's ID step. Mirrors the web SDK.
     ...(state.sessionId ? { sessionId: state.sessionId } : {}),
+    // The tester's "Test result" pick reaches the applicant's own verification
+    // too, so the whole application ends the way it was picked (lib/testResult.ts).
+    ...testOutcomeField(state.serverConfig, state.testOutcome),
     // The applicant's own leg country — their country-select choice (or the
     // overlaid applicant workflow's / registry fallback), never forced to the
     // business registry country.
@@ -71,6 +75,8 @@ export function buildApplicantVerifyRequest(
     // of the block: a hand-rolled twin drifts silently, and the applicant's
     // chip must reach the server in the same shape as everyone else's.
     ...(state.chipData ? { nfc: nfcPayload(state.chipData) } : {}),
+    // A mocked chip read on the leg's chip step (lib/testResult.ts).
+    ...simulatedChipField(state),
     // NO top-level `userId` here on purpose: the server prefers it over
     // metadata.userId, so sending the org's own user ref would sever the
     // KeyPerson link this submission exists to make.

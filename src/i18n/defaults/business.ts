@@ -15,7 +15,8 @@ export const BUSINESS_TEXTS: Record<string, string> = {
 
   // The details step (screens/BusinessDetailsStep.tsx and its parts).
   'business.details.countryLabel': 'Country of registration',
-  'business.search.manualEntry': 'Enter the details myself',
+  'business.search.notListedTitle': 'Not in the registry?',
+  'business.search.notListedBody': 'Enter the details yourself.',
   'business.details.registrationNumberLabel': 'Registration number',
   'business.details.nameLabel': 'Registered business name',
   'business.companyInfo.title': 'Company information',

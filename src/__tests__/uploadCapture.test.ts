@@ -66,6 +66,43 @@ describe('the upload form', () => {
   });
 });
 
+describe('the signed capture of a camera photo', () => {
+  const jpeg = { uri: 'file:///doc.jpg', type: 'image/jpeg' };
+
+  /** Uploads once with the hashing hook, and answers what it kept. */
+  async function kept(capture: UploadCapture | undefined, hash: (uri: string) => Promise<string | undefined>) {
+    globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ mediaId: 'med_doc' }), { status: 200 })) as unknown as typeof fetch;
+    const keep = jest.fn();
+    const hashed = jest.fn(hash);
+    const api = createVerificationApi('https://api.example', 'pk_test_x', { cameraUploads: { hash: hashed, keep } });
+    const mediaId = await api.upload(jpeg, 'document_front', capture ? { capture } : {});
+    return { mediaId, keep, hashed };
+  }
+
+  it("hashes the file the app's camera took and keeps it beside the media id the server answered", async () => {
+    const { mediaId, keep, hashed } = await kept('camera', async () => 'a'.repeat(64));
+    expect(mediaId).toBe('med_doc');
+    expect(hashed).toHaveBeenCalledWith('file:///doc.jpg');
+    expect(keep).toHaveBeenCalledWith('med_doc', 'a'.repeat(64));
+  });
+
+  it('never hashes a picked file or an upload that names no capture', async () => {
+    for (const capture of ['upload', undefined] as const) {
+      const { keep, hashed } = await kept(capture, async () => 'a'.repeat(64));
+      expect(hashed).not.toHaveBeenCalled();
+      expect(keep).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps the upload when the hash cannot be made', async () => {
+    const { mediaId, keep } = await kept('camera', async () => {
+      throw new Error('unreadable');
+    });
+    expect(mediaId).toBe('med_doc');
+    expect(keep).not.toHaveBeenCalled();
+  });
+});
+
 describe("the ID's sides", () => {
   it("upload each side with its own photo's source", async () => {
     const recordings = emptySideRecordings();
@@ -122,8 +159,8 @@ describe("the ID's sides", () => {
     const src = readFileSync(join(__dirname, '../screens/DocumentCaptureStep.tsx'), 'utf8');
 
     it('stores the live camera photo as camera and the cropped gallery photo as upload', () => {
-      expect(src).toContain("await storeCapture(upright, 'camera', videoPath, carded !== rawUri);");
-      expect(src).toContain("void storeCapture(out, 'upload');");
+      expect(src).toContain("await storeCapture(upright, 'camera', videoPath, carded !== rawUri, original);");
+      expect(src).toContain("void storeCapture(out, 'upload', null, false, pickedDetailsRef.current);");
       expect(src).toContain("recordCapture(recordingsRef.current, side, source === 'camera' ? videoPath : null, source)");
     });
 
@@ -141,7 +178,8 @@ describe('proof of address', () => {
   const step = readFileSync(join(__dirname, '../screens/ProofOfAddressStep.tsx'), 'utf8');
 
   it('says camera for the SDK camera photo', () => {
-    expect(attach).toContain("uploadPhoto(photo, 'proof-of-address.jpg', 'camera')");
+    // Saved behind its preview (lib/photoSave.ts), still tagged as the camera's.
+    expect(attach).toContain("uploadPhoto(taken, 'proof-of-address.jpg', 'camera')");
   });
 
   it('says upload for the library photo, a Files image and a PDF', () => {
@@ -160,12 +198,13 @@ describe('supporting and company documents, and the address photo', () => {
 
   it('the shared document picker says camera for the SDK camera and upload otherwise', () => {
     const picker = read('screens/useBusinessDocumentAttach.ts');
-    expect(picker).toContain("attachPhoto(slot, photo, `${slot.key}.jpg`, 'camera')");
+    expect(picker).toContain("attachPhoto(slot, taken, `${slot.key}.jpg`, 'camera')");
     expect(picker).toContain("attachPhoto(slot, asset, `${slot.key}.jpg`, 'upload')");
     expect(picker).toContain("attachPhoto(slot, photo, asJpegName(asset.name ?? slot.key), 'upload')");
     expect(picker).toContain("attach(slot, asset.uri, asset.mimeType, asset.name ?? slot.key, 'upload', asset.size)");
     expect(read('screens/SupportingDocumentsStep.tsx')).toContain("'supporting_document', { capture })");
-    expect(read('screens/business-documents/useGroupUpload.ts')).toContain("'business_document', { capture })");
+    // A Sandbox sample (2026-12-12) is sent by its id instead.
+    expect(read('screens/business-documents/useGroupUpload.ts')).toContain('sample ? { sampleId: sample.id } : { capture }');
   });
 
   it('the address photo says camera for the SDK camera and upload for the library', () => {

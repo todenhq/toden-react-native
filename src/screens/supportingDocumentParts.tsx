@@ -72,26 +72,6 @@ export function DocumentMarker({
   );
 }
 
-/** Required or optional, in a word as well as a colour. */
-export function DocumentStatePill({ required }: { required: boolean }): React.ReactElement {
-  const { colors } = useTheme();
-  const t = useText();
-  return (
-    <View
-      style={{
-        paddingHorizontal: spacing.sm,
-        paddingVertical: 2,
-        borderRadius: radius.full,
-        backgroundColor: required ? colors.errorBg : colors.background,
-      }}
-    >
-      <UiText variant="bodySmall" color={required ? colors.error : colors.textSecondary} style={{ fontWeight: '600' }}>
-        {t(required ? 'supportingDocuments.card.required' : 'supportingDocuments.card.optional')}
-      </UiText>
-    </View>
-  );
-}
-
 /** What the server will take off this document, named as the author named it. */
 export function DocumentReads({ reads }: { reads: readonly string[] }): React.ReactElement {
   const { colors } = useTheme();

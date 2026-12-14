@@ -7,6 +7,7 @@ import { UiText } from '../../components/Typography';
 import { UiButton } from '../../components/UiButton';
 import { Icon } from '../../components/Icon';
 import { FloatingSheet } from '../../components/glass/FloatingSheet';
+import { SheetBody, SheetCard, SheetRow, SheetTile } from '../../components/SheetParts';
 import { NO_SAVE } from '../../lib/address-book';
 import { useText } from '../../i18n/useText';
 import { SheetHeading } from './AddressBookParts';
@@ -63,53 +64,34 @@ export function SaveAddressSheet({
         onDecided();
       }}
     >
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg }}>
+      <SheetBody>
         <SheetHeading
           icon="book-user"
           title={t('address.book.save.title')}
           description={t('address.book.save.description')}
         />
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-            marginTop: spacing.lg,
-            padding: spacing.md,
-            borderRadius: radius.lg,
-            backgroundColor: colors.surfaceSoft,
-          }}
-        >
-          {previewUri ? (
-            <Image
-              source={{ uri: previewUri }}
-              accessibilityLabel={t('address.book.save.photo')}
-              style={{ width: 44, height: 44, borderRadius: radius.sm }}
+        {/* The address as a one-row soft card, running to the sheet's edges
+            as every sheet's grouped card does (2026-12-11). */}
+        <View style={{ marginTop: spacing.lg }}>
+          <SheetCard>
+            <SheetRow
+              first
+              leading={
+                previewUri ? (
+                  <Image
+                    source={{ uri: previewUri }}
+                    accessibilityLabel={t('address.book.save.photo')}
+                    style={{ width: 44, height: 44, borderRadius: radius.sm }}
+                  />
+                ) : (
+                  <SheetTile icon="map-pin" />
+                )
+              }
+              title={line}
+              titleLines={2}
+              caption={hasPhoto ? t('address.book.save.photo') : null}
             />
-          ) : (
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: radius.full,
-                backgroundColor: `${colors.primary}24`,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="map-pin" size={20} color={colors.primary} />
-            </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <UiText variant="heading3" color={colors.textDark} numberOfLines={2}>
-              {line}
-            </UiText>
-            {hasPhoto ? (
-              <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-                {t('address.book.save.photo')}
-              </UiText>
-            ) : null}
-          </View>
+          </SheetCard>
         </View>
         {directions ? (
           <Pressable
@@ -146,7 +128,7 @@ export function SaveAddressSheet({
             onPress={() => decide(false)}
           />
         </View>
-      </View>
+      </SheetBody>
     </FloatingSheet>
   );
 }

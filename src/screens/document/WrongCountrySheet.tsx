@@ -8,6 +8,7 @@ import { UiButton } from '../../components/UiButton';
 import { FlagMark, hasCountryFlag } from '../../components/CountryFlag';
 import { Icon } from '../../components/Icon';
 import { FloatingSheet } from '../../components/glass/FloatingSheet';
+import { SheetTitle } from '../../components/SheetParts';
 import { wrongCountryDocumentCaption, type WrongCountryCopy } from '../../lib/documentCaptureCheck';
 import { useText } from '../../i18n/useText';
 
@@ -132,9 +133,7 @@ export function WrongCountrySheet({
           style={{ marginTop: 16, alignSelf: 'stretch' }}
         >
           {/* No numberOfLines: the title wraps onto as many lines as it needs. */}
-          <UiText variant="heading2" color={colors.textDark}>
-            {copy.title}
-          </UiText>
+          <SheetTitle title={copy.title} color={colors.textDark} />
         </View>
         <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>
           {copy.body}

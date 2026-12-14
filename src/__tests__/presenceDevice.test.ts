@@ -31,8 +31,7 @@ jest.mock(
         delete items[key];
       }),
     };
-  },
-  { virtual: true },
+  }
 );
 
 jest.mock('../presence/report-proof', () => ({

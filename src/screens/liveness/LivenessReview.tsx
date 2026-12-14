@@ -28,7 +28,10 @@ import { selfieProblemMessage, type SelfieRetakeAdvice } from '../../lib/selfieC
 // it and under the same light blur and tint, moved so the face sits in the
 // window and made smaller only if the face would spill over it
 // (lib/selfie-review.ts, ./ReviewScene). The window keeps its shape, edged in
-// green. Without that still the selfie is shown in the window.
+// green. Without that still the selfie itself fills the screen, its face on
+// the window's centre. Either way one picture, the window a cutout onto it.
+// The still is kept in the store beside the selfie, so a return to the
+// finished step ("Selfie already taken") draws the same scene.
 //
 // Only with a photo to show. A restored session has the uploaded media id and
 // no local file, and keeps the sheet's own review (LivenessComplete).

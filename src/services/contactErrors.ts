@@ -22,11 +22,20 @@ const CHECK_ERRORS: Record<string, string> = {
 const SEND_ERRORS: Record<string, string> = {
   invalid_destination: 'contact.error.invalidDestination',
   send_rate_limited: 'contact.error.rateLimited',
+  phone_country_not_supported: 'contact.error.countryNotSupported',
   send_failed: 'contact.error.sendFailed',
 };
 
+/** Core refused to send for the organisation's credit (402): nothing the person can fix now. */
+export const CANNOT_SEND_NOW_KEY = 'contact.error.cannotSendNow';
+export const cannotSendNowText = (orgName?: string | null, t: TextFn = defaultText): string =>
+  orgName ? t(CANNOT_SEND_NOW_KEY, { orgName }) : t('contact.error.cannotSendNowNoName');
+export const isOutOfCredit = (err: unknown): boolean =>
+  err instanceof VerificationApiError && (err.code === 'insufficient_credits' || err.statusCode === 402);
+
 function describe(err: unknown, map: Record<string, string>, t: TextFn): string {
   if (err instanceof VerificationApiError && err.code && map[err.code]) return t(map[err.code]!);
+  if (map === SEND_ERRORS && isOutOfCredit(err)) return cannotSendNowText(null, t);
   if (err instanceof TypeError) return t('contact.error.network');
   return t('contact.error.generic');
 }

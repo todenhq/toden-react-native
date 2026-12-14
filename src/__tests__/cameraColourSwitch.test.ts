@@ -23,8 +23,7 @@ jest.mock(
     getItemAsync: jest.fn(async () => null),
     setItemAsync: jest.fn(async () => undefined),
     deleteItemAsync: jest.fn(async () => undefined),
-  }),
-  { virtual: true },
+  })
 );
 
 import { readFileSync } from 'fs';

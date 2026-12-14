@@ -93,6 +93,8 @@ export function useAddressPhotoAttach(
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
+      // The library's EXIF, for the photo's own details (lib/file-metadata).
+      exif: true,
     });
     await accept(result.canceled ? undefined : result.assets[0], 'address-photo.jpg', 'upload');
   }, [accept]);

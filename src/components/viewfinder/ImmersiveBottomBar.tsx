@@ -29,6 +29,9 @@ import { logControl } from '../../lib/click-log';
  */
 const SLOT = { flex: 1, height: SHUTTER_SIZE, alignItems: 'center', justifyContent: 'center' } as const;
 
+/** Between upload and the torch when they share the last slot: 52 + 8 + 52 fits a third of a 375 phone. */
+const SIDE_PAIR_GAP = 8;
+
 /** Grows the 52 side buttons to a 60 target. */
 const SIDE_HIT_SLOP = 4;
 
@@ -109,8 +112,11 @@ export function HintPill({
   );
 }
 
-/** A round glass button beside the shutter, with its caption hanging below. */
-function SideButton({
+/**
+ * A round glass button beside the shutter, with its caption hanging below.
+ * Also the captioned camera chooser's button (CameraChooser `caption`).
+ */
+export function SideButton({
   icon,
   caption,
   label,
@@ -180,8 +186,14 @@ function SideButton({
   );
 }
 
-/** Upload, shutter and torch, in three equal slots along the bottom. */
+/**
+ * Upload, shutter and torch, in three equal slots along the bottom. Given a
+ * `start` control (the photo camera's captioned camera chooser), that takes
+ * the first slot and upload moves to the last, beside the torch, as the web
+ * document camera's desktop row.
+ */
 export function BottomBar({
+  start,
   allowUpload,
   onUpload,
   onCapture,
@@ -197,6 +209,8 @@ export function BottomBar({
   uploadHint,
   showProgress = true,
 }: {
+  /** The first slot's control, in place of upload (which moves to the last slot). */
+  start?: React.ReactNode;
   allowUpload: boolean;
   onUpload: () => void;
   onCapture: () => void;
@@ -223,6 +237,16 @@ export function BottomBar({
   const CIRC = 2 * Math.PI * R;
   const ring = SHUTTER_SIZE + 8;
 
+  const upload = allowUpload ? (
+    <SideButton
+      icon="image"
+      caption={t('uploadDocument.camera.uploadCaption')}
+      label={t('uploadDocument.camera.uploadInstead')}
+      hint={uploadHint ?? t('uploadDocument.camera.uploadHint')}
+      onPress={onUpload}
+    />
+  ) : null;
+
   return (
     <View
       pointerEvents="box-none"
@@ -237,17 +261,7 @@ export function BottomBar({
         alignItems: 'flex-start',
       }}
     >
-      <View style={SLOT}>
-        {allowUpload ? (
-          <SideButton
-            icon="image"
-            caption={t('uploadDocument.camera.uploadCaption')}
-            label={t('uploadDocument.camera.uploadInstead')}
-            hint={uploadHint ?? t('uploadDocument.camera.uploadHint')}
-            onPress={onUpload}
-          />
-        ) : null}
-      </View>
+      <View style={SLOT}>{start ?? upload}</View>
 
       <View style={SLOT}>
         {/* The dwell, drawn around the shutter: someone holding steady can see
@@ -316,7 +330,8 @@ export function BottomBar({
         </Pressable>
       </View>
 
-      <View style={SLOT}>
+      <View style={[SLOT, { flexDirection: 'row', gap: SIDE_PAIR_GAP }]}>
+        {start ? upload : null}
         {hasTorch ? (
           <SideButton
             icon={torch ? 'zap' : 'zap-off'}

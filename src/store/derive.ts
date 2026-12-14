@@ -37,6 +37,7 @@ import { countryOnIdStep } from '../lib/id-selection-layout';
 import { offeredIdTypeRows } from '../lib/offered-id-types';
 import { availableIdTypes } from '../lib/available-id-types';
 import { poaCountryOf, poaOfferedCountries } from '../lib/poa-country-gate';
+import { regionSubmission } from '../config/businessRegion';
 import type { VerifyRequest } from '../services/api';
 import type { VerificationStep, SupportedCountry } from '../types/config';
 import type { VerificationState } from './state';
@@ -265,6 +266,9 @@ export function businessSubmission(state: VerificationState): {
       registrationNumber: b.registrationNumber.trim(),
       product,
       ...(text(b.registrationName) ? { registrationName: text(b.registrationName) } : {}),
+      // The state or region it is registered in, or that it is not listed
+      // (config/businessRegion.ts): one of the two, neither without regions.
+      ...regionSubmission(b),
       ...(text(b.contactEmail) ? { contactEmail: text(b.contactEmail) } : {}),
       ...(text(b.address) ? { address: text(b.address) } : {}),
       ...(text(b.email) ? { email: text(b.email) } : {}),

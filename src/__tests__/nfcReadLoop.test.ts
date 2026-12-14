@@ -8,7 +8,8 @@
 // the loop existed to recover from.
 // ---------------------------------------------------------------------------
 
-jest.mock('react-native', () => ({ Platform: { OS: 'android' } }), { virtual: true });
+jest.mock('react-native', () => ({ Platform: { OS: 'android' } })
+);
 
 jest.mock('react-native-nitro-modules', () => {
   const native = {

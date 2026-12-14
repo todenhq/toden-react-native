@@ -7,7 +7,7 @@ import { UiText } from '../../components/Typography';
 import { Icon, type IconName } from '../../components/Icon';
 import { savedAddressLine, type SavedAddress } from '../../lib/address-book';
 import { useText } from '../../i18n/useText';
-import { SheetIntro, SheetNote } from '../../components/SheetParts';
+import { SheetIntro, SheetNote, sheetCardBox, sheetRowPadding, useSheetInset } from '../../components/SheetParts';
 
 // The saved address sheets' pieces, shared with the address book step.
 // A MIRROR of the web SDK's steps/address/AddressBookParts.tsx.
@@ -27,7 +27,8 @@ export function SheetHeading({
 export { SheetNote };
 
 /** The saved addresses as a single-choice list: the chip intro's soft
- *  grouped card, a round tinted tile leading each row, a hairline between. */
+ *  grouped card, a round tinted tile leading each row, a hairline between.
+ *  In the sheet it runs to the sheet's edges, as every SheetCard does. */
 export function SavedAddressList({
   addresses,
   selected,
@@ -39,11 +40,12 @@ export function SavedAddressList({
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  const inset = useSheetInset();
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={t('address.book.pick.title')}
-      style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}
+      style={{ ...sheetCardBox(inset), backgroundColor: colors.surfaceSoft, overflow: 'hidden' }}
     >
       {addresses.map((a, i) => {
         const on = a.entryId === selected;
@@ -59,7 +61,7 @@ export function SavedAddressList({
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.md,
-              padding: spacing.md,
+              ...sheetRowPadding(inset),
               borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
               borderTopColor: colors.border,
               backgroundColor: on || pressed ? `${colors.primary}14` : 'transparent',

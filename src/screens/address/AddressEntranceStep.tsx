@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { spacing } from '../../config/theme';
@@ -19,6 +19,7 @@ import { EntrancePlaceholder } from './EntranceFraming';
 import { FramedStreetView } from './FramedStreetView';
 import { useText } from '../../i18n/useText';
 import { recordUploadFailure } from '../../lib/step-log';
+import { useUploadErrorSheet } from '../../components/UploadErrorSheet';
 
 /**
  * The entrance step: Street View FIRST — it opens automatically wherever
@@ -104,22 +105,31 @@ function EntrancePhoto({
   const photoId = useFlowState((s) => s.mediaIds.addressPhoto);
   const previewUri = useFlowState((s) => s.addressPhotoPreview);
   const { pickPhoto, setError } = flow;
+  // A photo that did not reach us opens the upload error sheet; Try again
+  // sends the same photo, Choose another file opens the library.
+  const uploadError = useUploadErrorSheet();
+  const showUploadError = uploadError.show;
+  const uploadRef = useRef<(pick: AddressPhotoPick) => Promise<void>>(async () => undefined);
+  const chooseRef = useRef<() => void>(() => undefined);
 
   const upload = useCallback(
-    async ({ uri, mimeType, name, capture }: AddressPhotoPick) => {
+    async (photo: AddressPhotoPick) => {
+      const { uri, mimeType, name, capture } = photo;
       // The photo arrives already resized and re-encoded by
       // useAddressPhotoAttach, which judged the size cap on that.
       await pickPhoto(
         () =>
           withRetry(() => store.getState().api.upload({ uri, type: mimeType, name }, 'address_photo', { capture })).catch((err: unknown) => {
             recordUploadFailure('address_photo');
+            showUploadError(err, { retry: () => void uploadRef.current(photo), chooseAnother: () => chooseRef.current() });
             throw err;
           }),
         uri,
       );
     },
-    [pickPhoto, store],
+    [pickPhoto, store, showUploadError],
   );
+  uploadRef.current = upload;
 
   // Busy while the picked photo is shrunk, before the upload itself starts.
   const [preparing, setPreparing] = useState(false);
@@ -128,6 +138,7 @@ function EntrancePhoto({
     setError,
     setPreparing,
   );
+  chooseRef.current = () => void choosePhoto();
   const busy = flow.uploading || preparing;
 
   const uploaded = Boolean(photoId);
@@ -152,6 +163,8 @@ function EntrancePhoto({
           { icon: 'image', label: t('address.photo.library'), caption: t('address.photo.libraryCaption'), onPress: () => void choosePhoto() },
         ]}
       />
+
+      {uploadError.sheet}
 
       {/* "Take a photo": the SDK's own camera, without the scan. Upload is the
           photo library, as the sheet's other option. */}

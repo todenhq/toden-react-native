@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactElement } from 'react';
 
 import { MAX_VIDEO_BYTES } from '../../config/captureSettings';
 import { compressVideo } from '../../services/mediaCompress';
@@ -7,7 +7,8 @@ import { withRetry } from '../../services/retry';
 import { mapToVerificationError, safeReportError } from '../../services/errors';
 import { declinedRefusalOf } from '../../lib/session-declined';
 import { useFlowState, useVerificationConfig } from '../../components/runtime';
-import { useToast } from '../../components/toast';
+import { useUploadErrorSheet } from '../../components/UploadErrorSheet';
+import { SELFIE_UPLOAD_MESSAGE_KEYS } from '../../lib/uploadError';
 import { useText } from '../../i18n/useText';
 import { recordUploadFailure } from '../../lib/step-log';
 import { SELFIE_CHECK_TIMEOUT_MS, selfieRetakeAdvice, type SelfieCaptureCheckResult } from '../../lib/selfieCaptureCheck';
@@ -58,6 +59,11 @@ export interface SelfieUpload {
   checkRetakes: number;
   /** A retake begins: counted when the check asked for it, and the check starts over. */
   noteRetake: () => void;
+  /**
+   * The upload error sheet a failed selfie opens (components/UploadErrorSheet):
+   * Try again sends the same selfie and recording, no retake. The step renders it.
+   */
+  uploadErrorSheet: ReactElement;
   /** `recorderFailure`: why the recorder produced no file, when it did not. */
   uploadSelfieAndVideo: (
     selfie: string,
@@ -67,8 +73,8 @@ export interface SelfieUpload {
 }
 
 export function useSelfieUpload(): SelfieUpload {
-  const toast = useToast();
   const t = useText();
+  const uploadErrorSheet = useUploadErrorSheet();
   const config = useVerificationConfig();
   const api = useFlowState((s) => s.api);
   const setMediaId = useFlowState((s) => s.setMediaId);
@@ -217,12 +223,23 @@ export function useSelfieUpload(): SelfieUpload {
         const verificationError = mapToVerificationError(err, 'upload', t);
         setUploadError(verificationError.message);
         setSelfieUpload({ status: 'failed', message: verificationError.message });
-        toast.show({ variant: 'error', title: t('presence.upload.failedTitle'), message: verificationError.message });
         safeReportError(config.onError, verificationError);
+        // The sheet says why; Try again sends the same selfie and the same
+        // recording again, without a retake. The review keeps its line and retry.
+        // Not for a refused session (cancelled, credits, the key): no upload problem.
+        if (verificationError.code === 'upload_failed' || verificationError.code === 'network_error') {
+          uploadErrorSheet.show(err, {
+            retry: () => void uploadRef.current(selfie, videoPath),
+            messageKeys: SELFIE_UPLOAD_MESSAGE_KEYS,
+          });
+        }
       }
     },
-    [api, sessionId, setMediaId, clearMediaIds, setUploadSha256, setSelfieUpload, setLivenessVideoReport, config.onError, toast, t],
+    [api, sessionId, setMediaId, clearMediaIds, setUploadSha256, setSelfieUpload, setLivenessVideoReport, config.onError, uploadErrorSheet.show, t],
   );
+  // The latest upload, so the sheet's Try again runs it as the step is now.
+  const uploadRef = useRef(uploadSelfieAndVideo);
+  uploadRef.current = uploadSelfieAndVideo;
 
   const noteRetake = useCallback(() => {
     if (selfieRetakeAdvice(selfieCheck === 'idle' || selfieCheck === 'checking' ? null : selfieCheck, checkRetakes, colourCheck)) {
@@ -245,5 +262,6 @@ export function useSelfieUpload(): SelfieUpload {
     checkRetakes,
     noteRetake,
     uploadSelfieAndVideo,
+    uploadErrorSheet: uploadErrorSheet.sheet,
   };
 }

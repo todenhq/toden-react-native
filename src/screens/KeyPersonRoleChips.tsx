@@ -2,8 +2,8 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 
 import { UiText } from '../components/Typography';
+import { FieldLabel } from '../components/UiField';
 import { useTheme } from '../components/runtime';
-import { spacing } from '../config/theme';
 import { useText } from '../i18n/useText';
 import type { KeyPersonRole } from '../types/business';
 
@@ -30,9 +30,8 @@ export function KeyPersonRoleChips({
   const repCount = roles.filter((r) => r === 'director' || r === 'signatory').length;
   return (
     <View>
-      <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        {t('keyPeople.form.role.label')}
-      </UiText>
+      {/* At least one role is always picked: a plain label, spoken "Required". */}
+      <FieldLabel label={t('keyPeople.form.role.label')} required />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {REP_ROLES.map(({ role, label }) => {
           const active = roles.includes(role);

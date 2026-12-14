@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------------
 
 import type { Rect, Size } from './livenessCutout';
-import type { StillFace } from './selfie-pick';
+import { SELFIE_FACE_CENTRE_Y, SELFIE_FACE_SHARE, type StillFace } from './selfie-pick';
 
 /** Where the face is in a picture, in shares of it: its top left and size. */
 export interface ShareBox {
@@ -109,6 +109,71 @@ export function sceneOnReview(scene: Size, face: ShareBox, frame: Size, window: 
     width,
     height,
   };
+}
+
+/**
+ * PURE. Where the face sits in a selfie cut to the standard frame
+ * (lib/selfie-pick.ts): centred across, SELFIE_FACE_CENTRE_Y down, and
+ * SELFIE_FACE_SHARE of the width.
+ */
+export function standardStillFace(still: Size): ShareBox {
+  return faceShareBox(
+    { centreX: 0.5, centreY: SELFIE_FACE_CENTRE_Y, width: SELFIE_FACE_SHARE },
+    still.width,
+    still.height,
+  );
+}
+
+/**
+ * PURE. Where the selfie itself goes on the review when the still it was cut
+ * from is not on the phone (an earlier visit from before it was kept, or a
+ * capture with no face known): cover-fit to the screen, made smaller only if
+ * the face would spill over the window, and moved so the face's centre is the
+ * window's centre. One picture under the blur and in the window, so the face
+ * in the window is the face round it (user report 2026-12-12: the window
+ * showed the photo over a plain screen). An edge the picture no longer
+ * reaches fades out, as the scene's do (sceneFades).
+ */
+export function stillOnReview(still: Size, frame: Size, window: Rect): Rect {
+  const face = standardStillFace(still);
+  const cover = Math.max(frame.width / still.width, frame.height / still.height);
+  const fill = Math.max(
+    (face.width * still.width * cover) / window.width,
+    (face.height * still.height * cover) / window.height,
+  );
+  const scale = cover * Math.min(1, REVIEW_FACE_MAX_FILL / fill);
+  const width = still.width * scale;
+  const height = still.height * scale;
+  return {
+    x: window.x + window.width / 2 - (face.x + face.width / 2) * width,
+    y: window.y + window.height / 2 - (face.y + face.height / 2) * height,
+    width,
+    height,
+  };
+}
+
+/**
+ * PURE. The ONE picture the review draws under the blur, and where; the
+ * window is a cutout onto it. The scene when there is one, else the selfie
+ * itself (null while its size is still being read).
+ */
+export function reviewPicture(input: {
+  scene: SelfieScene | null;
+  selfieUri: string;
+  selfieSize: Size | null;
+  frame: Size;
+  window: Rect;
+  magnify?: number;
+}): { uri: string; at: Rect } | null {
+  const { scene, frame, window } = input;
+  if (scene) return { uri: scene.uri, at: sceneOnReview(scene, scene.face, frame, window, input.magnify) };
+  if (!input.selfieSize) return null;
+  return { uri: input.selfieUri, at: stillOnReview(input.selfieSize, frame, window) };
+}
+
+/** PURE. The centre of [face] (shares of the picture) on the screen, with the picture drawn [at]. */
+export function faceCentreOnScreen(at: Rect, face: ShareBox): { x: number; y: number } {
+  return { x: at.x + (face.x + face.width / 2) * at.width, y: at.y + (face.y + face.height / 2) * at.height };
 }
 
 /** PURE. Which edges of the screen the picture does not reach. */

@@ -58,6 +58,13 @@ export interface ServerConfigState {
    * stays false for the mount.
    */
   cameraColourCheck?: boolean;
+  /**
+   * True when Core offers the tester's "Test result" card (lib/testResult.ts):
+   * its switch is on and the environment is not Production. Written only from
+   * Core's answers (/config, the workflow and the session config), and once
+   * true it stays true for the mount.
+   */
+  testResultPicker?: boolean;
   /** HTTP status of a failed config fetch (if any). */
   statusCode?: number;
   /** A fatal failure (401/403) blocks the flow; non-fatal falls back to the prop list. */

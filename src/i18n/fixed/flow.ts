@@ -44,6 +44,9 @@ export const FLOW_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'general.select.clearSearch': 'Clear search',
   'general.select.noMatches': 'No matches',
   // The date field and its calendar (components/UiDateField.tsx).
+  // A required field's spoken name ends with it (components/UiField.tsx):
+  // the label itself carries no marker.
+  'general.field.required': 'Required',
   'general.date.placeholder': 'Select a date',
   'general.date.selected': 'Date, {value}',
   'general.date.title': 'Pick a date',

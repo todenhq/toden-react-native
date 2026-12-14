@@ -14,6 +14,7 @@ import Building02Icon from '@hugeicons/core-free-icons/Building02Icon';
 import BulbIcon from '@hugeicons/core-free-icons/BulbIcon';
 import Calendar01Icon from '@hugeicons/core-free-icons/Calendar01Icon';
 import Camera01Icon from '@hugeicons/core-free-icons/Camera01Icon';
+import Refresh04Icon from '@hugeicons/core-free-icons/Refresh04Icon';
 import Mic01Icon from '@hugeicons/core-free-icons/Mic01Icon';
 import CameraOff01Icon from '@hugeicons/core-free-icons/CameraOff01Icon';
 import Cancel01Icon from '@hugeicons/core-free-icons/Cancel01Icon';
@@ -71,6 +72,7 @@ import SparklesIcon from '@hugeicons/core-free-icons/SparklesIcon';
 import Sun01Icon from '@hugeicons/core-free-icons/Sun01Icon';
 import Timer01Icon from '@hugeicons/core-free-icons/Timer01Icon';
 import Upload01Icon from '@hugeicons/core-free-icons/Upload01Icon';
+import WifiOff01Icon from '@hugeicons/core-free-icons/WifiOff01Icon';
 import UserAdd01Icon from '@hugeicons/core-free-icons/UserAdd01Icon';
 import UserCircleIcon from '@hugeicons/core-free-icons/UserCircleIcon';
 import UserGroupIcon from '@hugeicons/core-free-icons/UserGroupIcon';
@@ -174,10 +176,15 @@ export const ICONS: Record<IconName, IconSvgElement> = {
   contact: ContactIcon,
   passport: BookUserIcon,
   camera: Camera01Icon,
+  // Just the switch: two half-circle arrows (Refresh04), as web and Flutter (2026-12-11).
+  'switch-camera': Refresh04Icon,
   mic: Mic01Icon,
   'camera-off': CameraOff01Icon,
   'video-off': VideoOffIcon,
   upload: Upload01Icon,
+  // The upload error sheet's hero for no connection (lib/uploadError.ts),
+  // Flutter's UiIcons.wifiOff.
+  'wifi-off': WifiOff01Icon,
   x: Cancel01Icon,
   lightbulb: BulbIcon,
   mail: Mail01Icon,

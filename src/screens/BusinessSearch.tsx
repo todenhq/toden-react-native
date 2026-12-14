@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { UiAlert } from '../components/UiAlert';
 import { UiButton } from '../components/UiButton';
@@ -12,6 +12,7 @@ import { useFlowState, useVerificationStore, useTheme } from '../components/runt
 import type { BusinessSearchHit } from '../services/api';
 import { businessSearchRefusal } from '../config/businessSearch';
 import { BusinessRegionField, useBusinessRegions } from './BusinessRegionField';
+import { BusinessNotListedCard } from './BusinessNotListed';
 
 // ─── Finding the company by name, because that is what people know ───────────
 //
@@ -41,6 +42,7 @@ export function BusinessSearch({
 }: {
   country: string;
   onPicked: (hit: BusinessSearchHit) => void;
+  /** "Not in the registry?": straight to the full form, typed in. */
   onManualEntry: () => void;
   /** The server refused search by name for this attempt (its message, or
    *  null): the step moves to registration-number entry. */
@@ -157,24 +159,9 @@ export function BusinessSearch({
       )}
 
       {/* Always offered, not only on failure: some companies are not in the
-          index at all, and a dead end at the first step ends the application. */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={onManualEntry}
-        hitSlop={8}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          alignSelf: 'flex-start',
-          marginTop: 12,
-        }}
-      >
-        <Icon name="pencil" size={14} color={colors.textSecondary} />
-        <UiText variant="bodyMedium" color={colors.textSecondary} style={{ fontWeight: '500' }}>
-          {t('business.search.manualEntry')}
-        </UiText>
-      </Pressable>
+          index at all, and a dead end at the first step ends the application.
+          A card, not a faint link, so it is noticed (BusinessNotListed.tsx). */}
+      <BusinessNotListedCard onPress={onManualEntry} />
     </View>
   );
 }

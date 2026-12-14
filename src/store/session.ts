@@ -1,4 +1,6 @@
 import type { VerificationState, VerificationStore } from './state';
+import { EMPTY_BUSINESS_CHECK } from './state';
+import { businessCheckProgress, restoredBusinessCheck } from '../config/businessCheckResume';
 import { multiIdWireSlots } from '../lib/multi-id';
 import { withoutRestoredSelfie } from '../lib/livenessResume';
 import { stillOffered } from '../lib/app-country';
@@ -8,11 +10,13 @@ import { getStepLog, onJourneySaveNeeded } from '../lib/step-log';
 import { journeyClient } from '../services/deviceMetadata';
 import { emptyKeyPerson, type KeyPersonEntry } from '../config/keyPeople';
 import { restoredBusinessDocuments } from '../config/businessDocumentGroups';
+import { rememberRestoredMedia, restoredDocumentMediaIds } from '../lib/restoredMedia';
 import type { SessionStartResponse } from '../services/api-types';
 import type { ResolvedVerificationConfig } from '../types/config';
 import type { MountedWorkflow } from '../services/workflowGate';
 import { pinnedWorkflowConfig } from '../services/pinnedWorkflow';
 import { CAMERA_COLOUR_CHECK_KEY, servedColourCheckOff } from '../lib/camera-colour-switch';
+import { TEST_RESULT_PICKER_KEY, restoredTestOutcome, servedTestResultPickerOn } from '../lib/testResult';
 import { persistentDeviceId } from '../services/fingerprint-sources';
 import { openingStep } from './derive';
 import { cancelledRefusalOf, shouldStopOnSessionStartFailure } from '../lib/session-cancelled';
@@ -93,6 +97,7 @@ export function startAttemptSession(store: VerificationStore, workflow?: Mounted
       const pinned = workflow ? pinnedWorkflowConfig(workflow, res) : null;
       if (pinned) adoptPinnedConfig(store, pinned);
       adoptServedColourCheck(store, res);
+      adoptServedTestResultPicker(store, res);
       store.getState().setSessionId(res.sessionId, res.url ?? null);
       // Resuming: put the user back where they were, exactly as web does.
       // Media references are pruned server-side of anything expired, so a
@@ -142,6 +147,17 @@ export function adoptServedColourCheck(store: VerificationStore, res: SessionSta
   store.setState((s) => ({ serverConfig: { ...s.serverConfig, cameraColourCheck: false } }));
 }
 
+/**
+ * The tester's "Test result" card from the session's pinned config: a
+ * snapshot saying `testResultPicker: true` offers it for the mount, kept on
+ * the server config like the colour switch (lib/testResult.ts).
+ */
+export function adoptServedTestResultPicker(store: VerificationStore, res: SessionStartResponse): void {
+  if (!servedTestResultPickerOn(res.configSnapshot?.[TEST_RESULT_PICKER_KEY])) return;
+  if (store.getState().serverConfig.testResultPicker === true) return;
+  store.setState((s) => ({ serverConfig: { ...s.serverConfig, testResultPicker: true } }));
+}
+
 /** The text key of what the person reads when a submission cannot go ahead without a session. */
 const SESSION_UNAVAILABLE_KEY = 'general.error.sessionUnavailable';
 
@@ -169,6 +185,7 @@ export async function ensureSessionForSubmit(store: VerificationStore): Promise<
   try {
     const res = await startOnce(s);
     adoptServedColourCheck(store, res);
+    adoptServedTestResultPicker(store, res);
     store.getState().setSessionId(res.sessionId, res.url ?? null);
     return;
   } catch (err) {
@@ -224,6 +241,7 @@ export async function remountAttemptSession(store: VerificationStore): Promise<s
   try {
     const res = await mintSession(s, externalUserId, { anyScope: true });
     adoptServedColourCheck(store, res);
+    adoptServedTestResultPicker(store, res);
     store.getState().setSessionId(res.sessionId, res.url ?? null);
     return res.sessionId;
   } catch {
@@ -274,6 +292,9 @@ export function restoreAttemptProgress(
   // country and it still passes the step's checks; one that cannot sends a
   // person past the step back to it (lib/bankAccountResume.ts).
   const bankAccount = restoredBankAccount(d['bankAccount'], s.config.bankAccount);
+  // A register gap or a company typed in by choice, which the details screen
+  // and the submission depend on (config/businessCheckResume.ts).
+  const businessCheck = restoredBusinessCheck(d['businessCheck']);
   // The terminal step is a RESULT, not a position. A submission that FAILED
   // still writes `submitted` as the last step reached, so resuming there
   // submits again, fails the same way and writes it again: closing the app
@@ -285,6 +306,10 @@ export function restoreAttemptProgress(
     typeof capture.step === 'string' && capture.step !== 'submitted' ? capture.step : undefined,
     { saved: d['bankAccount'], restored: bankAccount, block: s.config.bankAccount, business: isBusinessFlow(s.config) },
   );
+
+  // The uploads that came back carry ids, not bytes: their tiles fetch their
+  // pictures from the server, which serves only these (lib/restoredMedia.ts).
+  if (s.sessionId) rememberRestoredMedia(s.sessionId, restoredDocumentMediaIds(progress));
 
   store.setState({
     ...(resumeStep ? { currentStep: resumeStep as VerificationState['currentStep'] } : {}),
@@ -306,6 +331,7 @@ export function restoreAttemptProgress(
     ...(d['business'] && typeof d['business'] === 'object'
       ? { business: { ...s.business, ...(d['business'] as object) } }
       : {}),
+    ...(businessCheck ? { businessCheck: { ...EMPTY_BUSINESS_CHECK, ...businessCheck } } : {}),
     ...(restoredDocs ? { supportingDocuments: restoredDocs } : {}),
     ...(app
       ? {
@@ -343,6 +369,10 @@ export function restoreAttemptProgress(
     ...(d['contact'] && typeof d['contact'] === 'object'
       ? { contact: { ...s.contact, ...(d['contact'] as object) } }
       : {}),
+    // The tester's "Test result" pick survives a resume (lib/testResult.ts).
+    ...(restoredTestOutcome(d['testOutcome']) ? { testOutcome: restoredTestOutcome(d['testOutcome']) } : {}),
+    // ...and so does having answered it, Real result included.
+    ...(restoredTestOutcome(d['testOutcome']) || d['testOutcomeChosen'] === true ? { testOutcomeChosen: true } : {}),
     // The pin restores only when it is a real pin — a partial snapshot must
     // degrade to restoring less, never to a shape the step cannot read.
     ...((() => {
@@ -382,6 +412,9 @@ export function progressFromState(s: ReturnType<VerificationStore['getState']>):
       multiIdSlots: s.multiIdSlots?.length ? multiIdWireSlots(s.multiIdSlots) : undefined,
       idNumber: s.idNumber || undefined,
       business: s.business,
+      // How the business check settled, when a resume must rebuild it: never
+      // the register's record or key people (config/businessCheckResume.ts).
+      businessCheck: businessCheckProgress(s.businessCheck),
       businessApplication: s.businessApplication,
       // The uploads without their preview names: a restored attempt shows the
       // slot as uploaded, which is what the mediaId is for.
@@ -399,6 +432,9 @@ export function progressFromState(s: ReturnType<VerificationStore['getState']>):
       // The bank account step's entry: what the submission needs, saved like
       // the ID number is (lib/bankAccountResume.ts).
       bankAccount: bankAccountProgress(s.bankAccount),
+      // The tester's "Test result" pick, so a resumed session keeps it.
+      testOutcome: s.testOutcome ?? undefined,
+      testOutcomeChosen: s.testOutcomeChosen ? true : undefined,
     },
   };
 }

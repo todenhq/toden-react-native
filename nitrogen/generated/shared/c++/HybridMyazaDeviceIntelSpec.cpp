@@ -22,6 +22,7 @@ namespace margelo::nitro::myazakyc {
       prototype.registerHybridMethod("appAttestAttestNewKey", &HybridMyazaDeviceIntelSpec::appAttestAttestNewKey);
       prototype.registerHybridMethod("appAttestAssert", &HybridMyazaDeviceIntelSpec::appAttestAssert);
       prototype.registerHybridMethod("playIntegrityToken", &HybridMyazaDeviceIntelSpec::playIntegrityToken);
+      prototype.registerHybridMethod("playIntegrityWarm", &HybridMyazaDeviceIntelSpec::playIntegrityWarm);
       prototype.registerHybridMethod("presenceKeyCreate", &HybridMyazaDeviceIntelSpec::presenceKeyCreate);
       prototype.registerHybridMethod("presenceKeySign", &HybridMyazaDeviceIntelSpec::presenceKeySign);
       prototype.registerHybridMethod("presenceKeyDelete", &HybridMyazaDeviceIntelSpec::presenceKeyDelete);

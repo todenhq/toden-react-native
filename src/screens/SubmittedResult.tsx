@@ -12,7 +12,7 @@ import { describeOutcome, describeWaiting } from '../lib/result-copy';
 import { biometricCopyFor } from '../lib/biometric-copy';
 import { configScope } from '../lib/scope';
 import { CANCELLED_MESSAGE_KEY, isCancelledStatus } from '../lib/session-cancelled';
-import { Badge } from './SubmittedBadge';
+import { Badge, SuccessTick } from './SubmittedBadge';
 import { SubmittedWaiting } from './SubmittedWaiting';
 import { StaggerIn } from '../components/StaggerIn';
 
@@ -98,11 +98,15 @@ export function SubmittedResult({
         <View style={{ height: spacing.xl }} />
         {/* The verdict lands in the order Flutter's does: badge, title,
             description, then Done (delays 0 / 200 / 320 / 600 ms). */}
-        <StaggerIn>
-          <Badge bg={palette.bg} border={`${palette.fg}4D`}>
-            <Icon name={palette.icon} size={44} color={palette.fg} />
-          </Badge>
-        </StaggerIn>
+        {copy.tone === 'success' ? (
+          <SuccessTick />
+        ) : (
+          <StaggerIn>
+            <Badge bg={palette.bg} border={`${palette.fg}4D`}>
+              <Icon name={palette.icon} size={44} color={palette.fg} />
+            </Badge>
+          </StaggerIn>
+        )}
         <View style={{ height: spacing.lg }} />
         <StaggerIn delayMs={200}>
           <UiText variant="heading1" style={{ textAlign: 'center' }}>

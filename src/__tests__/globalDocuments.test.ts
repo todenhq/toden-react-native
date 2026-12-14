@@ -86,8 +86,9 @@ describe('shortDocumentLabel', () => {
     expect(shortDocumentLabel('passport', 'Passport')).toBe('Passport');
   });
 
-  it('leaves every other document alone', () => {
-    expect(shortDocumentLabel('pvc', "Permanent Voter's Card")).toBe("Permanent Voter's Card");
+  it('leaves every other document alone, the PVC aside (voter\'s card, 2026-12-11)', () => {
+    expect(shortDocumentLabel('pvc', "Permanent Voter's Card")).toBe("Voter's Card");
+    expect(shortDocumentLabel('drivers_license', "Driver's Licence")).toBe("Driver's Licence");
     expect(shortDocumentLabel(null, 'Document')).toBe('Document');
   });
 });

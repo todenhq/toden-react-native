@@ -24,6 +24,9 @@ import {
 import { registrationNumberHint } from '../config/registrationHint';
 import { registerPrefillPatch } from '../config/businessPrefill';
 import { businessDetailsValid, checkPanelVisible } from '../config/businessDetailsValidity';
+import { detailsRequirementsForCheck, isManualEntry, registerRecordNoteShown } from '../config/businessRegisterGap';
+import { BusinessSearchInsteadLink } from './BusinessNotListed';
+import { regionAnswered } from '../config/businessRegion';
 
 // Business (KYB) registry details, two screens: 'pick' names WHICH company,
 // 'details' confirms what the register said. Continue runs the paid check and
@@ -40,19 +43,27 @@ export function BusinessDetailsStep(): React.ReactElement {
   // registration number on the first screen instead; Continue still checks the
   // register and fills the second. Never "no matches" ("not registered").
   const [searchRefused, setSearchRefused] = useState<string | null>(null);
-  const [manualEntry, setManualEntry] = useState(false);
+  // "Not in the registry?": the full form at once, typed in, and Continue
+  // goes on without asking the register (config/businessRegisterGap.ts).
+  const manual = isManualEntry(check.status);
   const searchOn = nameSearchOffered(config.business) && searchRefused === null;
-  const [phase, setPhase] = useState<'pick' | 'details'>('pick');
+  const [stepPhase, setPhase] = useState<'pick' | 'details'>('pick');
+  // Typed in by choice is always the full form, coming back to the step too.
+  const phase = manual ? 'details' : stepPhase;
   // Read on every render (a config changing while mounted lands right).
   const picked = business.registrationNumber.trim() !== '';
   const view = businessPickView({
     searchOffered: nameSearchOffered(config.business),
     refused: searchRefused !== null,
-    manualEntry,
     picked,
   });
   // Production never shows the test-result toggle, and never honours a pin.
   const isSandbox = useFlowState((s) => s.serverConfig.environment) !== 'PRODUCTION';
+  // "Not in the registry?" and back (the pin and what is cleared: store/businessCheck.ts).
+  const chooseManualEntry = (on: boolean) => {
+    store.getState().setBusinessManualEntry(on);
+    setPhase('pick');
+  };
   const geoCountry = useFlowState((s) => s.serverConfig.geoCountry);
 
   const workflowBusiness = config.business;
@@ -66,9 +77,17 @@ export function BusinessDetailsStep(): React.ReactElement {
   const product = products.includes(business.product ?? '') ? business.product! : products[0]!;
   const productDef = getBusinessProductDef(product);
 
-  // The search carries the region picker; without it number entry has to.
-  const regions = useBusinessRegions(view.numberEntry ? country : '');
-  const modes = companyInfoFieldModes(workflowBusiness);
+  // The search carries the region picker; without it number entry (or the
+  // typed-in form) has to.
+  const regions = useBusinessRegions(view.numberEntry || manual ? country : '');
+  // The workflow's requirements, and on the details screen, once a register
+  // could not find the company, every field the server asked for as well.
+  const workflowRequirements = {
+    modes: companyInfoFieldModes(workflowBusiness),
+    nameRequired: workflowBusiness?.requireRegistrationName === true,
+  };
+  const { modes, nameRequired } =
+    phase === 'details' ? detailsRequirementsForCheck(workflowRequirements, check) : workflowRequirements;
   const showCompanyInfo = Object.values(modes).some((m) => m !== 'off');
   const showContactEmail = keyPeopleNeedsContactEmail(workflowBusiness);
 
@@ -77,7 +96,6 @@ export function BusinessDetailsStep(): React.ReactElement {
 
   const regHint = registrationNumberHint(country, productDef, t, language);
   const regNumber = business.registrationNumber;
-  const nameRequired = workflowBusiness?.requireRegistrationName === true;
   const formatOk =
     !regHint.isValidFormat || regNumber.trim() === '' || regHint.isValidFormat(regNumber);
   const numberValid = regNumber.trim().length >= 2 && formatOk;
@@ -90,7 +108,7 @@ export function BusinessDetailsStep(): React.ReactElement {
     numberValid,
     nameRequired,
     showContactEmail,
-    regionMissing: regions.length > 0 && !business.subdivisionCode,
+    regionMissing: !regionAnswered(regions, business),
   });
 
   const checking = check.status === 'checking';
@@ -106,8 +124,9 @@ export function BusinessDetailsStep(): React.ReactElement {
     if (business.country !== country) set('country', country);
     if (business.product !== product) set('product', product);
 
-    // The paid registry check. Only a definitive "not on the register" stops
-    // the flow; a short balance or an outage continues to submission.
+    // The paid registry check (none for a company typed in by choice). Only a
+    // definitive "not on the register" stops the flow; a short balance or an
+    // outage continues to submission.
     const { canContinue, company } = await store.getState().checkBusiness();
     if (!canContinue) return;
 
@@ -132,6 +151,7 @@ export function BusinessDetailsStep(): React.ReactElement {
         onCountry={(code) => {
           set('country', code);
           set('product', null); // products narrow per country: clear a stale pick
+          store.getState().setBusinessRegion(''); // and so do regions
         }}
         onProduct={(key) => set('product', key)}
       />
@@ -147,13 +167,18 @@ export function BusinessDetailsStep(): React.ReactElement {
             set('registrationNumber', hit.registrationNumber);
             set('registrationName', pickedBusinessName(hit.name));
           }}
-          onManualEntry={() => setManualEntry(true)}
+          onManualEntry={() => chooseManualEntry(true)}
         />
         </View>
       ) : null}
 
       {phase === 'pick' && view.numberEntry ? (
-        <BusinessNumberEntry {...fieldProps} notice={searchRefused} country={country} isSandbox={isSandbox} />
+        <BusinessNumberEntry
+          {...fieldProps}
+          notice={searchRefused}
+          country={country}
+          isSandbox={isSandbox}
+        />
       ) : null}
 
       {phase === 'pick' && view.card ? (
@@ -171,6 +196,7 @@ export function BusinessDetailsStep(): React.ReactElement {
         />
       ) : null}
 
+      {phase === 'details' && manual ? <BusinessSearchInsteadLink onPress={() => chooseManualEntry(false)} /> : null}
       {phase === 'details' ? (
         <BusinessDetailsFields
           {...fieldProps}
@@ -179,6 +205,7 @@ export function BusinessDetailsStep(): React.ReactElement {
           modes={modes}
           showCompanyInfo={showCompanyInfo}
           showContactEmail={showContactEmail}
+          showRegisterNote={registerRecordNoteShown(check.status)}
         />
       ) : null}
 

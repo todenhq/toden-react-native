@@ -19,12 +19,16 @@ describe('every document preview uses the tile and the viewer', () => {
     ['components/DocumentReview.tsx', /<DocumentViewer\b/],
     // The two-sided flow's front, before the back is taken.
     ['screens/document/DocImage.tsx', /<DocumentPreview\b/],
-    // Proof of address.
-    ['screens/PoaUploadedCard.tsx', /<DocumentPreview\b/],
-    // Supporting documents (and any slot drawn by BusinessDocumentSlot).
-    ['screens/BusinessDocumentSlot.tsx', /<DocumentPreview\b/],
-    // Company documents.
-    ['screens/business-documents/DocumentUploadCard.tsx', /<DocumentPreview\b/],
+    // Proof of address, supporting documents (and any slot drawn by
+    // BusinessDocumentSlot) and company documents: the uploaded page, which
+    // draws a photo with DocumentPreview.
+    ['components/UploadedDocumentPage.tsx', /<DocumentPreview\b/],
+    // One uploaded card for all three (components/UploadedDocumentCard, 2026-12-12).
+    ['components/UploadedDocumentCard.tsx', /<UploadedDocumentPage\b/],
+    ['screens/PoaUploadedCard.tsx', /<UploadedDocumentCard\b/],
+    ['screens/SupportingDocumentCard.tsx', /<UploadedDocumentCard\b/],
+    ['screens/BusinessDocumentSlot.tsx', /<UploadedDocumentPage\b/],
+    ['screens/business-documents/DocumentUploadCard.tsx', /<UploadedDocumentCard\b/],
     // The entrance photo, as picked and on the address review.
     ['screens/address/EntranceDropzone.tsx', /<DocumentPreview\b/],
     ['screens/address/ReviewEntranceThumbs.tsx', /<DocumentViewer\b/],
@@ -42,6 +46,7 @@ describe('every document preview uses the tile and the viewer', () => {
       'screens/business-documents/DocumentUploadCard.tsx',
       'screens/address/EntranceDropzone.tsx',
       'components/DocumentReviewSide.tsx',
+      'components/UploadedDocumentPage.tsx',
     ]) {
       expect({ rel, image: /<Image\b/.test(read(rel)) }).toEqual({ rel, image: false });
     }
@@ -54,9 +59,9 @@ describe('every document preview uses the tile and the viewer', () => {
   });
 
   it('keeps a PDF as its file preview', () => {
-    expect(read('screens/PoaUploadedCard.tsx')).toMatch(/preview && !preview\.isPdf/);
-    expect(read('screens/BusinessDocumentSlot.tsx')).toMatch(/previewUri && !isPdf/);
-    expect(read('screens/business-documents/DocumentUploadCard.tsx')).toMatch(/previewUri && !isPdf/);
+    // The page's view (lib/restoredMedia.ts uploadedPageView): a photo only when it is not a PDF.
+    expect(read('components/UploadedDocumentPage.tsx')).toMatch(/view\.kind === 'photo'/);
+    expect(read('components/UploadedDocumentPage.tsx')).toMatch(/view\.kind === 'pdf'/);
   });
 
   it('leaves the selfie review to its own window', () => {

@@ -74,10 +74,10 @@ describe('code entry', () => {
     const s = run([
       { type: 'checkFailed', err: tooMany() },
       { type: 'request' },
-      { type: 'sendFailed', message: 'Too many codes requested. Please wait a while and try again.' },
+      { type: 'sendFailed', message: "We can't send a code right now. Please wait a moment and try again." },
     ]);
     expect(s.usedUp).toBe(true);
-    expect(s.error).toBe('Too many codes requested. Please wait a while and try again.');
+    expect(s.error).toBe("We can't send a code right now. Please wait a moment and try again.");
   });
 
   it('is re-enabled, and cleared, once a new code is sent', () => {

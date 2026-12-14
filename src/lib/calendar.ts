@@ -106,3 +106,15 @@ export function addMonth(year: number, month0: number, delta: 1 | -1): { year: n
   if (next > 11) return { year: year + 1, month0: 0 };
   return { year, month0: next };
 }
+
+/** Today on the device's own calendar, as `YYYY-MM-DD`. */
+export function todayIsoDate(now: Date = new Date()): string {
+  return toIsoDate({ year: now.getFullYear(), month0: now.getMonth(), day: now.getDate() });
+}
+
+/** Whether `value` is a real `YYYY-MM-DD` day after `today` (default: the
+ *  device's today). Anything that is not a date is not "in the future". */
+export function isFutureIsoDate(value: string | undefined | null, today: string = todayIsoDate()): boolean {
+  const date = parseIsoDate(value);
+  return date !== null && toIsoDate(date) > today;
+}

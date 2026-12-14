@@ -6,6 +6,7 @@ import { ImmersiveGuide } from './ImmersiveGuide';
 import { guideRect, immersiveBand } from '../../capture/documentTurn';
 import type { DocumentSpecimenSubject } from './DocumentGhost';
 import { TopBar } from './ImmersiveControls';
+import type { CameraChoice } from './useCameraChoice';
 import { BottomBar, HintPill } from './ImmersiveBottomBar';
 import type { HintTone } from './immersiveGlass';
 import { hintTop } from '../../capture/immersiveLayout';
@@ -58,6 +59,8 @@ export function ImmersiveOverlay(p: {
   turning: boolean;
   /** The side was just taken: its tick shows in the frame. */
   captured?: boolean;
+  /** The cameras to choose between, at the end of the top bar (CameraChooser). */
+  cameraChoice?: CameraChoice | null;
 }): React.ReactElement {
   const { colors } = useTheme();
   // An upright guide (a turned NIN slip) keeps clear of the controls.
@@ -87,6 +90,7 @@ export function ImmersiveOverlay(p: {
         onBack={p.onBack}
         country={p.country}
         documentLabel={p.documentLabel}
+        cameraChoice={p.cameraChoice}
         side={p.twoSided === false ? undefined : p.side}
       />
       {/* The instruction, under the top bar; beside a turned guide instead. */}

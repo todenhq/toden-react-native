@@ -21,13 +21,18 @@ export interface AskReason {
   /** When it happens, small above the title ("Today", "Then"): the success
    *  screen's address check, where the steps are a timeline. */
   stage?: string;
+  /** A glyph that is not an Icon name (the WhatsApp mark), drawn in the tile in place of `icon`. */
+  glyph?: React.ReactNode;
+  /** An action at the row's end (the code screen's Change). The row is then not one
+   *  accessible element: its words are, and the action is reached on its own. */
+  trailing?: React.ReactNode;
 }
 
 /**
  * An icon in two soft rings. The radar (the area around the address being
  * watched) by default; the chip intro (nfc/NfcIntro.tsx) shows the NFC phone.
  */
-export function AskHero({ icon = 'radar' }: { icon?: IconName } = {}): React.ReactElement {
+export function AskHero({ icon = 'radar', glyph }: { icon?: IconName; glyph?: React.ReactNode } = {}): React.ReactElement {
   const { colors } = useTheme();
   return (
     <View
@@ -50,7 +55,7 @@ export function AskHero({ icon = 'radar' }: { icon?: IconName } = {}): React.Rea
           justifyContent: 'center',
         }}
       >
-        <Icon name={icon} size={26} color={colors.primary} />
+        {glyph ?? <Icon name={icon} size={26} color={colors.primary} />}
       </View>
     </View>
   );
@@ -81,8 +86,8 @@ export function AskReasons({
       {reasons.map((r, i) => (
         <View
           key={r.title}
-          accessible
-          accessibilityLabel={reasonLabel(r, numbered ? i + 1 : null, t)}
+          accessible={!r.trailing}
+          accessibilityLabel={r.trailing ? undefined : reasonLabel(r, numbered ? i + 1 : null, t)}
           style={{
             flexDirection: 'row',
             gap: spacing.md,
@@ -102,7 +107,7 @@ export function AskReasons({
               justifyContent: 'center',
             }}
           >
-            <Icon name={r.done ? 'badge-check' : r.icon} size={20} color={r.done ? colors.success : colors.primary} />
+            {r.glyph && !r.done ? r.glyph : <Icon name={r.done ? 'badge-check' : r.icon} size={20} color={r.done ? colors.success : colors.primary} />}
             {numbered ? (
               <View
                 importantForAccessibility="no"
@@ -130,7 +135,10 @@ export function AskReasons({
               </View>
             ) : null}
           </View>
-          <View style={{ flex: 1 }}>
+          <View
+            style={{ flex: 1 }}
+            {...(r.trailing ? { accessible: true, accessibilityLabel: reasonLabel(r, numbered ? i + 1 : null, t) } : {})}
+          >
             {r.stage ? (
               <UiText
                 variant="bodySmall"
@@ -145,6 +153,7 @@ export function AskReasons({
               {r.caption}
             </UiText>
           </View>
+          {r.trailing ?? null}
         </View>
       ))}
     </View>

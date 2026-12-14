@@ -24,7 +24,8 @@ jest.mock('expo-task-manager', () => ({
   defineTask: jest.fn(),
   isTaskRegisteredAsync: jest.fn(),
   isTaskDefined: () => defined,
-}), { virtual: true });
+})
+);
 
 import { backgroundPresenceRegistered, enableBackgroundPresence } from '../presence/background';
 

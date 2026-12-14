@@ -60,7 +60,8 @@ describe('photo mode draws no gates and no guide', () => {
     const src = code('components/viewfinder/PhotoViewfinder.tsx');
     expect(src).toMatch(/const guide = overlay\.guideAspect && /);
     expect(src).toMatch(/\{guide \? \(/);
-    expect(src).toContain('tone="neutral"');
+    // Neutral, except the "Got it" line after the press (shutterRun.ts).
+    expect(src).toContain("tone={line === 'taken' ? 'ready' : 'neutral'}");
     // The camera has only the still output: nothing reads frames.
     expect(src).toMatch(/outputs=\{\[photoOutput\]\}/);
   });
@@ -139,6 +140,40 @@ describe('close closes the flow', () => {
     // right-to-left language.
     expect(bar).toMatch(/\{onClose \? \(\s*<View style=\{\{ position: 'absolute', end: SIDE_MARGIN, top: 0 \}\}>\s*<CloseButton onPress=\{onClose\} \/>/);
     expect(bar).toContain("accessibilityLabel={t('common.close')}");
+  });
+});
+
+describe("the photo camera has every one of the document camera's controls", () => {
+  const viewfinder = code('components/viewfinder/PhotoViewfinder.tsx');
+  const bar = code('components/viewfinder/ImmersiveBottomBar.tsx');
+  const chooser = code('components/viewfinder/CameraChooser.tsx');
+
+  it("opens the document camera's camera: the one picked this session, else a back camera with a torch", () => {
+    expect(viewfinder).toContain('const { device, choice: cameraChoice } = useCameraChoice();');
+    expect(viewfinder).not.toContain('useBackCamera');
+    expect(code('components/CameraViewfinder.tsx')).toContain('const { device, choice: cameraChoice } = useCameraChoice();');
+  });
+
+  it('offers Switch camera, captioned, at the start of the bottom row', () => {
+    expect(viewfinder).toContain("start={<CameraChooser choice={cameraChoice} caption={t('general.camera.switch')} />}");
+    // The captioned chooser is a bottom-row side button; its sheet is the scan's.
+    expect(chooser).toMatch(/if \(caption\) \{[\s\S]*?<SideButton\s+icon="switch-camera"\s+caption=\{caption\}\s+label=\{t\('general\.camera\.switch'\)\}/);
+    expect(chooser).toContain('if (!choice || !offersCameraChoice(choice.options)) return null;');
+  });
+
+  it('keeps Upload captioned, moved beside the torch when Switch camera takes the first slot', () => {
+    expect(bar).toContain("caption={t('uploadDocument.camera.uploadCaption')}");
+    expect(bar).toContain('<View style={SLOT}>{start ?? upload}</View>');
+    expect(bar).toContain('{start ? upload : null}');
+    expect(viewfinder).toContain('hasTorch={hasTorch}');
+  });
+
+  it('keeps back, the title pill and the close in the top bar', () => {
+    expect(viewfinder).toMatch(/<TopBar[\s\S]*?onBack=\{p\.onBack\}[\s\S]*?documentLabel=\{p\.title\}[\s\S]*?onClose=\{p\.onClose\}/);
+  });
+
+  it('takes the whole screen in its own modal, as the scan does', () => {
+    expect(code('components/PhotoCamera.tsx')).toContain('presentationStyle="fullScreen"');
   });
 });
 

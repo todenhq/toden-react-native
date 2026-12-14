@@ -8,6 +8,8 @@ import { CountryFlag } from '../CountryFlag';
 import { IMMERSIVE_GLASS } from './immersiveGlass';
 import { SIDE_MARGIN, TOP_BAR_GAP, TOP_BAR_HEIGHT, topBarTop } from '../../capture/immersiveLayout';
 import { useText } from '../../i18n/useText';
+import { CameraChooser } from './CameraChooser';
+import type { CameraChoice } from './useCameraChoice';
 
 // ---------------------------------------------------------------------------
 // The full-screen camera's top bar: back at the start (the left, or the right
@@ -133,6 +135,7 @@ export function TopBar({
   documentLabel,
   side,
   onClose,
+  cameraChoice,
 }: {
   topInset: number;
   width: number;
@@ -143,6 +146,9 @@ export function TopBar({
   side?: 'front' | 'back';
   /** Photo mode: close the whole flow. Drawn in place of the side badge. */
   onClose?: (() => void) | null;
+  /** The cameras to choose between (CameraChooser), at the end of the bar.
+   *  Not drawn beside photo mode's close. */
+  cameraChoice?: CameraChoice | null;
 }): React.ReactElement {
   // One pill says the document and its side (redesign 2026-12-02: the side
   // had a badge of its own), so both sides of the bar are one 44 button wide.
@@ -170,6 +176,10 @@ export function TopBar({
       {onClose ? (
         <View style={{ position: 'absolute', end: SIDE_MARGIN, top: 0 }}>
           <CloseButton onPress={onClose} />
+        </View>
+      ) : cameraChoice ? (
+        <View style={{ position: 'absolute', end: SIDE_MARGIN, top: 0 }}>
+          <CameraChooser choice={cameraChoice} />
         </View>
       ) : null}
     </View>

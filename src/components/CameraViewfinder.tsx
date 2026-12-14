@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { neutralZoom } from '../lib/camera-zoom';
 import { AccessibilityInfo, Platform, View } from 'react-native';
 import { Camera, usePhotoOutput, useVideoOutput } from 'react-native-vision-camera';
 
@@ -23,11 +24,12 @@ import { CAPTURED_TICK_MS } from './viewfinder/CapturedTick';
 import { immersiveHintTone } from './viewfinder/immersiveGlass';
 import { Spinner } from './Spinner';
 import { useTorch } from './viewfinder/useTorch';
-import { useBackCamera } from './viewfinder/useBackCamera';
+import { useCameraChoice } from './viewfinder/useCameraChoice';
 import { cameraTopInset } from './viewfinder/cameraInsets';
 import { guideFractions, guideRect, immersiveBand, screenGuideAspect, turnsDocument, type GuideRect } from '../capture/documentTurn';
 import { recordCameraError } from '../lib/step-log';
 import { recordingShortBy } from '../lib/documentRecordings';
+import { useNoteCamera } from './viewfinder/useNoteCamera';
 
 // Back-camera viewfinder for document capture — the RN mirror of the Flutter
 // SDK's _DocumentViewfinder. Shows a VisionCamera preview with an ID-card guide
@@ -124,8 +126,11 @@ export function CameraViewfinder({
   const { colors } = useTheme();
   const t = useText();
   const language = useFlowLanguage().code;
-  // A back camera that can torch, when there is one (useBackCamera.ts).
-  const device = useBackCamera();
+  // The camera picked from "Select camera" this session, else a back camera
+  // that can torch, when there is one (useCameraChoice.ts, useBackCamera.ts).
+  const { device, choice: cameraChoice } = useCameraChoice();
+  // The document camera's name, for the scans and recordings it takes (lib/capture-cameras.ts).
+  useNoteCamera('document', device);
   // v5: document-conservative still (OCR). Capture via the photo output, not a
   // camera ref. Quality is prioritised so small text stays legible.
   const photoOutput = usePhotoOutput({ qualityPrioritization: 'quality' });
@@ -302,7 +307,9 @@ export function CameraViewfinder({
   });
   autoRef.current = auto;
 
-  const { torch, cameraRef, toggleTorch } = useTorch();
+  const { torch, cameraRef, toggleTorch, resetTorch } = useTorch();
+  // Another camera starts with its torch off.
+  useEffect(() => resetTorch(), [device?.id, resetTorch]);
   // Honest again: the device SELECTION above prefers a torch-capable camera,
   // so when this is false there genuinely is no back camera with a flash unit
   // and the button would be a lie. (An earlier fix trusted Android blindly,
@@ -359,6 +366,7 @@ export function CameraViewfinder({
           ref={cameraRef}
           style={{ flex: 1 }}
           device={device}
+          zoom={neutralZoom(device)}
           isActive={active}
           outputs={[photoOutput, videoOutput, auto.frameOutput]}
           orientationSource={DOCUMENT_ORIENTATION_SOURCE}
@@ -406,6 +414,7 @@ export function CameraViewfinder({
           turnedOver={turnedOver}
           turning={turning}
           captured={captured}
+          cameraChoice={cameraChoice}
           subject={{
             idType: idType ?? null,
             title: specimenTitle(idType ?? null, documentLabel, t),

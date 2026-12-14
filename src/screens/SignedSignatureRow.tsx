@@ -6,6 +6,10 @@ import { Icon } from '../components/Icon';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { SignaturePreview } from '../components/SignaturePreview';
+import { PreviewSkeleton } from '../components/PreviewSkeleton';
+import { useRestoredPreview } from '../components/useRestoredPreview';
+import { PREVIEW_TILE } from '../lib/signature';
+import { signatureTileView } from '../lib/restoredMedia';
 import type { SignatureDrawing } from '../lib/signature';
 import { useText } from '../i18n/useText';
 
@@ -13,23 +17,29 @@ import { useText } from '../i18n/useText';
 // with it, and a remove. The same row an uploaded file gets, with the drawing
 // where the file's thumbnail would be.
 //
-// The drawing lives only as long as the screen, so a resumed session has none
-// and shows the pen mark instead. MIRRORS the web card's signed row and the
-// Flutter SignedSignatureRow.
+// The drawing lives only as long as the screen, so a resumed session has none:
+// it shows the saved picture instead, fetched by its media id
+// (lib/restoredMedia.ts), pulsing in the tile's size meanwhile, and the pen
+// mark if it cannot load. MIRRORS the web card's signed row and the Flutter
+// SignedSignatureRow.
 
 export function SignedSignatureRow({
   drawing,
+  mediaId = null,
   label,
   onEdit,
   onRemove,
 }: {
   drawing: SignatureDrawing | null;
+  /** The saved signature's id: a restored one's picture is fetched when there is no drawing. */
+  mediaId?: string | null;
   label: string;
   onEdit: () => void;
   onRemove: () => void;
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
+  const tile = signatureTileView(drawing !== null, useRestoredPreview(drawing ? null : mediaId));
   return (
     <View
       style={{
@@ -42,8 +52,14 @@ export function SignedSignatureRow({
         padding: spacing.md,
       }}
     >
-      {drawing ? (
-        <SignaturePreview drawing={drawing} label={t('supportingDocuments.signature.preview')} />
+      {tile.kind === 'drawing' || tile.kind === 'image' ? (
+        <SignaturePreview
+          drawing={drawing}
+          uri={tile.kind === 'image' ? tile.uri : null}
+          label={t('supportingDocuments.signature.preview')}
+        />
+      ) : tile.kind === 'loading' ? (
+        <PreviewSkeleton style={{ width: PREVIEW_TILE.width, height: PREVIEW_TILE.height, borderRadius: 8 }} />
       ) : (
         <View
           style={{

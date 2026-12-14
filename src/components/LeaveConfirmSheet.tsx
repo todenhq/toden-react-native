@@ -7,7 +7,7 @@ import { leaveDescriptionKey } from '../lib/leaveConfirm';
 import { FloatingSheet } from './glass/FloatingSheet';
 import { useTheme } from './runtime';
 import { UiButton } from './UiButton';
-import { SHEET_BODY, SheetIntro } from './SheetParts';
+import { SheetBody, SheetIntro } from './SheetParts';
 
 /**
  * "Leave verification?", asked before the flow closes mid-verification
@@ -39,13 +39,13 @@ export function LeaveConfirmSheet({
     <FloatingSheet visible={visible} onClose={onStay} onDismiss={onDismiss} closeLabel={t('general.leave.stay')}>
       {/* The chip intro's opening (2026-12-02): the hero, then the question
           and its line, left-aligned. */}
-      <View style={SHEET_BODY}>
+      <SheetBody>
         <SheetIntro icon="alert" title={t('general.leave.title')} description={t(leaveDescriptionKey(resumable))} />
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
           <UiButton label={t('general.leave.stay')} onPress={onStay} />
           <UiButton label={t('general.leave.confirm')} variant="ghost" labelColor={colors.error} onPress={onLeave} />
         </View>
-      </View>
+      </SheetBody>
     </FloatingSheet>
   );
 }

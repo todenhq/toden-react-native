@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { neutralZoom } from '../lib/camera-zoom';
 import { View } from 'react-native';
 import {
   Camera,
@@ -164,6 +165,7 @@ export function MrzScanView({
       <Camera
         style={{ flex: 1 }}
         device={device}
+        zoom={neutralZoom(device)}
         isActive
         outputs={[frameOutput]}
         onError={recordCameraError}

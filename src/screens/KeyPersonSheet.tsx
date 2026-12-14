@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { spacing } from '../config/theme';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
 import { FloatingSheet } from '../components/glass/FloatingSheet';
+import { SheetScrollView } from '../components/glass/sheetChrome';
 import { KeyPersonForm } from './KeyPersonForm';
 import { isKeyPersonRowValid, type KeyPersonEntry } from '../config/keyPeople';
 import type { KeyPeopleSection as SectionKey } from '../config/keyPeopleSections';
@@ -111,8 +112,10 @@ export function KeyPersonSheet({
       bottomOffset={keyboard}
       closeLabel={t('keyPeople.sheet.close')}
       title={mode === 'add' ? t(ADD_TITLES[section]) : t(draft.isCorporate ? 'keyPeople.sheet.editCompany' : 'keyPeople.sheet.editPerson')}
+      // Its scroll view is the body under the pinned bar; the title scrolls in it.
+      scroll={false}
     >
-      <ScrollView
+      <SheetScrollView
         bounces={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
@@ -126,7 +129,7 @@ export function KeyPersonSheet({
           combinedPctError={combinedPctError}
           emailRequiredFor={emailRequiredFor}
         />
-      </ScrollView>
+      </SheetScrollView>
 
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md }}>
         <UiButton

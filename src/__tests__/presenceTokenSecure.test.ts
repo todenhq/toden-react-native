@@ -40,8 +40,7 @@ jest.mock(
         delete items[key];
       }),
     };
-  },
-  { virtual: true },
+  }
 );
 
 /* eslint-disable @typescript-eslint/no-require-imports */

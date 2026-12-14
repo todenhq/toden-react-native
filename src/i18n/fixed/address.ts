@@ -62,7 +62,9 @@ export const ADDRESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'address.pin.detailsAdded.other': '{count} details added',
   'address.review.directionsQuoted': '“{directions}”',
   // The edit-details sheet (screens/address/DetailsSheet*.tsx).
-  'address.details.hint.required': 'Correct anything the map got wrong. Fields marked * are required.',
+  // Some fields are required. No field has an asterisk: the ones that may be
+  // left empty carry the "Optional" pill (user decision 2026-12-11).
+  'address.details.hint.required': 'Correct anything the map got wrong. Fields marked Optional can be left empty.',
   'address.details.streetSection': 'Street and building',
   'address.details.number': 'Number',
   'address.details.number.placeholder': 'e.g. 11',
@@ -73,9 +75,7 @@ export const ADDRESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'address.details.building': 'Building name',
   'address.details.building.placeholder': 'e.g. Sunrise Villa',
   'address.details.directions': 'Directions to this address',
-  'address.details.directions.optional': 'Directions to this address (optional)',
   'address.details.directions.business': 'Directions to the entrance',
-  'address.details.directions.business.optional': 'Directions to the entrance (optional)',
   'address.details.directions.placeholder': 'e.g. black gate opposite the kiosk, second building after the junction',
   'address.details.areaSection': 'Area and region',
   'address.details.neighbourhood': 'Neighbourhood',
@@ -210,8 +210,9 @@ export const ADDRESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'supportingDocuments.error.uploadNamed': 'We could not upload {document}. Please try again.',
   'supportingDocuments.sourceSheet.title': 'Upload your document',
   'supportingDocuments.intro.required.all': 'We need all {total} of these documents to continue. Upload one for each item below.',
+  // Some documents are required; no asterisks, the others carry the "Optional" pill (2026-12-11).
   'supportingDocuments.intro.mixed':
-    'We need {required} of these {total} documents to continue, marked with *. Upload the others if you have them.',
+    'We need {required} of these {total} documents to continue. Upload the ones marked Optional if you have them.',
   // "a or b" and "a, b, or c" where the engine cannot join a list itself
   // (lib/poa-subtypes.ts joinWithOr).
   'proofOfAddress.list.or.two': '{first} or {second}',

@@ -43,6 +43,9 @@ import { ReadyPrimer } from '../components/ReadyPrimer';
 import { READY_LIVENESS, READY_LIVENESS_PASSIVE } from '../components/readyPrimerContent';
 import { detectFaceOnFrame } from '../liveness/visionCameraFaceDetector';
 import { buildLivenessIntegrity } from '../liveness/integritySignals';
+import { faceCameraIntegrity } from '../lib/capture-cameras';
+import { cameraWireName } from '../lib/camera-choice';
+import { SYSTEM_NAMES_CAMERAS, useNoteCamera } from '../components/viewfinder/useNoteCamera';
 import { DEFAULT_LIVENESS_CONFIG } from '../liveness/types';
 import type { PlanRequest } from '../liveness/directionPlan';
 import { livenessProgress } from '../lib/captureRing';
@@ -72,7 +75,6 @@ import { selfieRetakeAdvice } from '../lib/selfieCaptureCheck';
 import { showsSelfieReview } from '../config/biometricOptions';
 import { useLiveness, type SelfieChoice } from '../liveness/useLiveness';
 import type { SelfieShot } from '../lib/selfie-candidates';
-import type { SelfieScene } from '../lib/selfie-review';
 import { useSelfieStills } from './liveness/useSelfieStills';
 import { GesturePreview } from './liveness/GesturePreview';
 import type { LivenessFaceData } from '../liveness/types';
@@ -132,6 +134,8 @@ export function LivenessStep(): React.ReactElement {
     [cameraDevices, frontCamera],
   );
   const { hasPermission, requestPermission } = useCameraPermission();
+  // The face camera's name, for the selfie and recording uploads (lib/capture-cameras.ts).
+  useNoteCamera('face', device);
 
   // v5 capture is via output objects attached to <Camera outputs={[...]}> —
   // there is no camera ref / takePhoto(). Selfie → photoOutput.capturePhotoToFile;
@@ -255,7 +259,11 @@ export function LivenessStep(): React.ReactElement {
   // never a gate: see lib/selfie-sharpness.
   const [softSelfieUri, setSoftSelfieUri] = useState<string | null>(null);
   // The still the selfie was cut from, for the review (lib/selfie-review.ts).
-  const [selfieScene, setSelfieScene] = useState<{ forUri: string; scene: SelfieScene } | null>(null);
+  // In the STORE beside the selfie, so a return to the finished step draws
+  // the same scene: held here it died with the step, and "Selfie already
+  // taken" showed the photo in the window over a plain screen (2026-12-12).
+  const selfieScene = useFlowState((s) => s.selfieScene);
+  const setSelfieScene = useFlowState((s) => s.setSelfieScene);
 
   // A stored selfie with no uploaded mediaId is an interrupted upload (failed,
   // or the user left mid-flight): resume it once on mount. Idempotent — with a
@@ -339,6 +347,14 @@ export function LivenessStep(): React.ReactElement {
       }
       // Cut to the standard selfie frame (lib/selfie-pick.ts).
       const { uri: compressed, scene, depthUri } = await stills.finalSelfie(choice);
+      // A live photo is taken after the frame that fired the shutter: it is
+      // the selfie only if the face stayed through the gate while it was
+      // taken. Otherwise back to the gate, never uploaded (user report
+      // 2026-12-12, a face moved away as the shutter fired).
+      if (!liveness.stillConfirmed()) {
+        liveness.retakeStill();
+        return;
+      }
       // The still it was cut from, for the review: held beside the selfie it
       // belongs to, so a restored or retaken selfie never shows another's.
       setSelfieScene(scene ? { forUri: compressed, scene } : null);
@@ -350,6 +366,12 @@ export function LivenessStep(): React.ReactElement {
       });
       // Recorded at capture, not at submit: by then the liveness hook is gone
       // and its flash result with it.
+      // The camera the face check used, and the phone's own front camera it
+      // is expected to be (lib/capture-cameras.ts). The Face ID camera is that
+      // front camera under another iOS name ("Front TrueDepth Camera"), so it
+      // is its own expected camera rather than a mismatch.
+      const expectedFace = device?.position === 'front' ? device : frontCamera;
+      const camera = faceCameraIntegrity(cameraWireName(device, SYSTEM_NAMES_CAMERAS), cameraWireName(expectedFace, SYSTEM_NAMES_CAMERAS));
       setCaptureIntegrity({
         liveness: buildLivenessIntegrity(
           liveness.effectiveMode,
@@ -359,6 +381,7 @@ export function LivenessStep(): React.ReactElement {
           liveness.promptTimes(),
           liveness.directionPlanId(),
         ),
+        ...(camera ? { camera } : {}),
       });
       liveness.markComplete();
       // Stop the liveness video (best-effort) and start the eager upload. The
@@ -371,7 +394,7 @@ export function LivenessStep(): React.ReactElement {
     } catch {
       liveness.reset();
     }
-  }, [device, liveness, uploadSelfieAndVideo, stills, videoRecorder, setCaptureIntegrity, config.livenessMode]);
+  }, [device, frontCamera, liveness, uploadSelfieAndVideo, stills, videoRecorder, setCaptureIntegrity, config.livenessMode]);
 
   useEffect(() => {
     captureRef.current = (choice) => void handleCapture(choice);
@@ -443,7 +466,7 @@ export function LivenessStep(): React.ReactElement {
   // to it, or resumed a session past it. It then says so and offers Continue;
   // it never hands forward by itself and never runs the check again.
   const arrivedDone = useRef(Boolean(selfieUri) || Boolean(selfieIdRef.current)).current;
-  useSelfieAutoAdvance({
+  const selfiePassed = useSelfieAutoAdvance({
     enabled: !selfieReview && !arrivedDone,
     // A fresh capture waits for its selfie check and stops for a retake it asks
     // for; a restored selfie (no local file) was checked when it was taken.
@@ -452,6 +475,8 @@ export function LivenessStep(): React.ReactElement {
       !holdingForClose &&
       !uploadError,
     onAdvance: nextStep,
+    // A fresh selfie that passed shows the tick on "Checking your selfie" first.
+    holdPassed: !!selfieUri,
   });
   // The live camera is what this render shows: past the "I'm ready" primer,
   // the permission primer and the model, not failed, not yet on the review.
@@ -477,7 +502,7 @@ export function LivenessStep(): React.ReactElement {
     !uploadError &&
     !arrivedDone &&
     !checkAdvice &&
-    (checkPending || selfieCheck === 'idle');
+    (checkPending || selfieCheck === 'idle' || selfiePassed);
   useLivenessCameraOn(cameraOnScreen, checkingSelfie);
 
   // ── Taking the whole sheet ─────────────────────────────────────────────────
@@ -696,7 +721,7 @@ export function LivenessStep(): React.ReactElement {
       // A fresh selfie is still being uploaded or checked: said so, as the
       // document step says while its photo is checked. Then the hand-over.
       if (checkingSelfie) {
-        return <SelfieChecking retryInfo={upload.retryInfo} />;
+        return <SelfieChecking retryInfo={upload.retryInfo} passed={selfiePassed} />;
       }
       return <LivenessHandover />;
     }
@@ -727,12 +752,18 @@ export function LivenessStep(): React.ReactElement {
       return handedOver ? (
         <OwnTheme>
           <LivenessReview selfieUri={selfieUri} scene={scene} {...review} />
+          {upload.uploadErrorSheet}
         </OwnTheme>
       ) : (
         <View />
       );
     }
-    return <LivenessComplete selfieUri={selfieUri} {...review} />;
+    return (
+      <>
+        <LivenessComplete selfieUri={selfieUri} {...review} />
+        {upload.uploadErrorSheet}
+      </>
+    );
   }
 
   // ── Error states ────────────────────────────────────────────────────────────

@@ -73,7 +73,9 @@ export const BUSINESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'business.details.invalidRegistrationNumber': 'Enter a valid registration number.',
   'business.details.invalidTin': 'Enter a valid tin.',
   'business.details.namePlaceholder': 'Enter the registered business name',
-  'business.labelOptional': '{label} (optional)',
+  // The pill beside an optional field's label on every input in the SDK
+  // (components/UiField.tsx OptionalTag); the web SDK's key and words.
+  'business.optional': 'Optional',
 
   // The details step (screens/BusinessDetailsStep.tsx).
   'business.search.refused': 'Search by name is not available for this verification. Enter the registration number.',
@@ -84,6 +86,9 @@ export const BUSINESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'business.error.invalidEmail': 'Enter a valid email address.',
   'business.check.notFoundTitle': 'We could not find this business on the register',
   'business.check.notFoundBody': 'Check the registration number and try again.',
+  'business.check.registerGapTitle': 'We could not find this business on the register',
+  'business.check.registerGapBody':
+    "You can still continue. Enter your company's details as they appear on its incorporation documents.",
   'business.check.limitTitle': 'We have stopped looking this up for now',
   'business.check.limitBody':
     'This application has searched the register several times. Check the registration number is right; your details will still be verified when you submit.',
@@ -91,7 +96,6 @@ export const BUSINESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'business.check.unavailableBody': 'You can continue, and we will check it shortly.',
 
   // Company information (screens/CompanyInfoFields.tsx).
-  'business.labelRequired': '{label} *',
   'business.companyInfo.address.label': 'Registered address',
   'business.companyInfo.address.placeholder': 'e.g. 12 Marina Road, Lagos',
   'business.companyInfo.email.label': 'Business email',
@@ -107,12 +111,13 @@ export const BUSINESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'business.companyInfo.vatNumber.placeholder': 'e.g. NG123456789',
   'business.companyInfo.companyType.label': 'Company type',
   'business.companyInfo.companyType.placeholder': 'e.g. Private Limited Company',
+  'business.companyInfo.companyType.other': 'Other type',
   'business.companyInfo.natureOfBusiness.label': 'Nature of business',
   'business.companyInfo.natureOfBusiness.placeholder': 'What the company does',
   'business.error.invalidWebsite': 'Enter a valid website, for example company.com',
 
   // Search by company name (screens/BusinessSearch.tsx, BusinessSearchResults.tsx).
-  'business.search.placeholder': 'Search by company name',
+  'business.search.placeholder': 'Search by business name or registration number',
   'business.search.button': 'Search',
   'business.search.searching': 'Searching…',
   'business.search.noResults':
@@ -132,7 +137,11 @@ export const BUSINESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'business.details.pickedNamePending': 'We will confirm the name with the register',
   'business.details.change': 'Change',
   'business.search.regionLabel': 'State or region of registration',
+  'business.search.regionHint':
+    'Companies here are registered by state or region, not nationally. Choose the one your company was registered in so we check the right register.',
   'business.search.regionSheetTitle': 'State or region',
+  'business.search.regionNotListed': "My state or region isn't listed",
+  'business.search.regionFederalHint': 'Federally incorporated? Choose {name}.',
 
   // The Sandbox test result control (screens/BusinessSandboxToggle.tsx).
   'business.sandbox.label': 'Test result',
@@ -245,7 +254,9 @@ export const BUSINESS_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'keyPeople.form.country.hintPerson': '(where their ID was issued)',
   'keyPeople.form.owners.toggle': 'Add the people who own it',
   'keyPeople.form.email.label': 'Email',
-  'keyPeople.form.email.labelOptionalPerson': 'Email (optional, used to send their verification link)',
+  // Under a person's optional email, now that the label is plain with the
+  // "Optional" pill (user decision 2026-12-11).
+  'keyPeople.form.email.hintPerson': 'Used to send their verification link.',
   'keyPeople.form.email.placeholder': 'name@company.com',
   'keyPeople.form.email.invalid': 'Enter a valid email address.',
   'keyPeople.form.email.requiredHint': 'Required: this is how they receive their own verification link.',

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -22,6 +22,16 @@ import { GlassIconButton } from '../GlassIconButton';
 import { UiText } from '../Typography';
 import { FlowDirection } from '../../i18n/FlowLanguageRoot';
 import { useText } from '../../i18n/useText';
+import {
+  SHEET_BAR_FADE_MS,
+  SheetChromeContext,
+  SheetScrollView,
+  sheetBarTargets,
+  sheetTitleCollapsed,
+  useSheetTitle,
+  type SheetChrome,
+  type SheetLargeTitle,
+} from './sheetChrome';
 
 // ---------------------------------------------------------------------------
 // FloatingSheet — the shell every bottom sheet in the SDK sits in.
@@ -66,6 +76,9 @@ const SHEET_RADIUS = screenRadius > 0 ? Math.max(screenRadius - FLOAT_GAP, 16) :
  */
 const CLOSE_INSET = Math.max(14, Math.round(SHEET_RADIUS * 0.42));
 
+/** The close's distance from the panel's top, as the bar draws it. */
+const CLOSE_TOP = Math.min(16, Math.max(6, CLOSE_INSET - 6));
+
 /** How far down a drag must travel before release dismisses instead of springing back. */
 const DISMISS_DISTANCE = 90;
 /** A flick dismisses at any distance — velocity is intent, distance is only evidence of it. */
@@ -100,6 +113,13 @@ export interface FloatingSheetProps {
    *  its own style (user). */
   classicHeader?: boolean;
   /**
+   * Wrap the children in the sheet's one scroll view under the pinned bar
+   * (SheetScrollView). On by default; a sheet whose list scrolls itself (a
+   * classic header's FlatList) or that keeps a footer at its foot passes
+   * false and uses SheetScrollView for the part that scrolls.
+   */
+  scroll?: boolean;
+  /**
    * Fires once the modal has finished going away (iOS only, from `Modal`).
    *
    * Needed by callers that must wait for THIS sheet to be gone before opening
@@ -121,6 +141,7 @@ export function FloatingSheet({
   title,
   description,
   classicHeader = false,
+  scroll = !classicHeader,
 }: FloatingSheetProps): React.ReactElement {
   const { colors, mode } = useTheme();
   const t = useText();
@@ -130,6 +151,48 @@ export function FloatingSheet({
   const reduceMotion = useReduceMotion();
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
+
+  // The pinned bar's compact title and hairline (sheetChrome.tsx): shown once
+  // the large title has scrolled under the bar, hidden again on the way back.
+  const [compactTitle, setCompactTitle] = useState(title && !classicHeader ? title : '');
+  const [collapsed, setCollapsed] = useState(false);
+  const collapsedRef = useRef(false);
+  const titleBottomRef = useRef<number | null>(null);
+  const scrollYRef = useRef(0);
+  const contentRef = useRef<View | null>(null);
+  const collapseAnim = useRef(new Animated.Value(0));
+  const updateCollapsed = useCallback(() => {
+    const next = sheetTitleCollapsed(scrollYRef.current, titleBottomRef.current);
+    if (next === collapsedRef.current) return;
+    collapsedRef.current = next;
+    setCollapsed(next);
+  }, []);
+  useEffect(() => {
+    const { opacity } = sheetBarTargets(collapsed);
+    // Reduced motion: an instant swap.
+    if (reduceMotion) {
+      collapseAnim.current.setValue(opacity);
+      return;
+    }
+    Animated.timing(collapseAnim.current, {
+      toValue: opacity,
+      duration: SHEET_BAR_FADE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [collapsed, reduceMotion]);
+  // A reopened sheet starts at the top, expanded.
+  useEffect(() => {
+    if (!visible) return;
+    scrollYRef.current = 0;
+    collapsedRef.current = false;
+    setCollapsed(false);
+    collapseAnim.current.setValue(0);
+  }, [visible]);
+  const largeTitle: SheetLargeTitle | null = useMemo(
+    () => (title && !classicHeader ? { title, description } : null),
+    [title, description, classicHeader],
+  );
   // Each opening slides on a value of its OWN.
   //
   // One value kept for the sheet's whole life left a reopened sheet stuck off
@@ -234,6 +297,25 @@ export function FloatingSheet({
     marginBottom: bottomOffset > 0 ? bottomOffset + FLOAT_GAP : FLOAT_GAP,
   };
 
+  const chrome: SheetChrome = useMemo(
+    () => ({
+      onScroll: (e) => {
+        scrollYRef.current = e.nativeEvent.contentOffset.y;
+        updateCollapsed();
+      },
+      setTitle: (text, bottom) => {
+        titleBottomRef.current = bottom;
+        setCompactTitle(text);
+        updateCollapsed();
+      },
+      contentRef,
+      largeTitle,
+      renderLargeTitle: (large, inset) => <LargeTitle title={large} inset={inset} />,
+    }),
+    [largeTitle, updateCollapsed],
+  );
+  const barMotion = sheetBarTargets(true);
+
   return (
     <Modal
       visible={visible}
@@ -275,11 +357,13 @@ export function FloatingSheet({
               overflow: 'hidden',
             }}
           >
-            {/* The drag lives on the header, NOT the whole panel: bodies here
-                scroll, and a panel-wide responder fights the list for every
-                downward swipe. */}
+            {/* The pinned bar (user, 2026-12-12): the handle and the close,
+                never scrolled. The drag lives on the bar, NOT the whole panel:
+                bodies here scroll, and a panel-wide responder fights the list
+                for every downward swipe. */}
             {title && classicHeader ? (
-              // The header as it was, for the select (user, 2026-12-02).
+              // The header as it was, for the select (user, 2026-12-02): its
+              // small title stays in the bar beside the close.
               <View {...pan.panHandlers} style={{ paddingStart: spacing.md + 4, paddingEnd: CLOSE_INSET, paddingBottom: spacing.sm }}>
                 <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 2.5, marginTop: 8, backgroundColor: colors.border }} />
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 6 }}>
@@ -296,30 +380,10 @@ export function FloatingSheet({
                   <GlassIconButton icon="close" onPress={dismiss} size={32} iconSize={18} accessibilityLabel={closeLabel} />
                 </View>
               </View>
-            ) : title ? (
-              // The titled header: the handle on top, then the title (and
-              // its line) beside the close button, one row.
-              // Drawn as the chip intro's title is (2026-12-02): the larger
-              // heading and its line in the softer text, with room under them.
-              <View {...pan.panHandlers} style={{ paddingStart: spacing.lg, paddingEnd: CLOSE_INSET, paddingBottom: spacing.md }}>
-                <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 2.5, marginTop: 8, backgroundColor: colors.border }} />
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 10 }}>
-                  <View style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
-                    <UiText variant="heading2" accessibilityRole="header">
-                      {title}
-                    </UiText>
-                    {description ? (
-                      <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>
-                        {description}
-                      </UiText>
-                    ) : null}
-                  </View>
-                  <GlassIconButton icon="close" onPress={dismiss} size={32} iconSize={18} accessibilityLabel={closeLabel} />
-                </View>
-              </View>
             ) : (
               <View
                 {...pan.panHandlers}
+                testID="sheet-bar"
                 style={{
                   flexDirection: 'row',
                   // TOP, not centre. Centred, the handle sits against the
@@ -331,6 +395,7 @@ export function FloatingSheet({
                   // Radius-proportional (CLOSE_INSET): deep concentric corners
                   // need the button further from the edges than shallow ones.
                   paddingHorizontal: CLOSE_INSET,
+                  paddingBottom: spacing.sm,
                 }}
               >
                 <View style={{ flex: 1 }} />
@@ -351,7 +416,7 @@ export function FloatingSheet({
                   style={{
                     flex: 1,
                     alignItems: 'flex-end',
-                    marginTop: Math.min(16, Math.max(6, CLOSE_INSET - 6)),
+                    marginTop: CLOSE_TOP,
                   }}
                 >
                   <GlassIconButton
@@ -362,12 +427,93 @@ export function FloatingSheet({
                     accessibilityLabel={closeLabel}
                   />
                 </View>
+                {/* The compact title: the large title's name once it has
+                    scrolled under the bar. Hidden from screen readers, so the
+                    title is not read twice; the large title stays the header. */}
+                <Animated.View
+                  pointerEvents="none"
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  testID="sheet-compact-title"
+                  style={{
+                    position: 'absolute',
+                    top: CLOSE_TOP,
+                    height: 32,
+                    start: CLOSE_INSET + 40,
+                    end: CLOSE_INSET + 40,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: collapseAnim.current,
+                    transform: [
+                      {
+                        translateY: collapseAnim.current.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [sheetBarTargets(false).translateY, barMotion.translateY],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <UiText variant="bodyMedium" numberOfLines={1} color={colors.textDark} style={{ fontWeight: '600' }}>
+                    {compactTitle}
+                  </UiText>
+                </Animated.View>
+                {/* The hairline under the bar, only while collapsed. */}
+                <Animated.View
+                  pointerEvents="none"
+                  testID="sheet-hairline"
+                  style={{
+                    position: 'absolute',
+                    start: 0,
+                    end: 0,
+                    bottom: 0,
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: colors.border,
+                    opacity: collapseAnim.current,
+                  }}
+                />
               </View>
             )}
-            {fill ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : children}
+            <SheetChromeContext.Provider value={chrome}>
+              {scroll ? (
+                // The sheet's one scroll view, under the bar: the hero, the
+                // large title and its line scroll with the body.
+                <SheetScrollView style={{ flexGrow: 0, flexShrink: 1 }} titleInset={spacing.lg}>
+                  {children}
+                </SheetScrollView>
+              ) : fill ? (
+                <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
+              ) : (
+                children
+              )}
+            </SheetChromeContext.Provider>
           </View>
         </Animated.View>
       </FlowDirection>
     </Modal>
+  );
+}
+
+/**
+ * A titled sheet's large title, at the top of its scrolling body (user,
+ * 2026-12-12): the larger heading and its line in the softer text (the chip
+ * intro's title, 2026-12-02). It tells the bar where it ends, so its compact
+ * copy shows in the bar once it has scrolled away.
+ */
+function LargeTitle({ title, inset }: { title: SheetLargeTitle; inset: number }): React.ReactElement {
+  const { colors } = useTheme();
+  const measure = useSheetTitle(title.title);
+  return (
+    <View style={{ paddingHorizontal: inset, paddingTop: 2, paddingBottom: spacing.md }}>
+      <UiText variant="heading2" accessibilityRole="header" {...measure}>
+        {title.title}
+      </UiText>
+      {title.description ? (
+        <UiText variant="bodyMedium" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>
+          {title.description}
+        </UiText>
+      ) : null}
+    </View>
   );
 }

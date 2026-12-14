@@ -145,7 +145,7 @@ describe('the step', () => {
     const parts = read('screens/ProofOfAddressParts.tsx');
     expect(parts).toContain("backgroundColor: primary ? colors.primary : colors.surfaceSoft");
     expect(parts).toContain('tapHaptic();');
-    expect(read('screens/PoaUploadedCard.tsx')).toContain('borderTopWidth: StyleSheet.hairlineWidth');
+    expect(read('components/UploadedDocumentCard.tsx')).toContain('borderTopWidth: StyleSheet.hairlineWidth');
   });
 
   // On every row, as a small tinted chip (user, 2026-12-02).

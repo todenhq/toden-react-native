@@ -1,5 +1,5 @@
 import type { MyazaDeviceIntel } from '../specs/MyazaDeviceIntel.nitro';
-import { collectAttestation, type ChallengeApi } from '../services/device-intel/attestation';
+import { collectAttestation, warmPlayIntegrity, type ChallengeApi } from '../services/device-intel/attestation';
 import { classifyIntegrity, collectIntegrity } from '../services/device-intel/integrity';
 import { collectStableId } from '../services/device-intel/ids';
 import { setDeviceIntelNativeForTests } from '../services/device-intel/native';
@@ -22,6 +22,7 @@ function fakeNative(over: Partial<MyazaDeviceIntel> = {}): MyazaDeviceIntel {
     appAttestAttestNewKey: async () => ({ keyId: 'new-key', attestation: 'ATT' }),
     appAttestAssert: async () => 'ASSERT',
     playIntegrityToken: async () => 'PI-TOKEN',
+    playIntegrityWarm: () => undefined,
     ...over,
   } as MyazaDeviceIntel;
 }
@@ -94,6 +95,29 @@ describe('collectAttestation — iOS App Attest', () => {
     expect(out).toEqual({ platform: 'ios', kind: 'app_attest', challengeId: 'ch_1', keyId: 'kept', assertion: 'ASSERT' });
   });
 
+  it('attests a fresh key over the same challenge when the stored key can no longer assert', async () => {
+    const attestNew = jest.fn(async () => ({ keyId: 'replacement', attestation: 'NEW' }));
+    setDeviceIntelNativeForTests(fakeNative({
+      appAttestKeyId: () => 'stale',
+      appAttestAssert: async () => { throw new Error('app_attest_key_unusable'); },
+      appAttestAttestNewKey: attestNew,
+    }));
+    const out = await collectAttestation({ api: challengeApi(false), platform: 'ios' });
+    expect(attestNew).toHaveBeenCalledWith('AAAA');
+    expect(out).toEqual({ platform: 'ios', kind: 'app_attest', challengeId: 'ch_1', keyId: 'replacement', attestation: 'NEW' });
+  });
+
+  it('omits on any other assertion failure, keeping the key', async () => {
+    const attestNew = jest.fn(async () => ({ keyId: 'replacement', attestation: 'NEW' }));
+    setDeviceIntelNativeForTests(fakeNative({
+      appAttestKeyId: () => 'kept',
+      appAttestAssert: async () => { throw new Error('service unavailable'); },
+      appAttestAttestNewKey: attestNew,
+    }));
+    expect(await collectAttestation({ api: challengeApi(false), platform: 'ios' })).toBeUndefined();
+    expect(attestNew).not.toHaveBeenCalled();
+  });
+
   it('attests a NEW key when the server does not know the stored one', async () => {
     setDeviceIntelNativeForTests(fakeNative({ appAttestKeyId: () => 'unknown-to-server' }));
     const out = await collectAttestation({ api: challengeApi(true), platform: 'ios' });
@@ -129,6 +153,25 @@ describe('collectAttestation — Android Play Integrity', () => {
     expect(api.deviceChallenge.mock.calls[0][0]).toEqual({ platform: 'android' });
     expect(token).toHaveBeenCalledWith('123456', 'AAAA');
     expect(out).toEqual({ platform: 'android', kind: 'play_integrity', challengeId: 'ch_1', token: 'PI-TOKEN' });
+  });
+});
+
+describe('warmPlayIntegrity — prepared when the config names the project', () => {
+  it('starts preparing on Android for the served project, trimmed', () => {
+    const warm = jest.fn();
+    setDeviceIntelNativeForTests(fakeNative({ playIntegrityWarm: warm }));
+    warmPlayIntegrity('android', ' 123456 ');
+    expect(warm).toHaveBeenCalledWith('123456');
+  });
+
+  it('does nothing on iOS, without a project, or without the native module, and never throws', () => {
+    const warm = jest.fn();
+    setDeviceIntelNativeForTests(fakeNative({ playIntegrityWarm: warm }));
+    warmPlayIntegrity('ios', '123456');
+    for (const project of [undefined, null, '', '  ']) warmPlayIntegrity('android', project);
+    expect(warm).not.toHaveBeenCalled();
+    setDeviceIntelNativeForTests(fakeNative({ playIntegrityWarm: () => { throw new Error('native gone'); } }));
+    expect(() => warmPlayIntegrity('android', '123456')).not.toThrow();
   });
 });
 

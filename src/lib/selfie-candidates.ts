@@ -59,6 +59,8 @@ export class SelfieCandidates {
   private shots = 0;
   private lastShot = -Infinity;
   private lastVerdict: SelfieVerdict | null = null;
+  /** A frame failed the selfie gate while the still in flight was taken. */
+  private strayed = false;
   private readonly angleZero: SelfieAngleZero;
   private readonly steadiness = new SelfieSteadiness();
 
@@ -83,6 +85,7 @@ export class SelfieCandidates {
     this.held = null;
     this.bestFrame = 0;
     this.inFlight = false;
+    this.strayed = false;
     this.lastVerdict = null;
     this.angleZero.clear();
     this.steadiness.clear();
@@ -121,6 +124,16 @@ export class SelfieCandidates {
   }
 
   /**
+   * Whether the latest frame passed the selfie gate (placed in the window, the
+   * whole face in the picture, one face, and could be the selfie). A still is
+   * taken after the frame that asked for it, so it is kept only if no frame
+   * failed the gate while it was being taken (user report 2026-12-12).
+   */
+  note(passed: boolean): void {
+    if (this.inFlight && !passed) this.strayed = true;
+  }
+
+  /**
    * Whether to take a still for a frame just scored: it was the best so far,
    * better than the still held by a margin, and the ration allows one now.
    * Starts the shot when it says yes.
@@ -130,6 +143,7 @@ export class SelfieCandidates {
     if (this.shots >= MAX_RUN_SHOTS || now - this.lastShot < RUN_SHOT_GAP_MS) return null;
     if (this.held && score < this.held.score + BETTER_BY) return null;
     this.inFlight = true;
+    this.strayed = false;
     this.shots += 1;
     this.lastShot = now;
     return { generation: this.generation, score };
@@ -137,12 +151,13 @@ export class SelfieCandidates {
 
   /**
    * A still landed (or failed: `uri` null). Kept when it belongs to this run,
-   * the face still qualified when it landed, and it beats the one held.
+   * no frame failed the selfie gate while it was taken, the face still
+   * qualified when it landed, and it beats the one held.
    */
   land(shot: SelfieShot, uri: string | null, face: StillFace | null): boolean {
     if (shot.generation !== this.generation) return false;
     this.inFlight = false;
-    if (!uri) return false;
+    if (!uri || this.strayed) return false;
     if (this.lastVerdict !== 'kept' && this.lastVerdict !== 'worse') return false;
     if (this.held && this.held.score >= shot.score) return false;
     this.held = { uri, score: shot.score, face };

@@ -74,10 +74,14 @@ export type IconName =
   | 'contact'
   | 'passport'
   | 'camera'
+  // the document camera's "Select camera" button (viewfinder/CameraChooser.tsx)
+  | 'switch-camera'
   | 'mic'
   | 'camera-off'
   | 'video-off'
   | 'upload'
+  // the upload error sheet (components/UploadErrorSheet.tsx)
+  | 'wifi-off'
   | 'x'
   // address collection (map picker + the presence milestone track)
   | 'map-pin'

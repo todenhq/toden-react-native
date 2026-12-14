@@ -5,6 +5,7 @@ import { poaKindDays } from '../lib/poa-subtypes';
 import { documentCaptureMethods } from '../config/documentCaptureMethods';
 import { contactCodeLength, contactMeta, type ContactChallenge } from '../config/contact';
 import { isScopedBusiness } from '../lib/scope';
+import { whatsappOffered } from '../config/whatsapp-optin';
 import { addressBookMeta, addressStepMeta } from '../screens/address';
 import { resolveSupportingDocuments, verifiedIdsFor } from '../config/supportingDocuments';
 import {
@@ -130,17 +131,26 @@ export function stepHeaderMeta(
           ? { title: t('bankAccount.title.business'), description: t('bankAccount.description.business') }
           : { title: t('bankAccount.title'), description: t('bankAccount.description') };
       case 'email-verification':
-        return contactMeta('email', {
-          codeLength: contactCodeLength(config.emailVerification),
-          challenge: contactChallenge,
-          alphanumeric: config.emailVerification?.alphanumericCode === true,
-        }, t, scopedBusiness);
+        // The step's own content carries the line under its title (the entry and code screens), so
+        // the header has the title alone and never says it twice.
+        return {
+          ...contactMeta('email', {
+            codeLength: contactCodeLength(config.emailVerification),
+            challenge: contactChallenge,
+            alphanumeric: config.emailVerification?.alphanumericCode === true,
+          }, t, scopedBusiness),
+          description: null,
+        };
       case 'phone-verification':
-        return contactMeta('phone', {
-          codeLength: contactCodeLength(config.phoneVerification),
-          challenge: contactChallenge,
-          alphanumeric: config.phoneVerification?.alphanumericCode === true,
-        }, t, scopedBusiness);
+        return {
+          ...contactMeta('phone', {
+            codeLength: contactCodeLength(config.phoneVerification),
+            challenge: contactChallenge,
+            alphanumeric: config.phoneVerification?.alphanumericCode === true,
+            whatsappOffered: whatsappOffered(config.phoneVerification, contactChallenge?.country),
+          }, t, scopedBusiness),
+          description: null,
+        };
       case 'proof-of-address': {
         // Word the ask by the rule the server will judge THIS document under:
         // the picked kind, else the first the country offers (what the screen

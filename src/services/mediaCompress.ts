@@ -13,6 +13,7 @@ import {
 } from '../config/captureSettings';
 import { serialQueue, shrinkVideo, type VideoTranscodeStep } from '../lib/videoShrink';
 import type { PhotoPreparers } from './pickedPhoto';
+import { readFileMetadata, rememberFileMetadata } from '../lib/file-metadata';
 import { cardCropRect, cornerCropRect, guideCropRect, type CropRect } from './cardCrop';
 import { selfieFrameInStill, selfieOutputWidth, type StillFace } from '../lib/selfie-pick';
 import type { DocumentQuad } from '../capture/documentCorners';
@@ -261,6 +262,11 @@ export function fileSizeOf(uri: string): number | null {
 export const documentPhotoPreparers: PhotoPreparers = {
   compress: compressDocumentImage,
   sizeOf: fileSizeOf,
+  // The original's own details, read while it is shrunk, kept with the file sent.
+  keepDetails: (photo, sentUri) => {
+    const details = readFileMetadata({ uri: photo.uri, mimeType: photo.mimeType, size: photo.fileSize, name: photo.fileName, exif: photo.exif });
+    void sentUri.then((uri) => rememberFileMetadata(uri, details));
+  },
 };
 
 /** Compress a selfie still (moderate). Returns a new file URI. */

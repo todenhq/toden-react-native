@@ -24,6 +24,8 @@ import type { NfcReadStage } from '../emrtd';
 import type { MrzScan } from '../mrz/parse';
 import { useText } from '../i18n/useText';
 import { useFlowLanguage } from '../i18n/useFlowLanguage';
+import { chipReadMocked } from '../lib/testResult';
+import { MockedChipRead } from './nfc/MockedChipRead';
 
 // ---------------------------------------------------------------------------
 // Reading the passport's chip.
@@ -53,7 +55,18 @@ type Phase = 'idle' | 'reading' | 'done' | 'failed';
 // never will. Once revealed it stays.
 const SKIP_REVEAL_MS = 15_000;
 
+/**
+ * The chip step. Where the read is mocked (Sandbox, or Development with a test
+ * result picked; lib/testResult.ts chipReadMocked) it plays a successful read
+ * without touching the reader (nfc/MockedChipRead.tsx); everywhere else it
+ * reads the chip for real, exactly as before.
+ */
 export function NfcStep(): React.ReactElement {
+  const mocked = useFlowState((s) => chipReadMocked(s.serverConfig, s.testOutcome));
+  return mocked ? <MockedChipRead /> : <ChipReadStep />;
+}
+
+function ChipReadStep(): React.ReactElement {
   const config = useVerificationConfig();
   const store = useVerificationStore();
   const { colors } = useTheme();

@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import { spacing } from '../config/theme';
 import { FloatingSheet } from '../components/glass/FloatingSheet';
-import { SHEET_BODY, SheetIntro, SheetNote } from '../components/SheetParts';
+import { SheetBody, SheetIntro, SheetNote } from '../components/SheetParts';
 import { UiButton } from '../components/UiButton';
 import { useText } from '../i18n/useText';
 
@@ -35,7 +35,7 @@ export function KeepLinksSheet({
   return (
     <FloatingSheet visible={open} onClose={onClose}>
       {/* The chip intro's opening and note (2026-12-02). */}
-      <View style={SHEET_BODY}>
+      <SheetBody>
         <SheetIntro icon="globe" title={t('result.keepLinks.title')} />
         <View style={{ height: spacing.md }} />
         <SheetNote
@@ -62,7 +62,7 @@ export function KeepLinksSheet({
           />
           <UiButton label={t('result.keepLinks.done')} variant="ghost" onPress={onDone} />
         </View>
-      </View>
+      </SheetBody>
     </FloatingSheet>
   );
 }

@@ -13,6 +13,7 @@ import * as Speech from 'expo-speech';
 
 import { primaryLanguage, resolveVoiceGuidance } from '../config/voiceGuidance';
 import type { VoiceGuidanceOption } from '../types/config';
+import type { LivenessPhase } from './types';
 import { VoiceClips } from './voiceClips';
 import { voiceApplicant } from './voiceApplicant';
 
@@ -90,6 +91,8 @@ export class LivenessSpeaker {
   private readonly guidance: ReturnType<typeof resolveVoiceGuidance>;
   private deviceVoice: string | undefined;
   private clips: VoiceClips | null = null;
+  /** The server `clips` load from. */
+  private clipServer: string | undefined;
   private recordsAudio: boolean | null = null;
   private lastSpoken: string | null = null;
   private spokeBefore = false;
@@ -97,6 +100,14 @@ export class LivenessSpeaker {
   private speakingText: string | null = null;
   /** The latest phrase waiting for its turn. */
   private waitingText: string | null = null;
+  /**
+   * The phrase being said has started to sound (its clip plays, or the device
+   * speaks it), and has not ended yet. False while it waits for its clip and
+   * during the pause after it.
+   */
+  private sounding = false;
+  /** The step has gone (finish): nothing new is said, and the player goes once the last phrase ends. */
+  private closing = false;
   /** Counts phrases, so a late end event from an earlier one is ignored. */
   private turn = 0;
   /** The pause after a phrase, or the watchdog that ends a phrase whose end never came. */
@@ -155,7 +166,11 @@ export class LivenessSpeaker {
    * the device voice.
    */
   prepareVoice(server: string | undefined, person: { country?: string | null; userId?: string | null } = {}): void {
-    if (!this.enabled || this.guidance.deviceVoice || !server || this.clips) return;
+    if (!this.enabled || this.guidance.deviceVoice || !server || this.closing) return;
+    if (this.clips && this.clipServer === server) return;
+    // Another server's clips (the flow's server changed): theirs go.
+    this.clips?.release();
+    this.clipServer = server;
     this.clips = new VoiceClips();
     if (this.recordsAudio !== null) this.clips.setRecordsAudio(this.recordsAudio);
     void this.clips.load({
@@ -178,7 +193,7 @@ export class LivenessSpeaker {
    * off or it equals the last phrase asked for.
    */
   speak(text: string): void {
-    if (!this.enabled || !text || text === this.lastSpoken) return;
+    if (!this.enabled || this.closing || !text || text === this.lastSpoken) return;
     this.lastSpoken = text;
     if (this.speakingText !== null) {
       this.waitingText = text === this.speakingText ? null : text;
@@ -206,6 +221,7 @@ export class LivenessSpeaker {
     this.clearTurnTimer();
     this.speakingText = null;
     this.waitingText = null;
+    this.sounding = false;
     this.turn += 1;
     this.clips?.stop();
     try {
@@ -218,12 +234,29 @@ export class LivenessSpeaker {
   /** Stops everything and frees the clips. `prepareVoice` may load them again. */
   dispose(): void {
     this.stop();
-    this.clips?.release();
-    this.clips = null;
+    this.releaseClips();
+  }
+
+  /**
+   * The step is going with its selfie taken. The phrase being said plays to
+   * its end, as on the web, where the step outlives the camera (the "Checking
+   * your selfie" hand-over) and its last words are heard out rather than cut
+   * as the camera leaves. Nothing new is said from here, the phrase waiting
+   * for its turn (or for its clip) is dropped, and the player is freed once
+   * the phrase ends or its watchdog fires. With nothing sounding it is
+   * `dispose()`. Leaving before the selfie is taken stays `dispose()`: the
+   * voice stops at once, as the web's does when its step unmounts.
+   */
+  finish(): void {
+    this.closing = true;
+    this.lastSpoken = null;
+    this.waitingText = null;
+    if (this.speakingText === null || !this.sounding) this.dispose();
   }
 
   private startPhrase(text: string): void {
     this.speakingText = text;
+    this.sounding = false;
     const turn = ++this.turn;
     const finished = () => this.finishPhrase(turn);
     // An end event that never comes (an engine that drops its callback, a
@@ -268,12 +301,27 @@ export class LivenessSpeaker {
 
   private playClip(clips: VoiceClips | null, text: string, finished: () => void): boolean {
     const words = clips ? this.clipWords(clips, text) : null;
-    return words !== null && clips!.play(words, finished);
+    const playing = words !== null && clips!.play(words, finished);
+    if (playing) this.sounding = true;
+    return playing;
   }
 
-  /** The phrase has been said: pause, then say the one waiting, if any. */
+  /**
+   * The phrase has been said: pause, then say the one waiting, if any. After
+   * `finish()` it was the last: the clips are freed, and nothing follows.
+   */
   private finishPhrase(ofTurn: number): void {
     if (ofTurn !== this.turn || this.speakingText === null) return;
+    this.sounding = false;
+    if (this.closing) {
+      // Ended, or given up on by its watchdog. The device voice is not
+      // stopped: its phrase is over, and the flow has nothing else to say.
+      this.clearTurnTimer();
+      this.speakingText = null;
+      this.turn += 1;
+      this.releaseClips();
+      return;
+    }
     this.setTurnTimer(() => {
       this.speakingText = null;
       const next = this.waitingText;
@@ -294,6 +342,7 @@ export class LivenessSpeaker {
     const voice = flow && inFlow ? this.deviceFlowVoice : this.deviceVoice;
     try {
       this.spokeBefore = true;
+      this.sounding = true;
       Speech.speak(words, {
         language,
         ...(voice ? { voice } : {}),
@@ -323,6 +372,12 @@ export class LivenessSpeaker {
     }
   }
 
+  private releaseClips(): void {
+    this.clips?.release();
+    this.clips = null;
+    this.clipServer = undefined;
+  }
+
   private setTurnTimer(run: () => void, ms: number): void {
     this.clearTurnTimer();
     this.turnTimer = setTimeout(() => {
@@ -335,4 +390,17 @@ export class LivenessSpeaker {
     if (this.turnTimer) clearTimeout(this.turnTimer);
     this.turnTimer = null;
   }
+}
+
+/**
+ * The liveness step is going (unmounted): with its selfie taken (`complete`)
+ * the phrase being said plays to its end and nothing after it is said
+ * (`finish`); in any other phase, a person leaving mid-check, the voice stops
+ * at once and the clips are freed (`dispose`), as the web's stops when its
+ * step unmounts.
+ */
+export function leaveSpeaker(speaker: Pick<LivenessSpeaker, 'finish' | 'dispose'> | null, phase: LivenessPhase): void {
+  if (!speaker) return;
+  if (phase === 'complete') speaker.finish();
+  else speaker.dispose();
 }

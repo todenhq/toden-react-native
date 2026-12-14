@@ -6,7 +6,7 @@ import { type IconName } from './Icon';
 import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { FloatingSheet } from './glass/FloatingSheet';
-import { SHEET_BODY, SheetCard, SheetRow } from './SheetParts';
+import { SheetBody, SheetCard, SheetRow, SheetTitle } from './SheetParts';
 import { UiButton } from './UiButton';
 import { useText } from '../i18n/useText';
 
@@ -76,11 +76,10 @@ export function MediaSourceSheet({
       }}
     >
       {/* The chip intro's language (2026-12-02): the title left-aligned,
-          the sources as one soft grouped card with round tinted tiles. */}
-      <View style={SHEET_BODY}>
-        <UiText variant="heading2" accessibilityRole="header" style={{ marginBottom: spacing.md }}>
-          {title}
-        </UiText>
+          the sources as one soft grouped card with round tinted tiles,
+          running to the sheet's edges (2026-12-11). */}
+      <SheetBody>
+        <SheetTitle title={title} accessibilityRole="header" style={{ marginBottom: spacing.md }} />
         <SheetCard>
           {options.map((o, i) => (
             <SheetRow
@@ -96,7 +95,7 @@ export function MediaSourceSheet({
         <View style={{ marginTop: spacing.sm }}>
           <UiButton label={t('common.cancel')} variant="ghost" labelColor={colors.textSecondary} onPress={onClose} />
         </View>
-      </View>
+      </SheetBody>
     </FloatingSheet>
   );
 }

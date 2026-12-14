@@ -5,6 +5,8 @@ import { useFlowState } from '../../components/runtime';
 import { compressSelfieImage } from '../../services/mediaCompress';
 import { withRetry } from '../../services/retry';
 import { SILENT_DOCUMENT_SETTLE_MS, SILENT_FRONT_OPEN_DELAY_MS } from '../../lib/silentCapture';
+import { useNoteCamera } from '../../components/viewfinder/useNoteCamera';
+import { cameraFacing, readCameraStillMetadata, rememberFileMetadata } from '../../lib/file-metadata';
 
 // ─── Silent capture on the document review ──────────────────────────────────
 //
@@ -23,6 +25,8 @@ import { SILENT_DOCUMENT_SETTLE_MS, SILENT_FRONT_OPEN_DELAY_MS } from '../../lib
 
 export function SilentFrontCapture(): React.ReactElement | null {
   const device = useCameraDevice('front');
+  // The front camera's name, for the silent frame (lib/capture-cameras.ts).
+  useNoteCamera('face', device);
   return device ? <FrontGrab device={device} /> : null;
 }
 
@@ -68,11 +72,20 @@ function FrontGrab({ device }: { device: CameraDevice }): null {
       .then(
         (file) => {
           setOpen(false);
+          const still = `file://${file.filePath}`;
+          // The camera's own details (EXIF), read from the file it wrote before
+          // the re-encode strips them, with the moment taken and the camera's
+          // facing, kept for the frame's upload (lib/file-metadata).
+          const details = readCameraStillMetadata(still, {
+            takenAt: new Date(slot.capturedAt),
+            facing: cameraFacing(device.position),
+          });
           // Background from here on: re-encode to JPEG (the output may write
           // HEIC, and the server takes JPEG only), then upload.
           void (async () => {
-            const jpeg = await compressSelfieImage(`file://${file.filePath}`).catch(() => null);
+            const jpeg = await compressSelfieImage(still).catch(() => null);
             if (!jpeg) return drop();
+            rememberFileMetadata(jpeg, details);
             try {
               const mediaId = await withRetry(() =>
                 api.upload({ uri: jpeg, type: 'image/jpeg', name: 'silent_capture.jpg' }, 'silent_capture'),
@@ -88,7 +101,7 @@ function FrontGrab({ device }: { device: CameraDevice }): null {
           drop();
         },
       );
-  }, [api, photoOutput, reserve, settle]);
+  }, [api, device.position, photoOutput, reserve, settle]);
 
   const onStarted = useCallback(() => {
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);

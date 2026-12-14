@@ -27,8 +27,7 @@ jest.mock(
         delete items[key];
       }),
     };
-  },
-  { virtual: true },
+  }
 );
 
 import { VerificationApiError } from '../services/api';

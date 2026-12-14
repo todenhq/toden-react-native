@@ -9,6 +9,8 @@ import { asJpegName, preparePickedPhoto, type PickedPhoto } from '../services/pi
 import type { CapturedPhoto } from '../components/viewfinder/photoMode';
 import { useText } from '../i18n/useText';
 import type { UploadCapture } from '../services/api-types';
+import type { PendingPhoto } from '../lib/photoSave';
+import { usePhotoSave } from './usePhotoSave';
 
 // ---------------------------------------------------------------------------
 // Getting a proof-of-address document off the device.
@@ -29,7 +31,8 @@ export interface PoaPick {
   capture: UploadCapture;
 }
 
-type UploadFn = (pick: PoaPick) => Promise<void>;
+/** Uploads the pick; true when it was stored. */
+type UploadFn = (pick: PoaPick) => Promise<boolean>;
 
 export function usePoaAttach(
   upload: UploadFn,
@@ -45,6 +48,12 @@ export function usePoaAttach(
   chooseFile: () => Promise<void>;
   /** Spread onto the step's PhotoCamera. */
   photoCamera: { open: boolean; onDismiss: () => void; onPhoto: (photo: CapturedPhoto) => void };
+  /** The camera photo shown while it is saved behind it, or after its save failed. */
+  pendingPhoto: PendingPhoto | null;
+  /** The same photo again, after a failed save. */
+  retryPhoto: () => void;
+  /** Drop the failed photo and open the camera again. */
+  retakePhoto: () => void;
 } {
   const t = useText();
   // A PDF is judged against the shared caps as chosen (15 MB). A photo is
@@ -61,13 +70,13 @@ export function usePoaAttach(
   );
 
   const uploadPhoto = useCallback(
-    async (photo: PickedPhoto, name: string, capture: UploadCapture): Promise<void> => {
+    async (photo: PickedPhoto, name: string, capture: UploadCapture): Promise<boolean> => {
       onPreparing?.(true);
       const prepared = await preparePickedPhoto(photo, documentPhotoPreparers).finally(() =>
         onPreparing?.(false),
       );
-      if (tooLarge(prepared.mimeType, prepared.size)) return;
-      await upload({
+      if (tooLarge(prepared.mimeType, prepared.size)) return false;
+      return upload({
         uri: prepared.uri,
         mimeType: prepared.mimeType,
         name: asJpegName(name),
@@ -81,15 +90,25 @@ export function usePoaAttach(
   const [cameraOpen, setCameraOpen] = useState(false);
   const takePhoto = useCallback(async () => setCameraOpen(true), []);
   const dismissCamera = useCallback(() => setCameraOpen(false), []);
+  // A camera photo is shown at once and saved behind its preview
+  // (lib/photoSave.ts); the library and files keep their own wait.
+  const photoSave = usePhotoSave();
   const cameraPhoto = useCallback(
-    (photo: CapturedPhoto) => void uploadPhoto(photo, 'proof-of-address.jpg', 'camera'),
-    [uploadPhoto],
+    (photo: CapturedPhoto) =>
+      photoSave.start('', photo, (taken) => uploadPhoto(taken, 'proof-of-address.jpg', 'camera')),
+    [photoSave, uploadPhoto],
   );
+  const retakePhoto = useCallback(() => {
+    photoSave.discard();
+    setCameraOpen(true);
+  }, [photoSave]);
 
   const choosePhoto = useCallback(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
+      // The library's EXIF, for the photo's own details (lib/file-metadata).
+      exif: true,
     });
     const asset = result.canceled ? undefined : result.assets[0];
     if (asset) await uploadPhoto(asset, asset.fileName ?? 'proof-of-address.jpg', 'upload');
@@ -146,5 +165,8 @@ export function usePoaAttach(
     takePhoto,
     chooseFile,
     photoCamera: { open: cameraOpen, onDismiss: dismissCamera, onPhoto: cameraPhoto },
+    pendingPhoto: photoSave.pending,
+    retryPhoto: photoSave.retry,
+    retakePhoto,
   };
 }

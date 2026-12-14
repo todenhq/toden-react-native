@@ -19,6 +19,8 @@ export function useTorch(): {
   torch: boolean;
   cameraRef: React.RefObject<CameraRef | null>;
   toggleTorch: () => Promise<void>;
+  /** Says the torch is off: a newly chosen camera starts without it. */
+  resetTorch: () => void;
 } {
   const [torch, setTorch] = useState(false);
   const cameraRef = useRef<CameraRef>(null);
@@ -40,5 +42,7 @@ export function useTorch(): {
     }
   }, [torch]);
 
-  return { torch, cameraRef, toggleTorch };
+  const resetTorch = useCallback(() => setTorch(false), []);
+
+  return { torch, cameraRef, toggleTorch, resetTorch };
 }

@@ -6,6 +6,7 @@ import {
   recordCountryChoice,
   recordIdTypeChoice,
   recordJourneyEvent,
+  recordLanguageChange,
   recordStep,
   resetStepLog,
 } from '../lib/step-log';
@@ -165,5 +166,22 @@ describe('what is not the applicant choosing', () => {
     expect(step).toMatch(
       /switchDocumentCountry\(switchCountry, selectedIdType\);\s*if \(store\.getState\(\)\.selectedCountry !== switchCountry\) return;[\s\S]{0,120}recordCountryChoice\(from, switchCountry\)/,
     );
+  });
+});
+
+describe('the language choice', () => {
+  it('is recorded from the language shown to the one picked, and not for the same one', () => {
+    recordStep('welcome');
+    recordLanguageChange('en', 'fr', at(0));
+    recordLanguageChange('fr', 'fr', at(1));
+    recordLanguageChange('fr', 'pt-BR', at(2));
+    expect(events()).toEqual([
+      ['language_changed', 'en>fr'],
+      ['language_changed', 'fr>pt-BR'],
+    ]);
+  });
+
+  it('is recorded where the language is picked', () => {
+    expect(read('components/LanguagePicker.tsx')).toContain('recordLanguageChange(code, next);');
   });
 });

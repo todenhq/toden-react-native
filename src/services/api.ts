@@ -2,6 +2,7 @@ import { compactDrawing, type SignatureDrawing } from '../lib/signature';
 import { SDK_VERSION } from './deviceMetadata';
 import { businessSearchQuery, type BusinessSearchParams } from '../config/businessSearch';
 import { readLivenessFailed, type LivenessFailedResult } from '../lib/liveness-attempts';
+import { createContactEngineApi } from './contactEngineApi';
 import { parseDirectionPlan, type DirectionPlan, type PlanRequest } from '../liveness/directionPlan';
 import type {
   AddressBookAddressesResponse,
@@ -9,6 +10,7 @@ import type {
   AddressBookLookupResponse,
   AddressReverseResult,
   AddressSearchHit,
+  BusinessCompanyTypesResponse,
   BusinessRegionsResponse,
   BusinessSearchResponse,
   BusinessSelectResponse,
@@ -35,8 +37,19 @@ import type {
   VerifyRequest,
   VerifyResponse,
   WorkflowResolutionResponse,
+  SampleDocument,
+  SessionMediaPreview,
 } from './api-types';
 import { isNetworkFailure, networkErrorDetail, recordJourneyEvent } from '../lib/step-log';
+import { sampleIdOf, sampleImageOnServer } from '../lib/sampleDocuments';
+import { sandboxTestIdsFrom, type SandboxTestId } from '../lib/testIds';
+import { testContactsFrom, type TestContact, type TestContactChannel } from '../lib/testContacts';
+import { bytesToBase64 } from '../lib/authed-image';
+import { persistentDeviceId } from './fingerprint-sources';
+import { uploadCamera } from '../lib/capture-cameras';
+import { UPLOAD_TIMEOUT_MS, UploadTimeoutError } from '../lib/uploadError';
+import type { BiometricConsentAgreeRequest, BiometricConsentCheckRequest } from '../lib/biometricConsent';
+import { uploadFileMetadata } from '../lib/file-metadata';
 
 // The HTTP contract lives in ./api-types and is re-exported here, so importers
 // keep a single entry point for both the client and the shapes it exchanges.
@@ -185,24 +198,48 @@ export interface VerificationApiOptions {
    * 64 characters or a throw sends none.
    */
   sessionId?: () => string | null | undefined;
+  /**
+   * Signed capture (liveness/signedCapture.ts): each file the app's own camera
+   * took (`capture: 'camera'`) is hashed as it is uploaded, the same file the
+   * request body carries, and the hash kept beside the media id the server
+   * answered. A file picked from the gallery or a file picker, a sample, or an
+   * upload without a capture is never hashed. Best-effort: a hash that fails
+   * or throws costs the signature, never the upload.
+   */
+  cameraUploads?: {
+    hash(uri: string): Promise<string | undefined>;
+    keep(mediaId: string, sha256: string): void;
+  };
 }
 
 /** The longest attempt session id an upload names (the web SDK's rule). */
 export const UPLOAD_SESSION_MAX = 64;
+
+/** The attempt session an upload names, when there is a usable one. */
+function usableUploadSession(sessionId: VerificationApiOptions['sessionId']): string | null {
+  let id: string | null | undefined;
+  try {
+    id = sessionId?.();
+  } catch {
+    // Best-effort: a session that cannot be read must never cost the upload.
+    return null;
+  }
+  return id && id.length <= UPLOAD_SESSION_MAX ? id : null;
+}
 
 /** Appends the attempt session to an upload form, when there is a usable one. */
 export function appendUploadSession(
   form: FormData,
   sessionId: VerificationApiOptions['sessionId'],
 ): void {
-  let id: string | null | undefined;
-  try {
-    id = sessionId?.();
-  } catch {
-    // Best-effort: a session that cannot be read must never cost the upload.
-    return;
-  }
-  if (id && id.length <= UPLOAD_SESSION_MAX) form.append('sessionId', id);
+  const id = usableUploadSession(sessionId);
+  if (id) form.append('sessionId', id);
+}
+
+/** The attempt session as a JSON body field, for the uploads that send JSON (a Sandbox sample). */
+export function uploadSessionField(sessionId: VerificationApiOptions['sessionId']): { sessionId?: string } {
+  const id = usableUploadSession(sessionId);
+  return id ? { sessionId: id } : {};
 }
 
 /** The upload headers: the shared ones plus the device id, when known. */
@@ -267,11 +304,23 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
   }
 
   return {
+    ...createContactEngineApi(base, headers, respond),
     /**
      * Single multipart upload: the local file is POSTed to our server, which
      * stores it and returns the `mediaId` referenced later by /verify.
      */
     async upload(file: UploadFile, type: MediaUploadType, opts: UploadOptions = {}): Promise<string> {
+      // A Sandbox sample (lib/sampleDocuments.ts): nothing is sent, the
+      // server stores its own copy and answers the mediaId, as for an upload.
+      const sampleId = opts.sampleId ?? sampleIdOf(file.uri);
+      if (sampleId) {
+        const { mediaId } = await request<UploadResponse>('/upload/sample', {
+          method: 'POST',
+          body: JSON.stringify({ sampleId, type, ...uploadSessionField(options.sessionId) }),
+          headers: await uploadHeaders({}, options.deviceId),
+        });
+        return mediaId;
+      }
       const { maxBytes, capture } = opts;
       const mimeType = normalizeMimeType(file.type, type);
       const name = file.name ?? `${type}.${MIME_EXTENSIONS[mimeType]}`;
@@ -295,27 +344,90 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
           'file_too_large',
         );
       }
+      // The camera's own capture is hashed beside the upload, for its signature.
+      const hashing = capture === 'camera' ? options.cameraUploads?.hash(file.uri).catch(() => undefined) : undefined;
       form.append('file', blob, name);
       form.append('type', type);
       // Camera or file, shown on the result. A server that predates it ignores it.
       if (capture) form.append('capture', capture);
+      // Which camera took it (lib/capture-cameras.ts), only for a live capture.
+      const camera = uploadCamera(type, opts);
+      if (camera) form.append('camera', camera);
+      // The original's own details (lib/file-metadata): best effort, bounded,
+      // never a reason to fail the upload. A server that predates it ignores it.
+      const details = await uploadFileMetadata({ uri: file.uri, type: mimeType, name: file.name }, type, opts);
+      if (details) form.append('fileMetadata', JSON.stringify(details));
       // The attempt session, so the server can count a document's retries.
       appendUploadSession(form, options.sessionId);
 
       // Don't set Content-Type — the fetch impl adds the multipart boundary.
-      const res = await send(`${base}/upload`, {
-        method: 'POST',
-        headers: await uploadHeaders(headers, options.deviceId),
-        body: form,
-      });
-      const { mediaId } = await respond<UploadResponse>(res);
-      return mediaId;
+      // A stalled upload is given up after UPLOAD_TIMEOUT_MS, so the step says
+      // it took too long (lib/uploadError.ts) instead of spinning for ever.
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, UPLOAD_TIMEOUT_MS);
+      try {
+        const res = await send(`${base}/upload`, {
+          method: 'POST',
+          headers: await uploadHeaders(headers, options.deviceId),
+          body: form,
+          signal: controller.signal,
+        });
+        const { mediaId } = await respond<UploadResponse>(res);
+        const sha256 = await hashing;
+        if (sha256) {
+          try {
+            options.cameraUploads?.keep(mediaId, sha256);
+          } catch {
+            // A listener must never cost the upload.
+          }
+        }
+        return mediaId;
+      } catch (err) {
+        if (!timedOut) throw err;
+        // send() leaves an abort out of the journey; this one was a timeout.
+        recordJourneyEvent('network_error', 'timeout');
+        throw new UploadTimeoutError();
+      } finally {
+        clearTimeout(timer);
+      }
     },
 
     /**
      * Save a signature drawn on screen. The server draws the image from the
      * strokes and stores it as a supporting document; returns its mediaId.
      */
+    /** The server's Sandbox sample documents. Sandbox only: refused anywhere else. */
+    async sampleDocuments(): Promise<SampleDocument[]> {
+      const { samples } = await request<{ samples: SampleDocument[] }>('/sample-documents');
+      // Loaded from the server this SDK talks to, as a dev tunnel needs.
+      return samples.map((s) => ({ ...s, imageUrl: sampleImageOnServer(s.imageUrl, base) }));
+    },
+
+    /**
+     * The published test IDs of one ID type, one per outcome, for the tester's
+     * "Test data" picker (lib/testIds.ts). Sandbox and Development only: the
+     * server answers 404 anywhere else.
+     */
+    async sandboxTestIds(country: string, idType: string): Promise<SandboxTestId[]> {
+      const query = `country=${encodeURIComponent(country)}&idType=${encodeURIComponent(idType)}`;
+      return sandboxTestIdsFrom(await request<unknown>(`/sandbox/test-ids?${query}`, {}, true));
+    },
+
+    /**
+     * The published test numbers (for `country`, the phone field's dial-code
+     * country) or test emails, one per delivery outcome, for the tester's
+     * "Test data" picker (lib/testContacts.ts). Sandbox and Development only:
+     * the server answers 404 anywhere else.
+     */
+    async sandboxTestContacts(channel: TestContactChannel, country?: string | null): Promise<TestContact[]> {
+      const query = `channel=${encodeURIComponent(channel)}${country ? `&country=${encodeURIComponent(country)}` : ''}`;
+      return testContactsFrom(await request<unknown>(`/sandbox/test-contacts?${query}`, {}, true), channel);
+    },
+
     async uploadSignature(drawing: SignatureDrawing): Promise<string> {
       const { mediaId } = await request<{ mediaId: string }>('/upload/signature', {
         method: 'POST',
@@ -358,6 +470,24 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
       });
     },
 
+    /**
+     * Whether this session must ask for biometric consent before its first
+     * face capture (lib/biometricConsent). The raw answer: the caller reads it
+     * defensively and treats any failure as "do not ask".
+     */
+    async biometricConsentCheck(body: BiometricConsentCheckRequest, signal?: AbortSignal): Promise<unknown> {
+      return request<unknown>('/biometric-consent/check', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
+      });
+    },
+
+    /** Record that the person agreed to the consent text they were shown. */
+    async biometricConsentAgree(body: BiometricConsentAgreeRequest): Promise<unknown> {
+      return request<unknown>('/biometric-consent/agree', { method: 'POST', body: JSON.stringify(body) });
+    },
+
     async verify(body: VerifyRequest): Promise<VerifyResponse> {
       return request<VerifyResponse>('/verify', {
         method: 'POST',
@@ -387,6 +517,8 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
       maxAttempts?: number;
       /** The attempt, so the server reads these settings from its pinned workflow. */
       sessionId?: string;
+      /** The WhatsApp opt-in the person gave on the phone step (phone only). */
+      consent?: { whatsappOptIn: { noticeId: string; locale: string; shownAt: string; fallbackShown: boolean } };
     }): Promise<ContactSendResponse> {
       return request<ContactSendResponse>('/contact/send', {
         method: 'POST',
@@ -574,6 +706,33 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
     },
 
     /**
+     * A restored upload's picture, for its tile on a resumed session
+     * (lib/restoredMedia.ts). The server serves only the document kinds the
+     * session's saved progress names, and answers 404 to anything else.
+     * Fetched with the bearer and handed back as a data URI, because an
+     * <Image> given `source.headers` drops them on Android (lib/authed-image).
+     * A PDF is drawn as the PDF page, so its bytes are not encoded. Quiet, and
+     * never through onRefusal: a preview that cannot load must never stop the
+     * flow. The server sends a JPEG of at most 640px (never the original, never
+     * a PDF), and only to the device that started the session: the device
+     * reference the session start sent rides as `X-Myaza-Device-Id`.
+     */
+    async sessionMediaPreview(sessionId: string, mediaId: string): Promise<SessionMediaPreview> {
+      const device = await persistentDeviceId();
+      const res = await send(
+        `${base}/session/${encodeURIComponent(sessionId)}/media/${encodeURIComponent(mediaId)}`,
+        { headers: { ...headers, ...(device ? { 'X-Myaza-Device-Id': device } : {}) } },
+        true,
+      );
+      if (!res.ok) throw new VerificationApiError(`Preview unavailable (${res.status})`, res.status);
+      const mime = (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+      if (mime === 'application/pdf') return { uri: '', isPdf: true };
+      if (!mime.startsWith('image/')) throw new VerificationApiError('Preview unavailable', res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return { uri: `data:${mime};base64,${bytesToBase64(bytes)}`, isPdf: false };
+    },
+
+    /**
      * Find a business by name. FREE — no provider charge here or upstream, so
      * the applicant may look as many times as they need. Throws on a provider
      * failure so the caller can show "unavailable" rather than an empty list,
@@ -597,6 +756,13 @@ export function createVerificationApi(baseUrl: string, apiKey: string, options: 
     async businessRegions(country: string): Promise<BusinessRegionsResponse> {
       return request<BusinessRegionsResponse>(
         `/business/regions?country=${encodeURIComponent(country)}`,
+      );
+    },
+
+    /** The register country's company types, in their own names. Empty when none are known. */
+    async businessCompanyTypes(country: string): Promise<BusinessCompanyTypesResponse> {
+      return request<BusinessCompanyTypesResponse>(
+        `/business/company-types?country=${encodeURIComponent(country)}`,
       );
     },
 

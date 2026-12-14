@@ -10,10 +10,9 @@ export const CONTACT_TEXTS: Record<string, string> = {
   'contact.phone.title': 'Verify your phone number',
   'contact.email.intro': "We'll send a one-time code to confirm this email belongs to you.",
 
-  // Entry (screens/ContactDestinationField.tsx, ContactChannelChoice.tsx).
+  // Entry (screens/ContactDestinationField.tsx, ContactSendByRow.tsx).
   'contact.email.label': 'Email address',
   'contact.phone.label': 'Phone number',
-  'contact.channel.question': 'How should we send it?',
   // Actions and reassurance (screens/ContactActions.tsx, ContactFooterNote.tsx).
   'contact.sendCode': 'Send code',
   'contact.verifyCode': 'Verify code',
@@ -25,4 +24,7 @@ export const CONTACT_TEXTS: Record<string, string> = {
   'contact.code.resend': 'Resend code',
 };
 
-export const CONTACT_NOT_SHOWN: Record<string, string> = {};
+export const CONTACT_NOT_SHOWN: Record<string, string> = {
+  // The channel is named by the "Send the code by" row and changed in its sheet (user decision 2026-12-13).
+  'contact.channel.question': 'No channel picker: the "Send the code by" row names the channel and Change opens a sheet.',
+};

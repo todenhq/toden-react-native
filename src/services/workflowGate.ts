@@ -11,6 +11,9 @@ import { defaultText } from '../i18n/translate';
 import type { TextFn } from '../i18n/types';
 import { storeText } from '../store/text';
 import { CAMERA_COLOUR_CHECK_KEY, servedColourCheckOff } from '../lib/camera-colour-switch';
+import { TEST_RESULT_PICKER_KEY, servedTestResultPickerOn } from '../lib/testResult';
+import { OS } from '../utils/platform';
+import { warmPlayIntegrity } from './device-intel/attestation';
 
 // ---------------------------------------------------------------------------
 // Resolve-before-mount.
@@ -118,6 +121,8 @@ export async function resolveWorkflow(
 
   try {
     const res = await api.workflow(config.workflowId!, controller.signal);
+    // Android signing: prepare Play Integrity now, so it is ready by submit.
+    warmPlayIntegrity(OS, res.deviceAttestation?.playIntegrityCloudProjectNumber);
     return {
       config: mergeServedWorkflow(config, res, baseUrl),
       workflow: {
@@ -144,6 +149,8 @@ export async function resolveWorkflow(
         // The platform's camera colour switch rides in the flow config
         // (lib/camera-colour-switch.ts); kept here, never on the merged config.
         ...(servedColourCheckOff(res.config?.[CAMERA_COLOUR_CHECK_KEY]) ? { cameraColourCheck: false } : {}),
+        // The tester's "Test result" card rides the flow config too (lib/testResult.ts).
+        ...(servedTestResultPickerOn(res.config?.[TEST_RESULT_PICKER_KEY]) ? { testResultPicker: true } : {}),
         fatal: false,
       },
     };

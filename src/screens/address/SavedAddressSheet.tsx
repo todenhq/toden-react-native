@@ -8,6 +8,7 @@ import { UiText } from '../../components/Typography';
 import { UiButton } from '../../components/UiButton';
 import { ContactCodeEntry } from '../../components/ContactCodeEntry';
 import { FloatingSheet } from '../../components/glass/FloatingSheet';
+import { SheetBody } from '../../components/SheetParts';
 import { useReduceMotion } from '../../components/StaggerIn';
 import { useText } from '../../i18n/useText';
 import { useAddressFlow } from './use-address-flow';
@@ -102,7 +103,6 @@ export function SavedAddressSheet(): React.ReactElement {
             codeLength={ADDRESS_BOOK_CODE_LENGTH}
             style="segmented"
             disabled={book.busy}
-            pasteColor={colors.textDark}
             onComplete={(value) => void book.checkCode(value)}
           />
         </View>
@@ -174,7 +174,7 @@ export function SavedAddressSheet(): React.ReactElement {
       closeLabel={t('address.book.offer.new')}
     >
       <PhaseFade phase={book.phase}>
-        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg }}>{body}</View>
+        <SheetBody>{body}</SheetBody>
       </PhaseFade>
     </FloatingSheet>
   );

@@ -10,16 +10,19 @@ const labels = (canChooseFile: boolean): string[] =>
   documentSourceOptions(sources, canChooseFile).map((o) => o.label);
 
 describe('the uploaded row', () => {
-  // On a phone 360 wide the actions leave too little for "Uploaded" and the
-  // size on one line. A row that cannot wrap runs under the actions.
-  it('wraps the status line and keeps the actions out of the text column', () => {
+  // Since 2026-12-12 the uploaded company document is proof of address's card
+  // (components/UploadedDocumentCard): the name over a line with the group and
+  // the size, Replace and Remove as the card's foot, so nothing runs on beside
+  // the tall page on a 360 wide phone.
+  it("is proof of address's card, the size under the name", () => {
     const src = readFileSync(
       join(__dirname, '..', 'screens/business-documents/DocumentUploadCard.tsx'),
       'utf8',
     );
-    expect(src).toContain("flexWrap: 'wrap'");
-    expect(src).not.toContain('`· ${kb}`');
-    expect(src).toMatch(/<View style=\{\{ flexDirection: 'row' \}\}>\s*<RoundAction/);
+    expect(src).toContain('<UploadedDocumentCard');
+    expect(src).toContain('{kb}');
+    expect(src).toContain('numberOfLines={1}');
+    expect(src).not.toContain('RoundAction');
   });
 });
 

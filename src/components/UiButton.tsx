@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type View as ViewHandle, type ViewStyle } from 'react-native';
 
 import { radius, sizing, spacing } from '../config/theme';
 import { useTheme } from './runtime';
@@ -39,6 +39,8 @@ export interface UiButtonProps {
   accessibilityLabel?: string;
   /** Screen reader hint describing what the press does. */
   accessibilityHint?: string;
+  /** The button's native view, for moving screen-reader focus to it (React 19 ref prop). */
+  ref?: React.Ref<ViewHandle>;
   /** How far the one-line label may shrink to fit before it would clip (0.8 unless given). */
   minimumFontScale?: number;
 }
@@ -56,6 +58,7 @@ export function UiButton({
   fullWidth = true,
   accessibilityLabel,
   accessibilityHint,
+  ref,
   minimumFontScale = 0.8,
 }: UiButtonProps): React.ReactElement {
   const { colors } = useTheme();
@@ -82,6 +85,7 @@ export function UiButton({
 
   return (
     <Pressable
+      ref={ref}
       onPress={isDisabled ? undefined : press}
       disabled={isDisabled}
       accessibilityRole="button"

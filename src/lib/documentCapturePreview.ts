@@ -15,7 +15,7 @@
 // config/document_capture_preview.dart.
 
 import type { VerificationMediaIds } from '../store/state';
-import type { UploadCapture } from '../services/api-types';
+import type { SessionMediaPreview, UploadCapture } from '../services/api-types';
 import { emptySideRecordings, recordCapture, type SideRecordings } from './documentRecordings';
 
 export interface DocumentCapturePreview {
@@ -86,4 +86,53 @@ export function keptDocumentPreview(
     ...(recordings.front.source ? { frontSource: recordings.front.source } : {}),
     ...(back && recordings.back.source ? { backSource: recordings.back.source } : {}),
   };
+}
+
+// ─── A resumed session's ID, reopened on its photos ─────────────────────────
+//
+// Saved progress carries the sides' media ids, never the photos, so the
+// review above is gone once the app has closed. When the ID's sides came back
+// with the session (lib/restoredMedia.ts), the capture opens on its review all
+// the same, with each photo fetched from the server; a side that cannot load
+// leaves the camera, as before.
+
+/** The ID's restored sides, by media id. */
+export interface ResumedDocumentSides {
+  idType: string;
+  front: string;
+  back?: string;
+}
+
+/**
+ * The sides to fetch when the capture should reopen on a resumed session's
+ * review, or null: a review still in memory wins, and every side the ID has
+ * must have come back with the session.
+ */
+export function resumedDocumentSides(
+  state: {
+    documentPreview: DocumentCapturePreview | null;
+    selectedIdType: string | null;
+    mediaIds: VerificationMediaIds;
+  },
+  twoSided: boolean,
+  isRestored: (mediaId: string) => boolean,
+): ResumedDocumentSides | null {
+  if (documentPreviewToRestore(state)) return null;
+  const { documentFront, documentBack } = state.mediaIds;
+  if (!state.selectedIdType || !documentFront || !isRestored(documentFront)) return null;
+  if (!twoSided) return { idType: state.selectedIdType, front: documentFront };
+  if (!documentBack || !isRestored(documentBack)) return null;
+  return { idType: state.selectedIdType, front: documentFront, back: documentBack };
+}
+
+/** The review the fetched photos make, or null when a side is not a photo. */
+export function resumedDocumentPreview(
+  sides: ResumedDocumentSides,
+  front: SessionMediaPreview,
+  back: SessionMediaPreview | null,
+): DocumentCapturePreview | null {
+  if (front.isPdf || !front.uri) return null;
+  if (!sides.back) return { idType: sides.idType, front: front.uri };
+  if (!back || back.isPdf || !back.uri) return null;
+  return { idType: sides.idType, front: front.uri, back: back.uri };
 }

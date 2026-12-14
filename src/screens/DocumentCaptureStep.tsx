@@ -3,7 +3,7 @@ import { Platform, Pressable, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { cameraBottomInset } from '../components/viewfinder/cameraInsets';
 
-import { spacing } from '../config/theme';
+import { radius, spacing } from '../config/theme';
 import {
   ID_TYPES,
   documentGuideAspect,
@@ -30,7 +30,7 @@ import {
 import { useEffectiveCountry, useFlowState, useVerificationConfig, useVerificationStore, useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
-import { useToast } from '../components/toast';
+import { useUploadErrorSheet } from '../components/UploadErrorSheet';
 import { UiPulseLoader } from '../components/UiPulseLoader';
 import { CameraPhase, type CaptureTurn } from './document/CameraPhase';
 import { CameraPermissionView, CameraUnavailableView, CameraPermissionPrimingView } from '../components/CameraPermissionView';
@@ -44,10 +44,14 @@ import { Icon } from '../components/Icon';
 import { useDocumentCamera, type DocumentCamera } from './document/useDocumentCamera';
 import { useDocumentMicrophone, type DocumentMicrophone } from './document/useDocumentMicrophone';
 import { DocumentHandover } from './document/DocumentHandover';
+import { useCheckPassedHold } from '../components/useCheckPassedHold';
 import { UploadPhase } from './document/UploadPhase';
+import { SampleDocumentAction } from '../components/SampleDocumentAction';
+import { StepFooter } from '../components/StepFooter';
+import { isPassportIdType, type PickedSample } from '../lib/sampleDocuments';
 import { CaptureCheckNotice } from './document/CaptureCheckNotice';
 import { DocImage } from './document/DocImage';
-import { SilentFrontCapture } from './document/SilentFrontCapture';
+import { ConsentedSilentFrontCapture } from './document/ConsentedSilentFrontCapture';
 import { silentCaptureEnabled } from '../lib/silentCapture';
 import { useText } from '../i18n/useText';
 import { useFlowLanguage } from '../i18n/useFlowLanguage';
@@ -73,10 +77,18 @@ import {
   uploadDocumentSides,
   type DocumentRecordingSide,
 } from '../lib/documentRecordings';
-import { documentPreviewToRestore, keptDocumentPreview, restoredRecordings } from '../lib/documentCapturePreview';
+import {
+  documentPreviewToRestore,
+  keptDocumentPreview,
+  restoredRecordings,
+  type DocumentCapturePreview,
+} from '../lib/documentCapturePreview';
+import { useResumedDocumentReview } from './document/useResumedDocumentReview';
+import { PreviewSkeleton } from '../components/PreviewSkeleton';
 import { recordCountryChoice, recordJourneyEvent, recordUploadFailure } from '../lib/step-log';
 import { countryPickerStep, countrySelectOptions, idTypeOfferedIn } from '../store/derive';
 import { useMultiIdPlan } from '../lib/use-multi-id-plan';
+import { readFileMetadata, rememberFileMetadata, type FileMetadataValues } from '../lib/file-metadata';
 
 // Document capture — the RN mirror of the Flutter/web DocumentCaptureStep.
 // Phases: front → front-preview → back → review (two-sided); front → review
@@ -91,7 +103,10 @@ import { useMultiIdPlan } from '../lib/use-multi-id-plan';
 // Back into that ID reopens on its photos rather than on the camera
 // (lib/documentCapturePreview). Continue there moves on without uploading
 // again: the sides are already uploaded and their ids restored. A retake ends
-// it and works as ever.
+// it and works as ever. A resumed session's ID reopens on its review the same
+// way, its photos fetched from the server by their media ids
+// (useResumedDocumentReview), the card's skeleton pulsing meanwhile; a side
+// that cannot load leaves the camera, as before.
 //
 // Before moving on, each uploaded side goes past the server's capture check
 // (lib/documentCaptureCheck): no face on the printed photo, or a barcode that
@@ -118,38 +133,66 @@ const PICKER_CLOSE_MS = 450;
 export function DocumentCaptureStep(): React.ReactElement {
   const config = useVerificationConfig();
   const methods = documentCaptureMethods(config);
+  const resumed = useResumedDocumentReview();
+  const selectedIdType = useFlowState((s) => s.selectedIdType);
+  const setDocumentCapturePhase = useFlowState((s) => s.setDocumentCapturePhase);
+  const loading = resumed.status === 'loading';
+  useEffect(() => {
+    if (loading) setDocumentCapturePhase('review');
+  }, [loading, setDocumentCapturePhase]);
+  if (loading) {
+    // The review's card, on its way: the document's own shape.
+    return (
+      <PreviewSkeleton
+        style={{ width: '100%', aspectRatio: documentGuideAspect(selectedIdType), borderRadius: radius.sm, marginTop: 36 }}
+      />
+    );
+  }
+  const preview = resumed.status === 'ready' ? resumed.preview : null;
   // The camera's hooks live in their own wrapper so an upload-only workflow
   // (`allowDocumentScan: false`) never mounts them: no permission read, no
   // device enumeration, no prompt. The element types stay fixed for a given
   // config, so the capture state below keeps the step's whole lifetime.
   return methods.scan ? (
-    <ScanningDocumentCapture allowUpload={methods.upload} />
+    <ScanningDocumentCapture allowUpload={methods.upload} resumed={preview} />
   ) : (
-    <DocumentCapture camera={null} microphone={null} allowUpload />
+    <DocumentCapture camera={null} microphone={null} allowUpload resumed={preview} />
   );
 }
 
-function ScanningDocumentCapture({ allowUpload }: { allowUpload: boolean }): React.ReactElement {
+function ScanningDocumentCapture({
+  allowUpload,
+  resumed,
+}: {
+  allowUpload: boolean;
+  resumed: DocumentCapturePreview | null;
+}): React.ReactElement {
   const config = useVerificationConfig();
   const camera = useDocumentCamera(config.onError);
   const microphone = useDocumentMicrophone();
-  return <DocumentCapture camera={camera} microphone={microphone} allowUpload={allowUpload} />;
+  return <DocumentCapture camera={camera} microphone={microphone} allowUpload={allowUpload} resumed={resumed} />;
 }
 
 function DocumentCapture({
   camera,
   microphone,
   allowUpload,
+  resumed,
 }: {
   /** Null in upload-only mode, where each side is a photo from the device. */
   camera: DocumentCamera | null;
   microphone: DocumentMicrophone | null;
   allowUpload: boolean;
+  /** A resumed session's review, its photos fetched from the server; read once, at mount. */
+  resumed: DocumentCapturePreview | null;
 }): React.ReactElement {
   const { colors } = useTheme();
   const t = useText();
   const language = useFlowLanguage().code;
-  const toast = useToast();
+  // A side that did not upload opens the error sheet; Try again sends the
+  // same sides again (components/UploadErrorSheet).
+  const { show: showUploadError, sheet: uploadErrorSheet } = useUploadErrorSheet();
+  const continueRef = useRef<() => void>(() => {});
   const config = useVerificationConfig();
   const selectedIdType = useFlowState((s) => s.selectedIdType);
   const api = useFlowState((s) => s.api);
@@ -169,7 +212,7 @@ function DocumentCapture({
   const keepDocumentPreview = useFlowState((s) => s.keepDocumentPreview);
   // The review this ID already finished, when Back on a multi-ID flow reopened
   // it: the step opens on it, exactly as it was left. Read once, at mount.
-  const [restoredReview] = useState(() => documentPreviewToRestore(store.getState()));
+  const [restoredReview] = useState(() => documentPreviewToRestore(store.getState()) ?? resumed);
   const sessionId = useFlowState((s) => s.sessionId);
   // Where "Choose another country" goes when the capture check finds the
   // document is from another country; null when the flow has no picker (a
@@ -209,6 +252,8 @@ function DocumentCapture({
   const [retryInfo, setRetryInfo] = useState<{ attempt: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [cropUri, setCropUri] = useState<string | null>(null); // gallery photo awaiting crop
+  /** The gallery photo's own details, being read while it is cropped (lib/file-metadata). */
+  const pickedDetailsRef = useRef<Promise<FileMetadataValues | null> | null>(null);
   const [picking, setPicking] = useState(false); // the photo library is open
   // What the server's capture check found wrong with the uploaded sides. Set
   // only when there is something to retake; any new capture clears it, so the
@@ -226,6 +271,7 @@ function DocumentCapture({
   // review back: that is where its Retake and Try Again live.
   const [handingOver, setHandingOver] = useState(false);
   const handoverStartedRef = useRef(false);
+  const checkPassed = useCheckPassedHold();
   const showHandover = handingOver && phase === 'review' && !uploadError && !captureProblems;
 
   // Publish the sub-phase so the sheet header (VerificationFlow) shows the right title.
@@ -270,7 +316,14 @@ function DocumentCapture({
 
   // ── Capture → compress → store for the current side ────────────────────────
   const storeCapture = useCallback(
-    async (rawUri: string, source: 'camera' | 'upload', videoPath: string | null = null, fromCrop = false) => {
+    async (
+      rawUri: string,
+      source: 'camera' | 'upload',
+      videoPath: string | null = null,
+      fromCrop = false,
+      // The original's own details, read before it was cropped (lib/file-metadata).
+      original: Promise<FileMetadataValues | null> | null = null,
+    ) => {
       setBusy(true);
       setUploadError(null);
       setCaptureProblems(null);
@@ -278,6 +331,8 @@ function DocumentCapture({
         // A camera photo was written once, by its crop: it is not encoded again
         // (lib/documentStill.ts).
         const compressed = await compressDocumentImage(rawUri, { fromCrop });
+        // Kept with the file sent: cropping and compressing strip them.
+        rememberFileMetadata(compressed, original);
         // Read the MRZ off the FRONT while we have it. It is the key that
         // unlocks the chip, and taking it from the photo the user just captured
         // is what spares them scanning the same passport a second time.
@@ -325,6 +380,28 @@ function DocumentCapture({
     [phase, isTwoSided, setMrzScan, config, backUri],
   );
 
+  // A Sandbox sample stands in for this side, or, picked for an ID card's
+  // front, for both sides at once: its local file is the photo, not encoded
+  // again, so the upload still knows it as the sample (lib/sampleDocuments.ts).
+  const takeSamples = useCallback(
+    (picked: PickedSample[]) => {
+      const [first, back] = picked;
+      if (!first) return;
+      setUploadError(null);
+      setCaptureProblems(null);
+      const side = phase === 'back' ? 'back' : 'front';
+      const sides = side === 'front' && back && isTwoSided ? [['front', first.uri], ['back', back.uri]] as const : [[side, first.uri]] as const;
+      for (const [s, uri] of sides) {
+        sourcesRef.current[s] = 'upload';
+        recordCapture(recordingsRef.current, s, null, 'upload');
+        if (s === 'back') setBackUri(uri);
+        else setFrontUri(uri);
+      }
+      setPhase(side === 'front' && isTwoSided && sides.length === 1 ? 'front-preview' : 'review');
+    },
+    [phase, isTwoSided],
+  );
+
   // Gallery upload: pick the raw photo (no native editor), then open the SDK's
   // interactive ID-card cropper — mirrors the Flutter SDK's _DocumentCropperScreen.
   // Live-camera capture: crop the full frame to the card-guide rectangle first
@@ -333,6 +410,8 @@ function DocumentCapture({
   const captureFromCamera = useCallback(
     async (rawUri: string, videoPath: string | null, viewAr: number, framing: CornerFraming | null, turn: CaptureTurn | null) => {
       setBusy(true);
+      // The camera's own details (EXIF), read from its file before the crop.
+      const original = readFileMetadata({ uri: rawUri, mimeType: 'image/jpeg' });
       try {
         // viewAr is the MEASURED preview box — full-screen capture shows a far
         // taller slice than the framed 3:4 box the old constant assumed, which
@@ -348,7 +427,7 @@ function DocumentCapture({
         // An upright slip is turned back to landscape, so the review, the upload
         // and the server see the document the usual way round.
         const upright = turn ? await rotateImage(carded, undoDegrees(turn.readTurn)).catch(() => carded) : carded;
-        await storeCapture(upright, 'camera', videoPath, carded !== rawUri);
+        await storeCapture(upright, 'camera', videoPath, carded !== rawUri, original);
       } finally {
         setBusy(false);
       }
@@ -365,12 +444,17 @@ function DocumentCapture({
         mediaTypes: ['images'],
         allowsEditing: false,
         quality: 1,
+        // The library's EXIF, for the photo's own details (lib/file-metadata).
+        exif: true,
       });
       if (!result.canceled && result.assets[0]) {
         // iOS also refuses to open a screen while the library is still sliding
         // away, so give it that moment first.
         if (Platform.OS === 'ios') await new Promise((resolve) => setTimeout(resolve, PICKER_CLOSE_MS));
-        setCropUri(result.assets[0].uri);
+        const asset = result.assets[0];
+        // Its own details, read while the person crops it (lib/file-metadata).
+        pickedDetailsRef.current = readFileMetadata({ uri: asset.uri, mimeType: asset.mimeType, size: asset.fileSize, name: asset.fileName, exif: asset.exif });
+        setCropUri(asset.uri);
       }
     } finally {
       setPicking(false);
@@ -497,12 +581,12 @@ function DocumentCapture({
         setRetryInfo(null);
         setUploading(false);
         // A declined session ends the flow on its own screen (the API client
-        // marked it), which reports onError once: no toast, no second report.
+        // marked it), which reports onError once: no sheet, no second report.
         if (declinedRefusalOf(err)) return;
         recordUploadFailure('document_front');
         const verificationError = mapToVerificationError(err, 'upload', t);
         setUploadError(verificationError.message);
-        toast.show({ variant: 'error', title: t('uploadDocument.review.uploadFailedToast'), message: verificationError.message });
+        showUploadError(err, { retry: () => continueRef.current() });
         safeReportError(config.onError, verificationError);
         return;
       }
@@ -541,7 +625,10 @@ function DocumentCapture({
       setCaptureProblems(problems);
       return;
     }
-    advance();
+    // "Checking your {document}" turns into a tick before the step moves on
+    // (lib/check-passed-hold.ts); the review's Continue goes at once.
+    if (handingOver) checkPassed.pass(advance);
+    else advance();
   }, [
     frontUri,
     backUri,
@@ -550,16 +637,19 @@ function DocumentCapture({
     setMediaId,
     clearMediaIds,
     config,
-    toast,
+    showUploadError,
     uploadRecording,
     selectedIdType,
     country,
     sessionId,
     advance,
+    handingOver,
+    checkPassed.pass,
     restored,
     recheckRestored,
     store,
   ]);
+  continueRef.current = () => void handleContinue();
 
   // The scan that just landed uploads with no Continue to press. Once per
   // capture: the review's own buttons take over if this one needs them.
@@ -677,7 +767,8 @@ function DocumentCapture({
       onCancel={() => setCropUri(null)}
       onConfirm={(out) => {
         setCropUri(null);
-        void storeCapture(out, 'upload');
+        void storeCapture(out, 'upload', null, false, pickedDetailsRef.current);
+        pickedDetailsRef.current = null;
       }}
     />
   ) : null;
@@ -687,6 +778,19 @@ function DocumentCapture({
   // states keep the title/description in the header, and always offer the gallery
   // escape hatch). These never overlap: one needs a device, the other needs none.
   if (phase === 'front' || phase === 'back') {
+    // Sandbox only: a sample in place of a capture (renders nothing elsewhere).
+    // Pinned above "Protected by" (StepFooter), never at the end of the
+    // scrolling body, so a tester sees it without scrolling (user, 2026-12-12).
+    // Only the sample: the screen's own buttons stay in its content.
+    const sampleOffer = (
+      <SampleDocumentAction
+        input={{ type: phase === 'back' ? 'document_back' : 'document_front', passport: isPassportIdType(selectedIdType) }}
+        withBack={phase === 'front' && isTwoSided}
+        onPick={takeSamples}
+        disabled={busy}
+      />
+    );
+    const pinnedSampleOffer = <StepFooter>{sampleOffer}</StepFooter>;
     if (!camera) {
       // Upload-only: no ready primer (it describes a camera scan), no
       // permission screens, no viewfinder. The pick runs the same cropper and
@@ -701,6 +805,7 @@ function DocumentCapture({
             busy={busy}
             onUpload={pickFromGallery}
           />
+          {pinnedSampleOffer}
         </>
       );
     }
@@ -710,6 +815,7 @@ function DocumentCapture({
         <>
           {cropper}
           <CameraUnavailableView onUpload={pickFromGallery} />
+          {pinnedSampleOffer}
         </>
       );
     }
@@ -738,6 +844,7 @@ function DocumentCapture({
             }
             onReady={() => setReady(true)}
           />
+          {pinnedSampleOffer}
         </>
       );
     }
@@ -759,6 +866,7 @@ function DocumentCapture({
         <>
           {cropper}
           <CameraPermissionView onRetry={camera.requestAccess} onUpload={pickFromGallery} />
+          {pinnedSampleOffer}
         </>
       );
     }
@@ -833,22 +941,29 @@ function DocumentCapture({
   // ── Review ─────────────────────────────────────────────────────────────────
   // Silent capture (lib/silentCapture): the rear camera is closed and the
   // person is looking at their photo, so one unposed front-camera frame is
-  // taken, headless. Keyed on the captures, so a retake's review takes its own.
+  // taken, headless, once biometric consent allows it (lib/silentCaptureConsent).
+  // Keyed on the captures, so a retake's review takes its own.
   const silentFront =
     camera && camera.perm === 'granted' && silentCaptureEnabled(config) ? (
-      <SilentFrontCapture key={`${frontUri ?? ''}|${backUri ?? ''}`} />
+      <ConsentedSilentFrontCapture key={`${frontUri ?? ''}|${backUri ?? ''}`} />
     ) : null;
   if (showHandover) {
     return (
       <>
         {silentFront}
-        <DocumentHandover retryInfo={uploading ? retryInfo : null} documentName={documentName} />
+        {uploadErrorSheet}
+        <DocumentHandover
+          retryInfo={uploading ? retryInfo : null}
+          documentName={documentName}
+          passed={checkPassed.passed}
+        />
       </>
     );
   }
   return (
     <>
       {silentFront}
+      {uploadErrorSheet}
       <DocumentReview
       mode={camera ? 'scan' : 'upload'}
       frontUri={frontUri!}
@@ -883,7 +998,7 @@ function DocumentCapture({
             </UiText>
           ) : null}
           {uploadError ? (
-            // The error message is shown as a top toast; keep a retry action here.
+            // The error sheet says why; a retry stays here once it is closed.
             <UiButton label={t('uploadDocument.tryAgain')} onPress={handleContinue} loading={uploading} />
           ) : captureProblems ? (
             // A side will not read: retake it, or carry on with what was sent.

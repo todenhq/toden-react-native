@@ -60,10 +60,56 @@ export interface UploadOptions {
   /** Hard size ceiling: a bigger file is refused here, never sent (best-effort videos). */
   maxBytes?: number;
   capture?: UploadCapture;
+  /**
+   * The readable name of the camera that took this capture, sent as `camera`.
+   * Absent, the camera last opened for this kind of capture is named
+   * (lib/capture-cameras.ts); never sent for a file, a sample or a signature.
+   */
+  camera?: string;
+  /**
+   * Sandbox only: the server's sample document picked in place of a capture
+   * (lib/sampleDocuments.ts). Nothing is sent: the server stores its own copy.
+   * A file remembered as a sample is sent this way without it.
+   */
+  sampleId?: string;
+  /**
+   * The original file's own details (lib/file-metadata), sent as
+   * `fileMetadata`. Absent, those remembered for the file are sent, or a
+   * camera still's or PDF's own; null sends none.
+   */
+  fileMetadata?: import('../lib/file-metadata').FileMetadataValues | null;
+}
+
+/** One of the server's Sandbox sample documents (`GET /api/v1/sample-documents`). */
+export interface SampleDocument {
+  id: string;
+  kind: 'id_front' | 'id_back' | 'passport' | 'proof_of_address' | 'supporting_document' | 'business_document';
+  label: string;
+  mediaTypes: MediaUploadType[];
+  /**
+   * The specific documents it is, by the keys an input asks with (a proof of
+   * address kind, a supporting document's key). Absent from an older server,
+   * which then offers no sample for an input that names its document.
+   */
+  documents?: string[];
+  /** On an ID card front: the id of the same card's back. Absent from an older server. */
+  backId?: string;
+  imageUrl: string;
+  width: number;
+  height: number;
 }
 
 export interface UploadResponse {
   mediaId: string;
+}
+
+/**
+ * A restored upload's picture (`GET /session/:id/media/:mediaId`): a photo as
+ * a data URI, or a PDF, which is drawn as the PDF page and needs no bytes.
+ */
+export interface SessionMediaPreview {
+  uri: string;
+  isPdf: boolean;
 }
 
 /** Which side of a document a capture check is about. */
@@ -293,6 +339,12 @@ export interface SdkConfigResponse {
    * Add-only (2026-12-09).
    */
   cameraColourCheck?: boolean;
+  /**
+   * True when the tester's "Test result" card is offered: the platform switch
+   * is on and the environment is Sandbox or Development (lib/testResult.ts).
+   * Absent otherwise. Add-only (2026-12-11).
+   */
+  testResultPicker?: boolean;
 }
 
 /**
@@ -598,6 +650,13 @@ export interface BusinessSelectResponse {
         ownershipPending?: boolean;
       })
     | null;
+  /**
+   * Only on `found: false` in a KYB flow: the company details the applicant
+   * types in instead (company-details field keys, plus `registrationName`).
+   * The flow then continues (config/businessRegisterGap.ts). Absent on an
+   * older server.
+   */
+  registerGap?: { requiredFields: string[] };
 }
 
 /** One candidate from the FREE name search — picking one is what runs the paid check. */
@@ -619,4 +678,10 @@ export interface BusinessSearchResponse {
 /** `GET /business/regions` — the registry regions of a split register. */
 export interface BusinessRegionsResponse {
   regions: { code: string; name: string }[];
+}
+
+/** `GET /business/company-types`: the register country's company types, in
+ *  their own local names (config/companyTypes.ts). */
+export interface BusinessCompanyTypesResponse {
+  companyTypes: string[];
 }

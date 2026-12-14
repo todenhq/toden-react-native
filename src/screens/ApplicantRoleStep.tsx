@@ -7,6 +7,7 @@ import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
 import { useText } from '../i18n/useText';
 import { UiInput } from '../components/UiInput';
+import { FieldLabel } from '../components/UiField';
 import { UiSelect } from '../components/UiSelect';
 import { Pressable } from 'react-native';
 import { Icon } from '../components/Icon';
@@ -173,9 +174,14 @@ export function ApplicantRoleStep(): React.ReactElement {
       {!hasPeople || selection === 'other' ? (
         <>
           <View style={{ height: spacing.lg }} />
-          <UiText variant="bodySmall" style={{ fontWeight: '600', marginBottom: spacing.xs }}>
-            {t('business.applicant.roleLabel')}
-          </UiText>
+          {/* The label convention: required plain (spoken "Required"), optional
+              with the "Optional" pill, 10 to the field; never an asterisk. */}
+          <FieldLabel
+            label={t('business.applicant.roleLabel')}
+            required
+            variant="bodySmall"
+            textStyle={{ fontWeight: '600' }}
+          />
           <UiSelect
             value={role}
             hint={t('business.applicant.rolePlaceholder')}
@@ -189,7 +195,8 @@ export function ApplicantRoleStep(): React.ReactElement {
 
           <View style={{ height: spacing.md }} />
           <UiInput
-            label={t('business.labelOptional', { label: t('business.applicant.nameLabel') })}
+            label={t('business.applicant.nameLabel')}
+            optional={t('business.optional')}
             value={name}
             onChangeText={setName}
             placeholder={t('business.applicant.namePlaceholder')}

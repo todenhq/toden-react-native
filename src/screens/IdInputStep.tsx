@@ -1,16 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, type TextInput } from 'react-native';
 
 import { spacing } from '../config/theme';
 import { ID_TYPES, translatedIdTypeDefinition } from '../config/idTypes';
 import { isPhoneIdType, validateIdNumber } from '../services/validators';
 import type { IdType } from '../types/config';
 import { useEffectiveCountry, useFlowState, useVerificationConfig } from '../components/runtime';
-import { UiText } from '../components/Typography';
 import { UiInput } from '../components/UiInput';
 import { UiButton } from '../components/UiButton';
 import { useText } from '../i18n/useText';
 import type { TextFn } from '../i18n/types';
+import { testIdsControlShown } from '../lib/testIds';
+import { useTestIds } from '../components/useTestIds';
+import { TestIdsControl } from '../components/TestIdsPicker';
 
 // Number-only ID entry (BVN / NIN / vNIN) — 1:1 with the Flutter SDK's
 // IdInputScreen. Client-side format validation only; no OCR pre-fill. The step
@@ -47,6 +49,14 @@ export function IdInputStep(): React.ReactElement {
   const isDigits = def?.digits !== undefined;
   const isPhone = isPhoneIdType(selectedIdType);
 
+  // The tester's Test data beside the label (lib/testIds.ts): a number-only ID
+  // (no document capture), in Sandbox and Development, when the server lists any.
+  const field = useRef<TextInput>(null);
+  const environment = useFlowState((s) => s.serverConfig.environment);
+  const numberOnly = def != null && def.requiresDocumentCapture !== true;
+  const testIds = useTestIds(country, selectedIdType, numberOnly);
+  const showTestIds = testIdsControlShown({ environment, numberOnly, testIds });
+
   const valid = useMemo(() => {
     if (!selectedIdType || !value.trim()) return false;
     return validateIdNumber(country, selectedIdType as IdType, value, t).valid;
@@ -75,12 +85,10 @@ export function IdInputStep(): React.ReactElement {
 
   return (
     <View>
-      {def ? (
-        <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-          {def.inputLabel ?? def.label}
-        </UiText>
-      ) : null}
+      {/* The label convention: required plain (spoken "Required"), never an asterisk. */}
       <UiInput
+        label={def ? (def.inputLabel ?? def.label) : undefined}
+        required
         value={value}
         onChangeText={handleChange}
         placeholder={hintFor(def, t)}
@@ -89,6 +97,12 @@ export function IdInputStep(): React.ReactElement {
         autoCapitalize={isDigits || isPhone ? 'none' : 'characters'}
         maxLength={def?.digits}
         autoFocus
+        inputRef={field}
+        labelAccessory={
+          showTestIds ? (
+            <TestIdsControl testIds={testIds} value={value} onFill={handleChange} focusField={() => field.current?.focus()} />
+          ) : undefined
+        }
       />
       <View style={{ height: spacing.xl }} />
       <UiButton label={t('common.continue')} onPress={valid ? handleContinue : undefined} disabled={!valid} />

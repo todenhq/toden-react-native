@@ -63,6 +63,10 @@ abstract class HybridMyazaDeviceIntelSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun playIntegrityWarm(cloudProjectNumber: String): Unit
+  
+  @DoNotStrip
+  @Keep
   abstract fun presenceKeyCreate(alias: String): String
   
   @DoNotStrip

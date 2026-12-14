@@ -9,6 +9,7 @@ import { faceShareBox, type SelfieScene } from '../../lib/selfie-review';
 import type { SelfieShot } from '../../lib/selfie-candidates';
 import type { SelfieChoice } from '../../liveness/livenessState';
 import type { LivenessFaceData } from '../../liveness/types';
+import { readFileMetadata, rememberFileMetadata } from '../../lib/file-metadata';
 
 // ---------------------------------------------------------------------------
 // The selfie's stills (lib/selfie-pick.ts, user decision 2026-11-07).
@@ -71,9 +72,13 @@ export function useSelfieStills(
       // Read from the whole still before it is cut (the cut is re-encoded and
       // carries no depth), alongside the cut rather than after it.
       const depth = depthFrameOf(raw);
+      // The camera's own details (EXIF), read from the whole still before the
+      // cut strips them, and kept for the selfie's upload (lib/file-metadata).
+      const details = readFileMetadata({ uri: raw, mimeType: 'image/jpeg' });
       // The standard frame; the whole still, compressed, if it cannot be cut.
       const cut = await cutSelfie(raw, face).catch(() => null);
       const uri = cut ?? (await compressSelfieImage(raw).catch(() => raw));
+      rememberFileMetadata(uri, details);
       // The still it was cut from, for the review. Without a cut (no face
       // known) the selfie IS the whole still, and the review fills the screen.
       const size = cut && face ? await imageSize(raw).catch(() => null) : null;

@@ -8,8 +8,13 @@ import { groupUpload, type BusinessDocumentGroup } from '../../config/businessDo
 import { DocumentUploadCard } from './DocumentUploadCard';
 import { AcceptedDocuments, GroupNumber } from './GroupCardParts';
 import { businessDocumentsCopy } from './copy';
+import { OptionalTag } from '../../components/UiField';
+import { spokenFieldName } from '../../config/fieldState';
 import { useText } from '../../i18n/useText';
 import { groupSlot, type GroupSlot, type GroupUpload } from './useGroupUpload';
+import { pendingFor } from '../../lib/photoSave';
+import { SampleDocumentAction } from '../../components/SampleDocumentAction';
+import { StepFooter } from '../../components/StepFooter';
 
 // ---------------------------------------------------------------------------
 // The open group's card, in front of the carousel: its number, title, whether
@@ -25,18 +30,23 @@ export function GroupPanel({
   total,
   docs,
   onPick,
+  onUpload,
 }: {
   group: BusinessDocumentGroup;
   number: number;
   total: number;
   docs: GroupUpload;
-  /** Open the source sheet (the upload area, or Replace). */
+  /** Open the source sheet (Replace). */
   onPick: (slot: GroupSlot) => void;
+  /** The "Upload a file" tile: the source sheet without the camera. Default onPick. */
+  onUpload?: (slot: GroupSlot) => void;
 }): React.ReactElement {
   const { colors } = useTheme();
-  const COPY = businessDocumentsCopy(useText());
+  const t = useText();
+  const COPY = businessDocumentsCopy(t);
   const uploaded = groupUpload(group, docs.uploads);
   const slot = groupSlot(group);
+  const pending = pendingFor(docs.pendingPhoto, slot.key);
 
   return (
     <View
@@ -55,26 +65,24 @@ export function GroupPanel({
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4 }}>
         <GroupNumber number={number} />
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
-          <UiText variant="heading3" accessibilityRole="header" style={{ flexShrink: 1 }}>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: spacing.xs }}>
+          {/* The SDK's label convention (user decision 2026-12-11): a required
+              group's title is plain, spoken "Required"; an optional one carries
+              the "Optional" pill. */}
+          <UiText
+            variant="heading3"
+            accessibilityRole="header"
+            accessibilityLabel={spokenFieldName(
+              group.title,
+              group.required ? null : t('business.optional'),
+              group.required,
+              t('general.field.required'),
+            )}
+            style={{ flexShrink: 1 }}
+          >
             {group.title}
           </UiText>
-          <View
-            style={{
-              paddingHorizontal: spacing.sm,
-              paddingVertical: 2,
-              borderRadius: radius.full,
-              backgroundColor: group.required ? colors.primary100 : colors.backgroundSecondary,
-            }}
-          >
-            <UiText
-              variant="bodySmall"
-              color={group.required ? colors.primary : colors.textSecondary}
-              style={{ fontWeight: '500' }}
-            >
-              {group.required ? COPY.required : COPY.optional}
-            </UiText>
-          </View>
+          {group.required ? null : <OptionalTag text={t('business.optional')} />}
         </View>
         {total > 1 ? (
           <UiText variant="bodySmall" color={colors.textMuted} style={{ fontWeight: '500', fontVariant: ['tabular-nums'] }}>
@@ -92,8 +100,23 @@ export function GroupPanel({
           size={uploaded?.size}
           previewUri={uploaded?.previewUri ?? null}
           isPdf={uploaded?.isPdf === true}
+          mediaId={uploaded?.mediaId ?? null}
           uploading={docs.uploading === group.key}
+          // A photo just taken: shown at once, saved behind it (lib/photoSave.ts).
+          pendingPhoto={pending}
+          onRetryPhoto={() => {
+            docs.clearError();
+            docs.retryPhoto();
+          }}
+          onRetakePhoto={() => {
+            docs.clearError();
+            docs.retakePhoto();
+          }}
           onChoose={() => onPick(slot)}
+          // The empty card's two tiles (2026-12-12): the SDK's camera, and
+          // the source sheet without it, as proof of address.
+          onTakePhoto={() => void docs.takePhoto(slot)}
+          onUpload={() => (onUpload ?? onPick)(slot)}
           onReplace={() => onPick(slot)}
           onRemove={() => docs.remove(group)}
         />
@@ -108,6 +131,23 @@ export function GroupPanel({
         >
           {docs.error}
         </UiText>
+      ) : null}
+
+      {/* Sandbox and Development only: one of the server's sample company
+          pages, filtered to the documents this group accepts, pinned above
+          "Protected by" (components/StepFooter) as the other document steps
+          have it (2026-12-12). Draws nothing in Production or when no sample
+          fits the group. Mirrors the web SDK's GroupPanel. */}
+      {!uploaded && !pending ? (
+        <StepFooter>
+          <SampleDocumentAction
+            input={{ type: 'business_document', documents: group.types.map((type) => type.key) }}
+            disabled={docs.uploading === group.key}
+            onPick={([picked]) => {
+              if (picked) void docs.takeSample(group, picked);
+            }}
+          />
+        </StepFooter>
       ) : null}
     </View>
   );

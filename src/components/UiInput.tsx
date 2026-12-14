@@ -10,9 +10,12 @@ type FocusHandler = NonNullable<TextInputProps['onFocus']>;
 type BlurHandler = NonNullable<TextInputProps['onBlur']>;
 
 import { radius, sizing, spacing } from '../config/theme';
+import { spokenFieldName } from '../config/fieldState';
+import { useText } from '../i18n/useText';
 import { useTheme } from './runtime';
 import { useInputFontFamily } from './fonts';
 import { UiText } from './Typography';
+import { FieldLabel } from './UiField';
 
 // Branded text input with label, helper, and error states. Mirrors the Flutter
 // SDK's UiInput.
@@ -21,9 +24,12 @@ export interface UiInputProps {
   value: string;
   onChangeText: (text: string) => void;
   label?: string;
-  /** Marks the label with an asterisk in the error colour: a field the flow
-   *  will not continue without. */
+  /** A field the flow will not continue without. The label stays plain (no
+   *  asterisk, user decision 2026-12-11); the field is spoken as "Required". */
   required?: boolean;
+  /** The "Optional" pill beside the label (`business.optional`), for a field
+   *  that may be left empty. Null or absent when it is required. */
+  optional?: string | null;
   placeholder?: string;
   error?: string | null;
   helper?: string;
@@ -59,6 +65,10 @@ export interface UiInputProps {
   multiline?: boolean;
   onFocus?: FocusHandler;
   onBlur?: BlurHandler;
+  /** At the end of the label row: a small tool for the field (the tester's Test data). */
+  labelAccessory?: React.ReactNode;
+  /** The text input, to move focus back to it. */
+  inputRef?: React.Ref<TextInput>;
 }
 
 export function UiInput({
@@ -66,6 +76,7 @@ export function UiInput({
   onChangeText,
   label,
   required = false,
+  optional,
   placeholder,
   error,
   helper,
@@ -82,12 +93,20 @@ export function UiInput({
   autoCorrect = true,
   onFocus,
   onBlur,
+  labelAccessory,
+  inputRef,
 }: UiInputProps): React.ReactElement {
   const { colors } = useTheme();
   // TextInput does not inherit fontFamily in RN — set it or the field (and its
   // placeholder) renders in the system face beside brand-font text.
   const fontFamily = useInputFontFamily();
   const [focused, setFocused] = useState(false);
+  const t = useText();
+  // The label row is hidden from assistive technology and the field carries
+  // its name instead, with "Optional" or "Required" after it (UiField's way).
+  const accessibilityLabel = label
+    ? spokenFieldName(label, optional, required, t('general.field.required'))
+    : undefined;
 
   // Mirror the Flutter SDK's UiInput border states:
   //   focused + error → error / 2px   ·   focused → primary / 2px
@@ -106,15 +125,15 @@ export function UiInput({
 
   return (
     <View>
-      {label ? (
-        <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-          {label}
-          {required ? (
-            <UiText variant="label" color={colors.error}>
-              {' *'}
-            </UiText>
-          ) : null}
-        </UiText>
+      {label && labelAccessory ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 10 }}>
+          <View style={{ flex: 1 }}>
+            <FieldLabel label={label} optional={optional} spoken={false} gap={0} />
+          </View>
+          {labelAccessory}
+        </View>
+      ) : label ? (
+        <FieldLabel label={label} optional={optional} spoken={false} />
       ) : null}
       {prefix || suffix ? (
         // Border on the ROW so the adornment sits inside the same outline as
@@ -134,6 +153,7 @@ export function UiInput({
           {prefix}
           {prefix ? <View style={{ width: spacing.sm }} /> : null}
           <TextInput
+            ref={inputRef}
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
@@ -145,6 +165,7 @@ export function UiInput({
             maxLength={maxLength}
             editable={editable}
             autoFocus={autoFocus}
+            accessibilityLabel={accessibilityLabel}
             onFocus={handleFocus}
             onBlur={handleBlur}
             style={{ flex: 1, height: '100%', color: colors.textDark, fontSize: fontSize ?? 16, fontFamily }}
@@ -154,6 +175,7 @@ export function UiInput({
         </View>
       ) : (
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -168,6 +190,7 @@ export function UiInput({
           multiline={multiline}
           numberOfLines={multiline ? 3 : 1}
           textAlignVertical={multiline ? 'top' : 'center'}
+          accessibilityLabel={accessibilityLabel}
           onFocus={handleFocus}
           onBlur={handleBlur}
           style={{

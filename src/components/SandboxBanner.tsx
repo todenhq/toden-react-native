@@ -7,6 +7,7 @@ import { useFlowState } from './runtime';
 import { Icon } from './Icon';
 import { UiText } from './Typography';
 import { useText } from '../i18n/useText';
+import { testOutcomeLabelKey, testResultPickerOffered } from '../lib/testResult';
 
 /**
  * "You are not in production" strip, shown above the sheet's header.
@@ -45,6 +46,11 @@ export function SandboxBanner({
   topInset?: number;
 }): React.ReactElement | null {
   const environment = useFlowState((s: VerificationState) => s.serverConfig.environment);
+  // The tester's "Test result" pick, said here so it is never forgotten that
+  // it is on (lib/testResult.ts). It takes the note's place, keeping one line.
+  const testOutcome = useFlowState((s: VerificationState) =>
+    testResultPickerOffered(s.serverConfig) ? s.testOutcome : null,
+  );
   const t = useText();
   if (environment !== 'SANDBOX' && environment !== 'DEVELOPMENT') return null;
 
@@ -81,14 +87,21 @@ export function SandboxBanner({
       >
         {sandbox ? t('general.sandboxBanner.sandbox') : t('general.sandboxBanner.development')}
       </UiText>
-      <UiText variant="bodySmall" color={AMBER_INK} style={{ fontSize: 11, flexShrink: 1 }}>
-        {sandbox ? t('general.sandboxBanner.sandboxNote') : t('general.sandboxBanner.developmentNote')}
-      </UiText>
+      {testOutcome ? (
+        <UiText variant="bodySmall" color={AMBER_INK} style={{ fontSize: 11, fontWeight: '600', flexShrink: 1 }}>
+          {t('testResult.indicator', { result: t(testOutcomeLabelKey(testOutcome)) })}
+        </UiText>
+      ) : (
+        <UiText variant="bodySmall" color={AMBER_INK} style={{ fontSize: 11, flexShrink: 1 }}>
+          {sandbox ? t('general.sandboxBanner.sandboxNote') : t('general.sandboxBanner.developmentNote')}
+        </UiText>
+      )}
     </View>
   );
 }
 
 // Fixed rather than themed: the strip must read identically in light and dark,
 // and it deliberately does not belong to the org's palette.
-const AMBER_TINT = 'rgba(245, 158, 11, 0.18)';
-const AMBER_INK = '#B45309';
+// Shared with the tester's "Test result" sheet (TestResultSheet.tsx).
+export const AMBER_TINT = 'rgba(245, 158, 11, 0.18)';
+export const AMBER_INK = '#B45309';

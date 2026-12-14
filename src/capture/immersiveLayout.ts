@@ -8,7 +8,7 @@
 //
 // An 8pt rhythm throughout:
 //
-//   topInset + 8   top bar: back, document pill, side badge (44 high)
+//   topInset + 16  top bar: back, document pill, side badge (44 high)
 //          + 12    the instruction, up to 2 lines
 //          + 16    the guide
 //          ...
@@ -16,8 +16,8 @@
 //   bottomInset + 16
 // ---------------------------------------------------------------------------
 
-/** From the top safe inset to the top bar. */
-export const TOP_BAR_OFFSET = 8;
+/** From the top safe inset to the top bar: the side margin, so the top row sits as far from the top as from the sides (user, 2026-12-11). */
+export const TOP_BAR_OFFSET = 16;
 /** Height of the top bar's controls, and the smallest touch target. */
 export const TOP_BAR_HEIGHT = 44;
 /** Left and right margin of the top bar. */

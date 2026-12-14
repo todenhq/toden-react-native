@@ -118,10 +118,12 @@ dependencies {
   implementation 'com.facebook.react:react-android'
 
   // Play Integrity, Standard API — the Android half of Device Intelligence
-  // attestation (PlayIntegrityClient.kt). Needs Google Play Services at
-  // runtime; on a device without them the request fails and the submission
-  // simply carries no attestation. Brings play-services-tasks transitively.
-  implementation 'com.google.android.play:integrity:1.4.0'
+  // attestation and of signed capture (PlayIntegrityClient.kt). Needs Google
+  // Play Services at runtime; on a device without them the request fails and
+  // the submission simply carries no attestation. Brings play-services-tasks
+  // transitively. 1.6.0 is the version Google's setup guide names (checked
+  // 2026-12-13); since 1.5.0 it needs minSdk 23, under this module's 24.
+  implementation 'com.google.android.play:integrity:1.6.0'
 
   // Nitro core — provides the HybridObject base + the NitroModules prefab the
   // generated CMake links against (find_package(react-native-nitro-modules)).

@@ -6,7 +6,6 @@ import { useFlowState, useVerificationConfig, useVerificationStore, useTheme } f
 import { useText } from '../i18n/useText';
 import { UiText } from '../components/Typography';
 import { UiButton } from '../components/UiButton';
-import { Icon } from '../components/Icon';
 import { fillTokens } from '../utils/tokens';
 import { configScope, isScopedBusiness } from '../lib/scope';
 import { KeepLinksSheet } from './KeepLinksSheet';
@@ -16,7 +15,7 @@ import { StaggerIn } from '../components/StaggerIn';
 import { KeyPeoplePending } from './KeyPeoplePending';
 import { useAwaitingPeople } from './useAwaitingPeople';
 import { KeyPeopleOwnershipNote } from './KeyPeopleOwnershipNote';
-import { Badge } from './SubmittedBadge';
+import { SuccessTick } from './SubmittedBadge';
 import type { BackgroundAsk } from '../presence/use-background-ask';
 import { presenceOn } from '../config/presenceOn';
 
@@ -100,11 +99,10 @@ export function SubmittedSuccess({
         <View style={{ height: spacing.xl }} />
         {/* Lands in the order Flutter's success view does: badge, title,
             description, then Done (delays 0 / 200 / 320 / 600 ms). */}
-        <StaggerIn>
-          <Badge bg={colors.successBg} border={`${colors.success}4D`}>
-            <Icon name="check" size={44} color={colors.success} />
-          </Badge>
-        </StaggerIn>
+        {/* The solid tick the steps use (CapturedTickBadge), at 88, so the
+            passed check's tick runs straight into it (user, 2026-12-11). Its
+            own pop is its entrance. */}
+        <SuccessTick />
         <View style={{ height: spacing.lg }} />
         <StaggerIn delayMs={200}>
           <UiText variant="heading1" style={{ textAlign: 'center' }}>

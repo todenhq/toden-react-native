@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 const speak = jest.fn();
 const stop = jest.fn();
 const getAvailableVoicesAsync = jest.fn(() => Promise.resolve([] as unknown[]));
@@ -50,7 +53,14 @@ jest.mock('expo-file-system', () => {
 });
 jest.mock('../lib/native-module-present', () => ({ nativeModulePresent: () => true }));
 
-import { CLIP_GRACE_MS, LivenessSpeaker, longestPhraseMs, PAUSE_BETWEEN_PHRASES_MS, pickDeviceVoice } from '../liveness/speech';
+import {
+  CLIP_GRACE_MS,
+  leaveSpeaker,
+  LivenessSpeaker,
+  longestPhraseMs,
+  PAUSE_BETWEEN_PHRASES_MS,
+  pickDeviceVoice,
+} from '../liveness/speech';
 import { fetchVoiceManifest, forgetVoiceDownloads } from '../liveness/voiceClips';
 import { preloadFlowVoice } from '../liveness/voicePreload';
 import type { VoiceManifest } from '../liveness/voicePhrases';
@@ -506,6 +516,106 @@ describe('turn-taking: a phrase is never cut off', () => {
 
     s.speak('Good.');
     expect(played()).toEqual(['presence.challenge.nod', 'presence.challenge.passed']);
+  });
+});
+
+describe('the step going: the last phrase is heard out, as on the web', () => {
+  it('a clip playing when the step goes with its selfie taken plays to its end; the waiting phrase is dropped', async () => {
+    const s = await speakerWithClips();
+    s.speak('Hold still');
+    s.speak('Good.');
+    leaveSpeaker(s, 'complete');
+
+    // Not cut: the player is neither paused nor freed while the clip plays.
+    jest.advanceTimersByTime(longestPhraseMs('Hold still') - 1);
+    expect(player().pause).not.toHaveBeenCalled();
+    expect(player().remove).not.toHaveBeenCalled();
+    expect(stop).not.toHaveBeenCalled();
+
+    // Once it ends, the player is freed, and the waiting phrase never comes.
+    player().finish();
+    expect(player().remove).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(10_000);
+    expect(played()).toEqual(['presence.position.holdStill']);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('nothing new is said once the step has gone', async () => {
+    const s = await speakerWithClips();
+    s.speak('Hold still');
+    s.finish();
+    s.speak('Nod your head');
+    player().finish();
+    jest.advanceTimersByTime(10_000);
+    expect(played()).toEqual(['presence.position.holdStill']);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('a device phrase is heard out too: the engine is not stopped', () => {
+    const s = new LivenessSpeaker(true);
+    s.speak('Hold still');
+    s.speak('Good.');
+    s.finish();
+    jest.advanceTimersByTime(longestPhraseMs('Hold still') - 1);
+    expect(stop).not.toHaveBeenCalled();
+
+    lastDevicePhrase().onDone?.();
+    jest.advanceTimersByTime(10_000);
+    expect(deviceSaid().map(([text]) => text)).toEqual(['Hold still']);
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it('a phrase whose end never comes still frees the player, by its watchdog', async () => {
+    const s = await speakerWithClips();
+    s.speak('Hold still');
+    s.finish();
+    jest.advanceTimersByTime(longestPhraseMs('Hold still'));
+    expect(player().remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('with nothing sounding (the pause after a phrase), everything goes at once', async () => {
+    const s = await speakerWithClips();
+    s.speak('Hold still');
+    player().finish();
+    s.speak('Good.');
+    s.finish();
+    expect(player().remove).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(10_000);
+    expect(played()).toEqual(['presence.position.holdStill']);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('a phrase still waiting for its clip has not started, so it is dropped', async () => {
+    answerManifest(MANIFEST);
+    downloadFileAsync.mockImplementation(() => new Promise(() => undefined));
+    const s = new LivenessSpeaker({ voice: 'lyra' });
+    s.prepareVoice(SERVER);
+    await settle();
+    s.speak('Hold still');
+    s.finish();
+    jest.advanceTimersByTime(CLIP_GRACE_MS + 10_000);
+    await settle();
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('the liveness hook lets its speaker go this way when the step unmounts, and only then', () => {
+    const hook = readFileSync(join(__dirname, '..', 'liveness', 'useLiveness.ts'), 'utf8');
+    expect(hook).toContain('leaveSpeaker(speakerRef.current, stateRef.current.phase);');
+    // Nothing else stops or frees it on the way out.
+    expect(hook).not.toContain('speaker?.dispose()');
+    expect(hook.match(/speakerRef\.current\?\.stop\(\)/g)).toHaveLength(1); // "Leave verification?" only
+  });
+
+  it('leaving mid-check stops the voice at once, as the web does', async () => {
+    const s = await speakerWithClips();
+    s.speak('Nod your head');
+    s.speak('Hold still');
+    leaveSpeaker(s, 'challenge');
+    expect(player().pause).toHaveBeenCalledTimes(1);
+    expect(player().remove).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(10_000);
+    expect(played()).toEqual(['presence.challenge.nod']);
   });
 });
 

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { CountrySummarySelect } from '../components/CountrySummarySelect';
 import { UiSelect } from '../components/UiSelect';
-import { UiText } from '../components/Typography';
+import { FieldLabel } from '../components/UiField';
 import { useText } from '../i18n/useText';
 import { businessProductLabel } from '../config/business';
 import { spacing } from '../config/theme';
@@ -61,9 +61,7 @@ export function BusinessRegistryPickers({
 
       {products.length > 1 ? (
         <>
-          <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-            {t('business.details.productLabel')}
-          </UiText>
+          <FieldLabel label={t('business.details.productLabel')} required />
           <UiSelect
             value={product}
             sheetTitle={t('business.details.productLabel')}

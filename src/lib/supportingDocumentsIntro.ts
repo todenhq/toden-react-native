@@ -33,7 +33,8 @@ export function supportingDocumentsIntro(
       : t('supportingDocuments.intro.required.all', { total });
   }
 
-  // Mixed, and the only case where the asterisk earns its place on the screen.
-  // The noun agrees with the TOTAL, which is always two or more here.
+  // Mixed, and the only case where the "Optional" pill earns a mention: no
+  // document has an asterisk (the SDK's label convention, 2026-12-11). The
+  // noun agrees with the TOTAL, which is always two or more here.
   return t('supportingDocuments.intro.mixed', { required, total });
 }

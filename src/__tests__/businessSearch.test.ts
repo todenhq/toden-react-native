@@ -146,10 +146,10 @@ describe('Ghana registration numbers', () => {
 
 describe('the first screen of the business step', () => {
   const view = (o: Partial<Parameters<typeof businessPickView>[0]>) =>
-    businessPickView({ searchOffered: true, refused: false, manualEntry: false, picked: false, ...o });
+    businessPickView({ searchOffered: true, refused: false, picked: false, ...o });
 
-  it('asks for the registration number when search is off, refused or skipped', () => {
-    for (const o of [{ searchOffered: false }, { refused: true }, { manualEntry: true }]) {
+  it('asks for the registration number when search is off or refused', () => {
+    for (const o of [{ searchOffered: false }, { refused: true }]) {
       expect(view(o)).toEqual({ numberEntry: true, search: false, card: false });
       expect(view({ ...o, picked: true })).toEqual({ numberEntry: true, search: false, card: false });
     }

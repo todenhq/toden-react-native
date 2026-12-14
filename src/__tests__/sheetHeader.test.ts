@@ -10,9 +10,10 @@ import { defaultText } from '../i18n/translate';
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
 describe('the sheet header', () => {
-  it('is drawn by FloatingSheet, with the close on the title row', () => {
+  it('is drawn by FloatingSheet: the close in the pinned bar, the title in the scrolling body', () => {
     const sheet = read('components/glass/FloatingSheet.tsx');
-    expect(sheet).toMatch(/\) : title \? \(/);
+    expect(sheet).toContain('function LargeTitle(');
+    expect(sheet).toContain('renderLargeTitle: (large, inset) => <LargeTitle title={large} inset={inset} />');
     expect(sheet).toContain('accessibilityRole="header"');
   });
 

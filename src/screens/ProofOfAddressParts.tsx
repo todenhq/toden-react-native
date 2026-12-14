@@ -98,11 +98,14 @@ export function PoaUploadActions({
   fileHint,
   onCamera,
   onFile,
+  uploadingLabel,
 }: {
   capture?: PoaCapture;
   uploading: boolean;
   /** Under "Upload a file": what can be chosen in this build. */
   fileHint: string;
+  /** The progress row's words; proof of address's own by default. */
+  uploadingLabel?: string;
   onCamera: () => void;
   onFile: () => void;
 }): React.ReactElement {
@@ -113,7 +116,7 @@ export function PoaUploadActions({
     return (
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel={t('proofOfAddress.uploading')}
+        accessibilityLabel={uploadingLabel ?? t('proofOfAddress.uploading')}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -135,7 +138,7 @@ export function PoaUploadActions({
         >
           <Spinner size={16} color={colors.primary} />
         </View>
-        <UiText variant="label">{t('proofOfAddress.uploading')}</UiText>
+        <UiText variant="label">{uploadingLabel ?? t('proofOfAddress.uploading')}</UiText>
       </View>
     );
   }

@@ -26,8 +26,7 @@ jest.mock(
         delete items[key];
       }),
     };
-  },
-  { virtual: true },
+  }
 );
 
 import { businessSessionConfig } from '../config/business';

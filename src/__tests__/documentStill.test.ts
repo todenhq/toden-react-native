@@ -52,7 +52,7 @@ describe('a document photo compressed once', () => {
     expect(media).toContain('if (!plan.encode) return uri;');
     const step = readFileSync(join(__dirname, '..', 'screens', 'DocumentCaptureStep.tsx'), 'utf8');
     // Only a crop that worked counts as written: a failed one is the raw photo.
-    expect(step).toContain("await storeCapture(upright, 'camera', videoPath, carded !== rawUri);");
+    expect(step).toContain("await storeCapture(upright, 'camera', videoPath, carded !== rawUri, original);");
     expect(step).toContain('await compressDocumentImage(rawUri, { fromCrop });');
   });
 });

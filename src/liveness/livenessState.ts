@@ -172,6 +172,17 @@ export interface UseLivenessReturn extends LivenessUiState {
   setFaceWindow: (window: FaceWindow | null) => void;
   /** Mark the selfie captured → phase `complete`. */
   markComplete: () => void;
+  /**
+   * Whether the still the shutter just took shows the face the gate saw:
+   * every frame while it was taken still passed (lib/selfie-capture-gate.ts).
+   * Read once the photo has landed, before it is accepted.
+   */
+  stillConfirmed: () => boolean;
+  /**
+   * The still was refused: back to the gate with "position your face", and a
+   * fresh hold. Not a failed attempt, unless it keeps happening (`face_lost`).
+   */
+  retakeStill: () => void;
   /** Restart the session with a fresh random challenge set. */
   reset: () => void;
   /** True while the machine wants a still captured (phase === 'capturing'). */

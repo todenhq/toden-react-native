@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 
 import { spacing } from '../config/theme';
@@ -7,11 +7,14 @@ import { useTheme } from './runtime';
 import { UiText } from './Typography';
 import { GlassIconButton } from './GlassIconButton';
 import { FlagMark } from './CountryFlag';
+import { engineHeadingOn, stepHeadingFrame, subscribeEngineHeading } from '../lib/step-heading';
 import { useText } from '../i18n/useText';
 
-// Step title row — 1:1 with the Flutter SDK's StepHeader: optional back button,
-// title (heading2) + optional country flag, then an optional description below
-// (indented to align under the title when a back button is present).
+// Step title row, laid out like the Flutter SDK's StepHeader: optional back
+// button, title (heading2) + optional country flag, then an optional
+// description below (indented to align under the title when a back button is
+// present). The title is a plain Text, as in 4.5.0; only the contact step in
+// engine mode wraps it in a header-role view (lib/step-heading.ts).
 
 // Back button width + gap. Kept in step with BACK_SIZE below: it indents the
 // description so it starts under the title rather than under the button.
@@ -31,6 +34,12 @@ export interface StepHeaderProps {
 
 export function StepHeader({ title, description, onBack, country }: StepHeaderProps): React.ReactElement {
   const { colors } = useTheme();
+  const frame = stepHeadingFrame(useSyncExternalStore(subscribeEngineHeading, engineHeadingOn));
+  const titleText = (
+    <UiText variant="heading2" numberOfLines={2} style={frame ? undefined : { flexShrink: 1 }}>
+      {title}
+    </UiText>
+  );
   const t = useText();
   return (
     <View>
@@ -57,9 +66,16 @@ export function StepHeader({ title, description, onBack, country }: StepHeaderPr
             it reads as a marker on the title, wherever the text wraps.
             Seen on a Galaxy S24. */}
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start' }}>
-          <UiText variant="heading2" numberOfLines={2} style={{ flexShrink: 1 }}>
-            {title}
-          </UiText>
+          {frame ? (
+            // Contact step, engine mode: a header-role view, so a screen reader
+            // reads it as the heading and the focus hand-off has a fallback
+            // target (round 5, F6; gated in round 6, decision 1).
+            <View {...frame} style={{ flexShrink: 1 }}>
+              {titleText}
+            </View>
+          ) : (
+            titleText
+          )}
           {country ? (
             // The flag box is the height of one line of heading2, with the flag
             // centred in it — so it sits on the first line's optical centre

@@ -30,6 +30,8 @@ Nitro module), so it needs a **custom native build** and **does not run in Expo 
 | **Build toolchain** | Xcode + CocoaPods (iOS) · **JDK 17** for Android Gradle builds |
 | **Runtime** | A **dev client** or bare build — **not Expo Go** |
 
+**Upgrading to 4.9.0: rebuild the app.** Native code changed (the signed capture now covers document photos), so a JavaScript reload is not enough: run `npx expo prebuild` or `pod install` and make a new native build or development client. On Android the SDK now uses Play Integrity 1.6.0, which fits within `minSdkVersion` 24.
+
 **Peer dependencies** to install in your app:
 
 | Package | Range | Purpose |
@@ -397,6 +399,17 @@ consent → email-verification → phone-verification → country-select → id-
 | `questionnaire` | `{ enabled?, title?, description?, fields }` | Compliance declarations before submission. Field `type` is one of `text`, `number`, `money`, `select`, `multiselect`, `boolean`, `date`. |
 | `nfc` | `{ enabled?, idTypes?, allowSkip? }` | Reads the passport/ID **chip** (eMRTD). |
 
+> **WhatsApp is the default, and the person can change it.** When the workflow offers WhatsApp (the served `channels`,
+> or `countryChannels` for the number's country, list it; Core lists it only when it can route it) and Core serves who
+> sends it, the phone step starts on WhatsApp. Under the number one row says "Send the code by WhatsApp" with "Change",
+> which opens a sheet of only the channels Core serves. With WhatsApp chosen the main button reads "Send code on
+> WhatsApp", and its press is the opt-in: it sends `via: 'whatsapp'` and `consent.whatsappOptIn` (`noticeId`
+> `whatsapp_otp_toden_v4` for Toden's WhatsApp sender, or `whatsapp_otp_v4` when Core serves
+> `whatsappSender: 'organisation'`; `locale`, `shownAt`, and `fallbackShown`, always false). The text Core records as
+> shown is that label. With SMS chosen the button reads "Send code" and sends no consent. The code screen says where the
+> code went, with a Change button, and after a WhatsApp code offers "Get it by SMS", which resends the same challenge by
+> SMS. Each WhatsApp code needs its own press. The WhatsApp label is Core's own wording and is not customisable.
+
 **The chip read is a real, native capability on this SDK** — unlike the web SDK,
 which cannot do ISO-DEP from a browser. It gives the strongest assurance level
 available. A device with no NFC radio skips the step automatically; `allowSkip`
@@ -691,7 +704,19 @@ best-effort and never blocking a submission:
 - **`attestation`**: the platform vouching for your app and the device, bound
   to a single-use server challenge and bounded to about 5 seconds.
 
-Nothing in your app's code changes. Two pieces of setup make attestation count:
+The same platform proof also signs the capture, whether or not Device
+Intelligence is on: the selfie, the liveness video and the document photos the
+SDK's own camera took are hashed, and the platform signs those hashes, so Toden
+can show that the files it received are the exact ones your genuine app sent
+from a genuine device. A photo picked from the gallery is never signed.
+
+Nothing in your app's code changes. The setup is on your side, once:
+
+**Both platforms: register your apps.** In the Toden console, open
+**Settings, Organisation, Mobile apps** and add your iOS App ID (your Team ID, a
+dot, then your bundle ID, for example `ABCDE12345.com.example.app`) and your
+Android package name. A proof from an app that is not registered cannot be
+matched to you and reads as not checked.
 
 **iOS (App Attest).** Add the App Attest capability to your App ID and the
 entitlement to your app. In an Expo app:
@@ -707,15 +732,27 @@ entitlement to your app. In an Expo app:
 ```
 
 Without it, iOS attests in App Attest's development environment, which is not
-meant for apps in production. Simulators do not support App
-Attest; there the field is simply omitted. Send Toden your Team ID and bundle
-ID so the server can recognise your app.
+meant for apps in production. Simulators do not support App Attest; there the
+proof is simply omitted.
 
-**Android (Play Integrity).** In Play Console, link your app to the Google
-Cloud project Toden gives you (App integrity, Play Integrity API). The SDK
-reads that project number from the server and asks Play for a token; until the
-server serves one, the step is skipped. Send Toden your package name. Devices
-without Google Play Services (Huawei, AOSP) send no token.
+**Android (Play Integrity).** There is nothing to link in Play Console and no
+Google Cloud project of your own to set up: Toden asks Google Play for tokens
+with its own Google Cloud project, whose number the SDK reads from the server
+(until the server serves one, the step is skipped). What matters is how the app
+reaches the phone:
+
+- **Distribute through Google Play** (an internal testing track counts). Google
+  Play recognises your app by the certificate it signs your releases with. A
+  debug build, an APK installed by hand, or a build signed outside Play is
+  reported as not recognised, and Toden marks its capture as not from your
+  genuine app.
+- Devices without Google Play services (Huawei, AOSP builds) send no proof.
+- The SDK brings the `com.google.android.play:integrity` dependency and the
+  shrinker rules for it; `minSdkVersion` 24 already covers it.
+
+To check it works, install your app from a Play internal testing track, run a
+verification with a selfie, and open it in the console: the capture shows as
+signed.
 
 ## App size
 

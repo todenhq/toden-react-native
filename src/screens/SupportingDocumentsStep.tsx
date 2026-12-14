@@ -27,6 +27,12 @@ import { GroupEnter, type GroupDirection } from './business-documents/GroupEnter
 import { GroupEdge, TuckedRow } from './business-documents/GroupRow';
 import { businessDocumentsCopy } from './business-documents/copy';
 import { recordUploadFailure } from '../lib/step-log';
+import { SampleDocumentAction } from '../components/SampleDocumentAction';
+import { StepFooter } from '../components/StepFooter';
+import { supportingSampleDocument } from '../lib/sampleDocuments';
+import { SavingContinue } from '../components/PendingPhotoCard';
+import { pendingFor, photoSaving } from '../lib/photoSave';
+import { useUploadErrorSheet } from '../components/UploadErrorSheet';
 
 // ---------------------------------------------------------------------------
 // Supporting documents — artefacts the organisation keeps ON FILE.
@@ -61,6 +67,14 @@ export function SupportingDocumentsStep(): React.ReactElement {
   // and reads as noise anywhere else; a picker error belongs to no card and
   // keeps its place under the list.
   const [errorSlot, setErrorSlot] = useState<string | null>(null);
+  // A failed upload or signature save opens the error sheet
+  // (components/UploadErrorSheet); its Try again sends the same file or
+  // drawing, a camera photo through its own retry. Filled in below.
+  const { show: showUploadError, sheet: uploadErrorSheet } = useUploadErrorSheet();
+  const failed = useRef({
+    retryPhoto: () => {},
+    chooseAnother: (_slot: RequestedSupportingDocument) => {},
+  });
 
   const slots = useMemo(
     () =>
@@ -77,7 +91,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
   const missing = slots.filter((s) => s.required && !uploaded.some((d) => d.type === s.key));
 
   const attach = useCallback(
-    async (slot: RequestedSupportingDocument, uri: string, mimeType: string | undefined, name: string, capture: UploadCapture) => {
+    async (slot: RequestedSupportingDocument, uri: string, mimeType: string | undefined, name: string, capture: UploadCapture): Promise<boolean> => {
       setBusySlot(slot.key);
       setError(null);
       setErrorSlot(null);
@@ -97,17 +111,23 @@ export function SupportingDocumentsStep(): React.ReactElement {
           // the camera roll before submitting. A PDF has no preview to show.
           ...(isPdf ? { isPdf: true } : { previewUri: uri }),
         });
+        return true;
       } catch (e) {
         recordUploadFailure('supporting_document');
         setError(
           uploadRefusalText(e, t('supportingDocuments.error.uploadNamed', { document: slot.label.toLowerCase() }), t),
         );
         setErrorSlot(slot.key);
+        showUploadError(e, {
+          retry: () => (capture === 'camera' ? failed.current.retryPhoto() : void attach(slot, uri, mimeType, name, capture)),
+          chooseAnother: () => failed.current.chooseAnother(slot),
+        });
+        return false;
       } finally {
         setBusySlot(null);
       }
     },
-    [store, t],
+    [store, t, showUploadError],
   );
 
   const sign = useCallback(
@@ -133,11 +153,13 @@ export function SupportingDocumentsStep(): React.ReactElement {
         if (!empty) recordUploadFailure('signature');
         setError(empty ? t('supportingDocuments.error.signatureEmpty') : t('supportingDocuments.error.signatureFailed'));
         setErrorSlot(slot.key);
+        // The same drawing again: the pad still holds it.
+        if (!empty) showUploadError(err, { retry: () => void sign(slot, drawing) });
       } finally {
         setBusySlot(null);
       }
     },
-    [store, t],
+    [store, t, showUploadError],
   );
 
   // A picker failure belongs to no card, so it clears the slot the last upload
@@ -153,7 +175,8 @@ export function SupportingDocumentsStep(): React.ReactElement {
     (slot: RequestedSupportingDocument | null) => setBusySlot(slot?.key ?? null),
     [],
   );
-  const { takePhoto, choosePhoto, chooseFile, cameraSlot, photoCamera } = useBusinessDocumentAttach(
+  const { takePhoto, choosePhoto, chooseFile, cameraSlot, photoCamera, pendingPhoto, retryPhoto, retakePhoto, discardPhoto } =
+    useBusinessDocumentAttach(
     attach,
     reportPickerError,
     preparing,
@@ -168,6 +191,10 @@ export function SupportingDocumentsStep(): React.ReactElement {
     }
     setSheetFromCamera(true);
     setPickingSlot(target);
+  };
+  failed.current = {
+    retryPhoto,
+    chooseAnother: (target) => (target.capture === 'camera' ? void takePhoto(target) : uploadInstead(target)),
   };
   const pickWith = (pick: (slot: RequestedSupportingDocument) => Promise<void>) => () => {
     const slot = pickingSlot;
@@ -255,15 +282,51 @@ export function SupportingDocumentsStep(): React.ReactElement {
         uploading={busySlot === target.key}
         previewUri={doc?.previewUri ?? null}
         isPdf={doc?.isPdf ?? false}
+        // A restored upload's picture comes from the server (lib/restoredMedia.ts).
+        mediaId={doc?.mediaId ?? null}
         error={errorSlot === target.key ? error : null}
+        // A photo just taken: shown at once, saved behind it (lib/photoSave.ts).
+        pendingPhoto={pendingFor(pendingPhoto, target.key)}
+        onRetryPhoto={() => {
+          setError(null);
+          setErrorSlot(null);
+          retryPhoto();
+        }}
+        onRetakePhoto={() => {
+          setError(null);
+          setErrorSlot(null);
+          retakePhoto();
+        }}
         onPick={() => pick(target)}
-        onRemove={() => store.getState().removeSupportingDocument(target.key)}
+        // The card's two tiles (2026-12-12): the camera, and the upload sheet
+        // without the camera, as proof of address.
+        onTakePhoto={() => void takePhoto(target)}
+        onUpload={() => uploadInstead(target)}
+        onRemove={() => {
+          if (pendingFor(pendingPhoto, target.key)) discardPhoto();
+          store.getState().removeSupportingDocument(target.key);
+        }}
+        // Pinned above "Protected by" while this card is the open one and
+        // asks for a file (user, 2026-12-12), as Flutter has it.
+        sampleAction={
+          <StepFooter>
+            <SampleDocumentAction
+              input={{ type: 'supporting_document', document: supportingSampleDocument(target.key, target.capture) }}
+              disabled={busySlot === target.key}
+              // The upload names the sample, so nothing is sent (lib/sampleDocuments.ts).
+              onPick={([picked]) => {
+                if (picked) void attach(target, picked.uri, 'image/jpeg', `${picked.sample.id}.jpg`, 'upload');
+              }}
+            />
+          </StepFooter>
+        }
       />
     );
   };
 
   return (
     <View>
+      {uploadErrorSheet}
       {slot ? (
         <View style={{ marginBottom: spacing.lg }}>
           <GroupEnter key={`ahead-${index}`} direction={direction.current} fadeOnly>
@@ -273,7 +336,7 @@ export function SupportingDocumentsStep(): React.ReactElement {
                 title={nextSlot.label}
                 number={index + 2}
                 done={docFor(nextSlot.key) !== undefined}
-                detail={nextSlot.description ?? (nextSlot.required ? 'Required' : 'Optional')}
+                detail={nextSlot.description ?? t(nextSlot.required ? 'supportingDocuments.card.required' : 'supportingDocuments.card.optional')}
               />
             ) : null}
           </GroupEnter>
@@ -303,11 +366,15 @@ export function SupportingDocumentsStep(): React.ReactElement {
       ) : null}
 
       <View style={{ height: spacing.xs }} />
-      <UiButton
-        label={t(slot && !slot.required && !provided ? 'common.skip' : 'common.continue')}
-        onPress={handleContinue}
-        disabled={Boolean(slot?.required && !provided) || (last && missing.length > 0) || busySlot !== null}
-      />
+      {photoSaving(pendingPhoto) ? (
+        <SavingContinue />
+      ) : (
+        <UiButton
+          label={t(slot && !slot.required && !provided ? 'common.skip' : 'common.continue')}
+          onPress={handleContinue}
+          disabled={Boolean(slot?.required && !provided) || (last && missing.length > 0) || busySlot !== null}
+        />
+      )}
 
       {/* THE SAME sheet as Proof of Address and the business documents, so
           uploading a document feels the same everywhere in the flow. */}

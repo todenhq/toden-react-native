@@ -1,22 +1,24 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { radius, spacing } from '../../config/theme';
-import { documentUploadHint } from '../../services/documentPicker';
+import { spacing } from '../../config/theme';
+import { documentPickerAvailable, documentUploadHint } from '../../services/documentPicker';
+import { PoaUploadActions } from '../ProofOfAddressParts';
+import { documentTileCapture } from '../../lib/supportingDocumentTiles';
 import { useTheme } from '../../components/runtime';
 import { UiText } from '../../components/Typography';
-import { DashedBorder } from '../../components/DashedBorder';
-import { Icon, type IconName } from '../../components/Icon';
-import { Spinner } from '../../components/Spinner';
-import { DocumentPreview } from '../../components/DocumentPreview';
+import { uploadedPreview } from '../../components/UploadedDocumentPage';
+import { UploadedDocumentCard } from '../../components/UploadedDocumentCard';
 import { displayFileName } from '../../lib/display-file-name';
 import { businessDocumentsCopy } from './copy';
 import { useText } from '../../i18n/useText';
+import { PendingPhotoCard } from '../../components/PendingPhotoCard';
+import type { PendingPhoto } from '../../lib/photoSave';
 
 // ---------------------------------------------------------------------------
-// The one upload a group needs: one tall pressable area (dashed, centred icon,
-// "Tap to choose a file" over the size hint) that opens the source sheet
-// (library, camera, files), then the file it holds with Replace and Remove.
+// The one upload a group needs: proof of address's two tiles, "Take a photo"
+// (the SDK's camera) and "Upload a file" (the source sheet without the
+// camera; 2026-12-12), then the file it holds with Replace and Remove.
 // The applicant never names the document; the server reads it after
 // submission. Mirrors the web SDK's business-documents/DocumentDropZone (a
 // phone has nothing to drag, so the area only takes a tap).
@@ -29,58 +31,20 @@ const sizeLabel = (bytes: number | undefined): string | null =>
       ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
       : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-function Thumb({ previewUri, isPdf, name }: { previewUri: string | null; isPdf: boolean; name: string }): React.ReactElement {
-  const { colors } = useTheme();
-  // The document's card at thumbnail size (DocumentPreview): tap it to check
-  // the photo full screen, zoom and turn it.
-  if (previewUri && !isPdf) {
-    return <DocumentPreview source={{ uri: previewUri }} name={name} aspect={1} width={52} rounded="soft" />;
-  }
-  return (
-    <View
-      style={{
-        width: 48,
-        height: 48,
-        borderRadius: radius.xs,
-        backgroundColor: colors.background,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Icon name="file-text" size={20} color={colors.textMuted} />
-    </View>
-  );
-}
-
-function RoundAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }): React.ReactElement {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        borderRadius: radius.full,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? colors.background : 'transparent',
-      })}
-    >
-      <Icon name={icon} size={18} color={colors.textMuted} />
-    </Pressable>
-  );
-}
-
 export function DocumentUploadCard({
   title,
   fileName,
   size,
   previewUri,
   isPdf,
+  mediaId = null,
   uploading,
+  pendingPhoto = null,
+  onRetryPhoto,
+  onRetakePhoto,
   onChoose,
+  onTakePhoto,
+  onUpload,
   onReplace,
   onRemove,
 }: {
@@ -90,9 +54,19 @@ export function DocumentUploadCard({
   size?: number;
   previewUri: string | null;
   isPdf: boolean;
+  /** The upload's id, so a restored one shows its picture from the server (lib/restoredMedia.ts). */
+  mediaId?: string | null;
   uploading: boolean;
+  /** A photo just taken for the group, shown while it is saved (lib/photoSave.ts). */
+  pendingPhoto?: PendingPhoto | null;
+  onRetryPhoto?: () => void;
+  onRetakePhoto?: () => void;
   /** Open the source sheet (library, camera, files). */
   onChoose: () => void;
+  /** "Take a photo": the SDK's own camera. Default onChoose. */
+  onTakePhoto?: () => void;
+  /** "Upload a file": the source sheet without the camera. Default onChoose. */
+  onUpload?: () => void;
   onReplace: () => void;
   onRemove: () => void;
 }): React.ReactElement {
@@ -100,93 +74,64 @@ export function DocumentUploadCard({
   const t = useText();
   const COPY = businessDocumentsCopy(t);
 
-  if (fileName !== null && !uploading) {
-    const kb = sizeLabel(size);
+  if (pendingPhoto) {
     return (
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.sm,
-          padding: spacing.sm + 4,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: `${colors.success}4D`,
-          backgroundColor: `${colors.success}0F`,
-        }}
-      >
-        <Thumb previewUri={previewUri} isPdf={isPdf} name={title} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <UiText variant="label" numberOfLines={1} style={{ fontWeight: '600' }}>
-            {displayFileName(fileName) ?? title}
-          </UiText>
-          {/* Wraps instead of running under the actions on a narrow phone or
-              at a large text size, so the size has no separator to orphan. */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, marginTop: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
-              <Icon name="circle-check" size={14} color={colors.success} />
-              <UiText variant="bodySmall" color={colors.success} style={{ flexShrink: 1 }}>
-                {COPY.uploaded}
-              </UiText>
-            </View>
-            {kb ? (
-              <UiText variant="bodySmall" color={colors.textMuted}>
-                {kb}
-              </UiText>
-            ) : null}
-          </View>
-        </View>
-        {/* The 44pt targets already sit apart, so the actions need no gap of
-            their own, and the file name keeps that room. */}
-        <View style={{ flexDirection: 'row' }}>
-          <RoundAction icon="refresh-ccw" label={COPY.replaceLabel(title)} onPress={onReplace} />
-          <RoundAction icon="close" label={COPY.removeLabel(title)} onPress={onRemove} />
-        </View>
-      </View>
+      <PendingPhotoCard
+        pending={pendingPhoto}
+        label={title}
+        onRetry={() => onRetryPhoto?.()}
+        onRetake={() => onRetakePhoto?.()}
+      />
     );
   }
 
+  if (fileName !== null && !uploading) {
+    const kb = sizeLabel(size);
+    // Proof of address's own uploaded card (components/UploadedDocumentCard;
+    // user, 2026-12-12): the ticked page, the file's name, its size under it,
+    // Replace and Remove as its foot.
+    return (
+      <UploadedDocumentCard
+        preview={uploadedPreview(previewUri, isPdf)}
+        mediaId={mediaId}
+        fileName={displayFileName(fileName) ?? title}
+        label={title}
+        // The group is the panel's own heading: the line under the name says the size.
+        detail={
+          kb ? (
+            <UiText variant="bodySmall" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
+              {kb}
+            </UiText>
+          ) : null
+        }
+        replaceLabel={COPY.replaceLabel(title)}
+        removeLabel={COPY.removeLabel(title)}
+        onReplace={onReplace}
+        onRemove={onRemove}
+      />
+    );
+  }
+
+  // Two ways in, side by side, as proof of address and the supporting
+  // documents have them (user, 2026-12-12): the SDK's own camera and the
+  // source sheet without it. The company documents ask with no capture
+  // setting, so both show (lib/supportingDocumentTiles documentTileCapture).
   return (
-    <Pressable
-      onPress={onChoose}
-      disabled={uploading}
-      accessibilityRole="button"
-      accessibilityLabel={uploading ? COPY.uploadingLabel(title) : COPY.chooseLabel(title)}
-      accessibilityHint={documentUploadHint(undefined, t)}
-      accessibilityState={{ disabled: uploading, busy: uploading }}
-      style={({ pressed }) => ({
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 176,
-        paddingHorizontal: spacing.md + 4,
-        paddingVertical: spacing.xl,
-        borderRadius: radius.sm,
-        backgroundColor: pressed ? colors.primary100 : colors.primary50,
-      })}
-    >
-      <DashedBorder color={colors.primary200} radius={radius.sm} strokeWidth={1} />
-      <View
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: radius.full,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.primary100,
-        }}
-      >
-        {uploading ? <Spinner size="small" color={colors.primary} /> : <Icon name="upload" size={20} color={colors.primary} />}
-      </View>
-      <UiText
-        variant="label"
-        accessibilityLiveRegion="polite"
-        style={{ marginTop: spacing.sm + 4, fontWeight: '600', textAlign: 'center' }}
-      >
-        {uploading ? COPY.uploading : COPY.tapToChoose}
-      </UiText>
-      <UiText variant="bodySmall" color={colors.textMuted} style={{ marginTop: spacing.xs, textAlign: 'center' }}>
-        {documentUploadHint(undefined, t)}
-      </UiText>
-    </Pressable>
+    <View style={{ gap: spacing.sm }}>
+      <PoaUploadActions
+        capture={documentTileCapture(undefined)}
+        uploading={uploading}
+        uploadingLabel={COPY.uploading}
+        fileHint={documentPickerAvailable() ? t('proofOfAddress.action.fileHint') : t('proofOfAddress.action.fileHint.photos')}
+        onCamera={onTakePhoto ?? onChoose}
+        onFile={onUpload ?? onChoose}
+      />
+      {/* What the upload takes, under both. */}
+      {!uploading ? (
+        <UiText variant="bodySmall" color={colors.textMuted} style={{ paddingHorizontal: spacing.xs }}>
+          {documentUploadHint(undefined, t)}
+        </UiText>
+      ) : null}
+    </View>
   );
 }

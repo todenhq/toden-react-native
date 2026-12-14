@@ -10,6 +10,17 @@
 export interface VerifyRequest {
   country: string;
   idType: string;
+  /**
+   * Sandbox and Development only: the result a tester picked on the "Test
+   * result" card (lib/testResult.ts). Absent for the real result.
+   */
+  testOutcome?: 'approved' | 'review' | 'declined';
+  /**
+   * Sandbox, or Development with a test result picked: the chip step skipped
+   * the real chip read (lib/testResult.ts chipReadMocked). Never beside `nfc`,
+   * never in `idChecks`; Core refuses it anywhere else.
+   */
+  chip?: { simulated: true };
   /** The attempt session this run happened under — the verification adopts its
    *  id, and a registry check paid at selection is not paid again at submit. */
   sessionId?: string;
@@ -113,6 +124,13 @@ export interface VerifyRequest {
     registrationNumber: string;
     registrationName?: string;
     product?: string;
+    /** The registry region (ISO 3166-2) chosen, where the register is split
+     *  by state or region. Never sent with `regionNotListed`. */
+    subdivisionCode?: string;
+    /** "My state or region isn't listed": Core asks no register and treats the
+     *  company as not found, so the workflow's not-found rule decides. Sent
+     *  only when true. */
+    regionNotListed?: boolean;
     /**
      * Contact email for key-people verification — the server emails this
      * address the invite links when the workflow's `keyPeople.invite.channel`

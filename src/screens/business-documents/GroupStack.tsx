@@ -24,12 +24,15 @@ export function GroupStack({
   docs,
   onOpen,
   onPick,
+  onUpload,
 }: {
   groups: BusinessDocumentGroup[];
   active: number;
   docs: GroupUpload;
   onOpen: (index: number) => void;
   onPick: (slot: GroupSlot) => void;
+  /** The card's "Upload a file" tile: the source sheet without the camera. */
+  onUpload?: (slot: GroupSlot) => void;
 }): React.ReactElement | null {
   // Which way the last move went, worked out when `active` changes (null until
   // the first move, so the step's own entrance is not doubled). Back is the
@@ -66,7 +69,7 @@ export function GroupStack({
       </GroupEnter>
       {/* In front of both tucked cards (elevation orders siblings on Android). */}
       <GroupEnter key={group.key} direction={motion} style={{ zIndex: 2, elevation: 3 }}>
-        <GroupPanel group={group} number={active + 1} total={groups.length} docs={docs} onPick={onPick} />
+        <GroupPanel group={group} number={active + 1} total={groups.length} docs={docs} onPick={onPick} onUpload={onUpload} />
       </GroupEnter>
       <GroupEnter key={`behind-${active}`} direction={motion} fadeOnly>
         {previous ? (

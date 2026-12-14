@@ -28,8 +28,9 @@ export type { CapturedPhoto } from './viewfinder/photoMode';
 //
 // A full-screen Modal of its own, as the scan's CameraPhase is: the step under
 // it keeps its state, and the camera has every pixel. The caller owns `open`
-// and gets the photo back in the shape the system camera gave, so its existing
-// shrink-then-size-check and upload run unchanged.
+// and gets the photo back in the shape the system camera gave, the moment its
+// file exists (viewfinder/shutterRun.ts): the step shows it at once and runs
+// its shrink-then-size-check and upload behind the preview (lib/photoSave.ts).
 // ---------------------------------------------------------------------------
 
 export interface PhotoCameraProps {

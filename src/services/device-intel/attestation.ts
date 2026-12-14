@@ -48,8 +48,28 @@ export interface AttestationContext {
   bindChallenge?: (challenge: string) => string;
 }
 
+/** What the native `appAttestAssert` fails with when the stored key is unusable (HybridMyazaDeviceIntel.swift). */
+export const APP_ATTEST_KEY_UNUSABLE = 'app_attest_key_unusable';
+
 /** The whole step's bound, challenge round trip included. */
 export const ATTESTATION_TIMEOUT_MS = 5000;
+
+/**
+ * Start preparing Play Integrity for this project in the background, as soon
+ * as the session config names it, so the provider is ready by submit: a first
+ * prepare takes seconds, more than a proof's whole bound (Google recommends
+ * preparing well before the request). Android only; a no-op without a project
+ * or the native module. Never throws, never waits.
+ */
+export function warmPlayIntegrity(platform: string, cloudProjectNumber: string | null | undefined): void {
+  const project = cloudProjectNumber?.trim();
+  if (platform !== 'android' || !project) return;
+  try {
+    deviceIntelNative()?.playIntegrityWarm(project);
+  } catch {
+    // Best-effort: the token request prepares again if this could not.
+  }
+}
 
 /** Collect an attestation, or undefined. Never throws; never exceeds the bound. */
 export async function collectAttestation(
@@ -93,8 +113,19 @@ async function appAttest(ctx: AttestationContext, signal: AbortSignal): Promise<
     const fresh = await native.appAttestAttestNewKey(signed);
     return { ...base, keyId: fresh.keyId, attestation: fresh.attestation };
   }
-  const assertion = await native.appAttestAssert(storedKeyId, signed);
-  return { ...base, keyId: storedKeyId, assertion };
+  try {
+    const assertion = await native.appAttestAssert(storedKeyId, signed);
+    return { ...base, keyId: storedKeyId, assertion };
+  } catch (error) {
+    // The stored key can no longer assert (left over from an earlier install
+    // or signing); the native half has forgotten it. Attest a fresh key over
+    // the same challenge, which Core accepts whatever it asked for, so this
+    // submission is still signed (2026-12-13, a stale key left every capture
+    // unsigned). Any other failure omits, as before.
+    if (!String((error as Error | undefined)?.message ?? error).includes(APP_ATTEST_KEY_UNUSABLE)) throw error;
+    const fresh = await native.appAttestAttestNewKey(signed);
+    return { ...base, keyId: fresh.keyId, attestation: fresh.attestation };
+  }
 }
 
 async function playIntegrity(

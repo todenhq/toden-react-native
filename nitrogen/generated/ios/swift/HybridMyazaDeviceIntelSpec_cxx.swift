@@ -255,6 +255,17 @@ open class HybridMyazaDeviceIntelSpec_cxx {
   }
   
   @inline(__always)
+  public final func playIntegrityWarm(cloudProjectNumber: std.string) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.playIntegrityWarm(cloudProjectNumber: String(cloudProjectNumber))
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func presenceKeyCreate(alias: std.string) -> bridge.Result_std__string_ {
     do {
       let __result = try self.__implementation.presenceKeyCreate(alias: String(alias))

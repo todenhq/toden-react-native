@@ -13,6 +13,7 @@ import type { BusinessCompanyRecord, VerificationApi, KeyPersonInvite, RegistryO
 import type { IdType, VerificationStep, ResolvedVerificationConfig } from '../types/config';
 import type { PoaDocumentType } from '../types/workflow';
 import type { ApplicantRole } from '../types/business';
+import type { RegisterGapField } from '../config/businessRegisterGap';
 import type { QuestionnaireAnswers } from '../config/questionnaire';
 import type { ContactChallenge } from '../config/contact';
 import type { QuestionnaireAnswerValue } from '../types/workflow';
@@ -24,12 +25,14 @@ import type { MrzScan } from '../mrz/parse';
 import type { DocumentCaptureSide } from '../services/api-types';
 import type { EmrtdReadResult } from '../emrtd';
 import type { SelfieUploadState } from '../lib/selfie-upload-wait';
+import type { SelfieScene } from '../lib/selfie-review';
 import type { SilentCaptureFrame, SilentCaptureMoment } from '../lib/silentCapture';
 import type { AddressBookReuse, AddressBookSaveChoice } from '../lib/address-book';
 import type { AddressBookFlowState } from './addressBook';
 import type { DeclinedChannel, DeclinedSession } from '../lib/session-declined';
 import type { RepeatRefusal } from '../lib/repeat-refusal';
 import type { DocumentCapturePreview } from '../lib/documentCapturePreview';
+import type { TestOutcome } from '../lib/testResult';
 
 export interface VerificationMediaIds {
   /** Proof-of-address document (image or PDF). */
@@ -69,6 +72,9 @@ export interface BusinessState {
    *  and the selection-time check; the submission relies on the prepaid
    *  record, mirroring the web SDK. */
   subdivisionCode: string;
+  /** "My state or region isn't listed" was chosen: the company is typed in
+   *  and the submission says so instead of a region (config/businessRegion.ts). */
+  regionNotListed: boolean;
   /** Where key-people invite links are emailed. */
   contactEmail: string;
   address: string;
@@ -89,10 +95,23 @@ export interface BusinessState {
  * `skipped` and `limit_reached` are normal outcomes, not failures: the
  * organisation could not be charged (or this application has spent its lookup
  * budget), so the flow carries on and the check happens at submission instead.
+ * `register_gap` is a "not found" the server lets continue: the applicant types
+ * the company's details in instead (config/businessRegisterGap.ts). `manual`
+ * is the applicant's own choice to type the company in: nothing is asked of
+ * the register until submission.
  * Mirrors the web SDK's BusinessCheckState — keep the two in lockstep.
  */
 export interface BusinessCheckState {
-  status: 'idle' | 'checking' | 'found' | 'not_found' | 'skipped' | 'unavailable' | 'limit_reached';
+  status:
+    | 'idle'
+    | 'checking'
+    | 'found'
+    | 'not_found'
+    | 'register_gap'
+    | 'manual'
+    | 'skipped'
+    | 'unavailable'
+    | 'limit_reached';
   /** What the register holds, when it answered. */
   company: BusinessCompanyRecord | null;
   /** The officers on file — what makes the key-people question a confirmation. */
@@ -115,6 +134,12 @@ export interface BusinessCheckState {
    * blocked the new register's real values from ever landing.
    */
   prefilled: (keyof BusinessState)[];
+  /**
+   * The company details the server asked the applicant to type in when the
+   * register could not find the company (`register_gap`); null otherwise.
+   * While set, the details screen shows and requires each of them.
+   */
+  registerGapRequiredFields: RegisterGapField[] | null;
 }
 
 export const EMPTY_BUSINESS_CHECK: BusinessCheckState = {
@@ -124,10 +149,12 @@ export const EMPTY_BUSINESS_CHECK: BusinessCheckState = {
   ownershipPending: false,
   checkedNumber: null,
   prefilled: [],
+  registerGapRequiredFields: null,
 };
 
 /** What `checkBusiness` resolves with. Only a definitive "not on the register"
- *  stops the flow; the company record is handed back for the prefill. */
+ *  the server does not let continue stops the flow; the company record is
+ *  handed back for the prefill. */
 export interface BusinessCheckResult {
   canContinue: boolean;
   company: BusinessCompanyRecord | null;
@@ -203,6 +230,7 @@ export const EMPTY_BUSINESS: BusinessState = {
   registrationName: '',
   sandboxOutcome: '',
   subdivisionCode: '',
+  regionNotListed: false,
   contactEmail: '',
   address: '',
   email: '',
@@ -445,6 +473,15 @@ export interface VerificationState {
    */
   selfiePreviewUri: string | null;
   /**
+   * The still the selfie was cut from, held beside the selfie it belongs to
+   * (`forUri`), for the review (lib/selfie-review.ts). Kept here for the same
+   * reason as the preview: a return to the finished step ("Selfie already
+   * taken") draws the scene, the face in the window, rather than the photo in
+   * the window over a plain screen (user report 2026-12-12). On the phone
+   * only; never uploaded or persisted.
+   */
+  selfieScene: { forUri: string; scene: SelfieScene } | null;
+  /**
    * Where the selfie (and its liveness video) upload has got to. The liveness
    * step kicks the upload off and, with the review hidden, hands over BEFORE
    * it lands; the submitted step waits on this record rather than on the
@@ -577,6 +614,9 @@ export interface VerificationState {
   mrzScanSide: DocumentCaptureSide | null;
   /** What the chip returned. Absent when it was skipped or unreadable. */
   chipData: EmrtdReadResult | null;
+  /** The chip step played a mocked read instead (lib/testResult.ts chipReadMocked);
+   *  cleared with `chipData`, never saved. Sent as `chip: { simulated: true }`. */
+  chipSimulated: boolean;
   /** Which kind of document was uploaded as proof of address. */
   poaDocumentType: PoaDocumentType | null;
   /** Its file name, so the uploaded state can name what it has. */
@@ -619,6 +659,30 @@ export interface VerificationState {
     | 'address_collected'
     | 'address_mismatch'
     | null;
+  /**
+   * Sandbox and Development only: the result the tester picked on the "Test
+   * result" card, null for the real result (lib/testResult.ts). Saved with the
+   * session's progress so a resume keeps it; rides `testOutcome` at submit
+   * only while Core offers the card.
+   */
+  testOutcome: TestOutcome | null;
+  /**
+   * The tester has answered the Test result sheet this session (Real result
+   * included), so Continue on the opening step no longer asks. Saved with the
+   * progress (lib/testResult.ts testResultPickMade).
+   */
+  testOutcomeChosen: boolean;
+  /**
+   * The Test result sheet is open: Continue on the opening step was held
+   * until the tester answers it (components/TestResultSheet.tsx).
+   */
+  testResultAsking: boolean;
+  /**
+   * The Test result sheet is open in change mode, from the header's tester
+   * control: the current pick selected, Continue saves the new one and the
+   * flow stays where it is.
+   */
+  testResultChanging: boolean;
   /**
    * Contact-verification results. The proofs are single-use and ride the
    * /verify submission; the addresses are kept so returning to the step (or a
@@ -687,6 +751,8 @@ export interface VerificationState {
   setUploadSha256: (mediaId: string, sha256: string) => void;
   /** Record the captured selfie's local path (null on retake). */
   setSelfiePreview: (uri: string | null) => void;
+  /** The still [scene] the selfie [forUri] was cut from (null: none). */
+  setSelfieScene: (scene: { forUri: string; scene: SelfieScene } | null) => void;
   /** Retake: drop the selfie preview + its uploaded media ids in one set. */
   clearSelfie: () => void;
   /** The upload hook's progress report (see `selfieUpload`). */
@@ -731,6 +797,12 @@ export interface VerificationState {
   markRepeatRefused: (refusal: RepeatRefusal) => void;
   /** Run the paid registry check for the typed company. Never blocks the flow. */
   checkBusiness: () => Promise<BusinessCheckResult>;
+  /** The applicant chose to type the company in (on), or went back to the
+   *  search (off): the check becomes `manual`, or starts over. */
+  setBusinessManualEntry: (on: boolean) => void;
+  /** A region select value: a region, "isn't listed" (the typed-in form), or
+   *  '' to clear both (store/businessCheck.ts). */
+  setBusinessRegion: (value: string) => void;
   setKeyPeople: (rows: KeyPersonEntry[]) => void;
   /** The key-people list with documents' people merged in, and every document merged so far. */
   applyDocumentPeople: (rows: KeyPersonEntry[], applied: string[]) => void;
@@ -775,6 +847,8 @@ export interface VerificationState {
   /** The holder's nationality from the latest capture check (null when it named none). */
   setHolderNationality: (code: string | null) => void;
   setChipData: (data: EmrtdReadResult) => void;
+  /** The mocked chip read finished (Sandbox, or Development with a pick). */
+  setChipSimulated: () => void;
   setProofOfAddress: (mediaId: string, docType: PoaDocumentType, fileName: string) => void;
   /** The kind picked on the Proof of Address step, before (or without) a file. */
   setPoaDocumentType: (docType: PoaDocumentType) => void;
@@ -784,6 +858,14 @@ export interface VerificationState {
   /** Set / update the smart address (null clears it). */
   setAddress: (address: AddressState | null) => void;
   setAddressSandboxOutcome: (outcome: VerificationState['addressSandboxOutcome']) => void;
+  /** The tester's "Test result" pick (null: the real result). */
+  setTestOutcome: (outcome: TestOutcome | null) => void;
+  /** The Test result sheet's Continue: saves the pick, then makes the held move. */
+  confirmTestResult: (outcome: TestOutcome | null) => void;
+  /** The Test result sheet closed without Continue: no pick, no move. */
+  dismissTestResult: () => void;
+  /** Opens the Test result sheet in change mode (the header's tester control). */
+  changeTestResult: () => void;
   /** Attach / remove the door photo (null removes it). */
   setAddressPhoto: (mediaId: string | null) => void;
   /** Remember the local URI of the picked entrance photo (null on remove). */

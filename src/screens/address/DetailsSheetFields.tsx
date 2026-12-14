@@ -6,6 +6,7 @@ import { useTheme } from '../../components/runtime';
 import { CountryFlag } from '../../components/CountryFlag';
 import { UiText } from '../../components/Typography';
 import { UiInput } from '../../components/UiInput';
+import { FieldLabel } from '../../components/UiField';
 import type { AddressFieldMode } from '../../lib/address-field-modes';
 import { regionCountryName } from '../../config/regions';
 import { useText } from '../../i18n/useText';
@@ -47,17 +48,20 @@ export function EditField({
   maxLength: number;
   disabled?: boolean;
   multiline?: boolean;
-  /** Workflow-required (addressCollection.fields): marked, and the pin
-   *  step's Continue holds until it is filled. */
+  /** Workflow-required (addressCollection.fields): a plain label, and the
+   *  pin step's Continue holds until it is filled. Every other field carries
+   *  the "Optional" pill (the SDK's label convention, never an asterisk). */
   required?: boolean;
   onChange: (value: string) => void;
 }): React.ReactElement {
+  const t = useText();
   return (
     <UiInput
       value={value}
       onChangeText={onChange}
       label={label}
       required={required}
+      optional={required ? null : t('business.optional')}
       placeholder={placeholder}
       maxLength={maxLength}
       multiline={multiline}
@@ -91,12 +95,11 @@ export function CountryRow({ country }: { country: string | null }): React.React
   const name = regionCountryName(country, language);
   return (
     <View>
-      {/* The SAME label treatment UiInput gives its own fields (web: one
-          `text-sm font-medium` for both), so the tile's box lines up with the
-          input beside it and the two labels read as one row. */}
-      <UiText variant="label" style={{ marginBottom: spacing.sm }}>
-        {t('address.details.country')}
-      </UiText>
+      {/* The SAME label row UiInput gives its own fields (web: one
+          `text-sm font-medium` for both, 10 to the box), so the tile's box
+          lines up with the input beside it and the two labels read as one row.
+          A fact of the verification, not a field: no pill. */}
+      <FieldLabel label={t('address.details.country')} />
       <View
         style={{
           flexDirection: 'row',

@@ -31,7 +31,7 @@ export const BUSINESS_VARIANT_TEXTS: Readonly<Record<string, string>> = {
   'contact.email.label.business': 'Business email address',
   'contact.email.footer.business': 'We only use this to verify your business.',
   'contact.phone.title.business': 'Verify your business phone number',
-  'contact.phone.intro.business': "We'll send a one-time code by {channel} to confirm this number belongs to your business.",
+  'contact.phone.intro.business': "We'll send a one-time code by {channel}.",
   'contact.phone.label.business': 'Business phone number',
   'questionnaire.title.business': 'A few questions about your business',
   'questionnaire.description.business':

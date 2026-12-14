@@ -65,7 +65,8 @@ export type JourneyEventCode =
   | 'country_selected'
   | 'country_changed'
   | 'id_type_selected'
-  | 'id_type_changed';
+  | 'id_type_changed'
+  | 'language_changed';
 
 /** One thing that got in the way, on the step it happened on. `detail` is a closed code too, never text. */
 export interface JourneyEvent {
@@ -118,6 +119,8 @@ const CHOICE_DETAIL: Partial<Record<JourneyEventCode, RegExp>> = {
   country_changed: new RegExp(`^${COUNTRY}>${COUNTRY}$`),
   id_type_selected: new RegExp(`^${ID_PICK}$`),
   id_type_changed: new RegExp(`^${ID_PICK}>${ID_PICK}$`),
+  // `en>fr`, `en>pt-BR`: the flow's language from and to (2026-12-11).
+  language_changed: /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?>[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/,
 };
 
 /**
@@ -330,4 +333,15 @@ export function networkErrorDetail(error: unknown): 'timeout' | 'other' {
   const name = (error as { name?: unknown })?.name;
   const message = String((error as { message?: unknown })?.message ?? '');
   return name === 'TimeoutError' || /time(d)?\s?out/i.test(message) ? 'timeout' : 'other';
+}
+
+/**
+ * Records the applicant switching the flow's language in its picker
+ * (`language_changed`, `from>to`), so the timeline reads "Changed the language
+ * from English to French" (user, 2026-12-11), as web and Flutter. Nothing for
+ * the same language.
+ */
+export function recordLanguageChange(from: string, to: string, now: Date = new Date()): void {
+  if (from === to) return;
+  recordJourneyEvent('language_changed', `${from}>${to}`, now);
 }

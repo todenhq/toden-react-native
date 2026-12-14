@@ -12,16 +12,18 @@
 
 import { createStore } from 'zustand/vanilla';
 
-import { createVerificationApi } from '../services/api';
+import { createVerificationApi, type VerifyRequest } from '../services/api';
 import { declinedChannelForStep, declinedRefusalOf } from '../lib/session-declined';
 
 import { resolveBaseUrl, normalizeBrandingUrls } from '../services/resolveUrl';
 import { withRetry } from '../services/retry';
 import { withoutAttestation } from '../services/fingerprint';
 import { submissionFingerprint, uploadDeviceIdSource } from '../services/device-intel/submission';
+import { warmPlayIntegrity } from '../services/device-intel/attestation';
 import type { VerificationStep, ResolvedVerificationConfig } from '../types/config';
 import type { MountedWorkflow } from '../services/workflowGate';
 import { INITIAL_SERVER_CONFIG, describeConfigError, type ServerConfigState } from './serverConfig';
+import { servedTestResultPickerOn, testResultAskDue } from '../lib/testResult';
 import { storeText } from './text';
 import {
   EMPTY_BUSINESS,
@@ -78,6 +80,7 @@ function reopenedSlot(s: VerificationState, slot: MultiIdSlot) {
       documentBackVideo: slot.documentBackVideo,
     },
     chipData: slot.chipData ?? null,
+    chipSimulated: false,
     // The photo page's code held is of the ID being left, not this one.
     mrzScan: null,
     mrzScanSide: null,
@@ -122,16 +125,18 @@ function multiIdPlanFor(s: VerificationState): ReturnType<typeof multiIdPlan> {
 }
 import { recordStep, resetStepLog } from '../lib/step-log';
 import { resetAutoLocate, resetCurrentFix } from '../lib/address-current-location';
+import { resetCaptureCameras } from '../lib/capture-cameras';
 import { multiIdPlan } from '../lib/multi-id';
 import { offeredIdTypeRows } from '../lib/offered-id-types';
 import { resolveIdTypeDefinition } from '../config/idTypes';
 import { buildVerifyRequest } from './submit';
+import { isBusinessFlow } from '../config/business';
 import { submittedDocumentStills, withDocumentRecording } from './document-recording-landing';
 import { createDocumentRecordingUploads, SUBMIT_RECORDING_WAIT_MS } from '../lib/documentRecordingUploads';
 import { countryPickWithHint, heldDocumentCountryHint, switchedDocumentCountry } from './document-country';
 import { IDLE_SELFIE_UPLOAD } from '../lib/selfie-upload-wait';
 import { reserveSilentFrame, settleSilentFrame } from '../lib/silentCapture';
-import { resetBusinessCheck, runBusinessCheck } from './businessCheck';
+import { resetBusinessCheck, runBusinessCheck, setManualEntry, setRegion } from './businessCheck';
 import { addressBookActions, EMPTY_ADDRESS_BOOK_FLOW } from './addressBook';
 import { reusedAddressStep } from '../lib/address-book';
 import {
@@ -145,7 +150,7 @@ import { applicantMediaCaptured, buildApplicantVerifyRequest } from './submitApp
 import { keptIdType } from '../lib/resubmit';
 import { documentPeopleReducer } from '../config/documentPeople';
 import { keepPresenceToken } from '../presence/store';
-import { captureMediaOf, makeCaptureProof } from '../liveness/signedCapture';
+import { captureMediaOf, fileSha256, makeCaptureProof, requestDocumentMediaIds, signedFilesOf, type CaptureProof } from '../liveness/signedCapture';
 import { OS } from '../utils/platform';
 import { servedColourCheck } from '../lib/camera-colour-switch';
 
@@ -193,6 +198,11 @@ export function createVerificationStore(
       const declined = declinedRefusalOf(err);
       if (declined) store.getState().markDeclined(declined);
     },
+    // The document photos the app's own camera took, hashed for the signed capture.
+    cameraUploads: {
+      hash: (uri) => fileSha256(uri),
+      keep: (mediaId, sha256) => store.getState().setUploadSha256(mediaId, sha256),
+    },
   });
 
   // Document recordings still uploading after their capture step moved on.
@@ -202,6 +212,19 @@ export function createVerificationStore(
   const store = createStore<VerificationState>((set, get) => {
     function emitStepChange(step: VerificationStep): void {
       config.onStepChange?.(step);
+    }
+
+    // The tester's Test result sheet (lib/testResult.ts): a move on from the
+    // opening step, while the sheet is due, is held until the tester answers
+    // it. Its Continue saves the pick and makes the move; closing it drops the
+    // move, so the tester stays on the step.
+    let heldMove: (() => void) | null = null;
+    function holdsForTestResult(move: () => void): boolean {
+      const s = get();
+      if (s.currentStep !== openingStep(s) || !testResultAskDue(s)) return false;
+      heldMove = move;
+      if (!s.testResultAsking) set({ testResultAsking: true });
+      return true;
     }
 
     return {
@@ -229,6 +252,7 @@ export function createVerificationStore(
       documentCountryHint: null,
       holderNationality: null,
       selfiePreviewUri: null,
+      selfieScene: null,
       selfieUpload: IDLE_SELFIE_UPLOAD,
       mediaIds: {},
       uploadSha256: {},
@@ -255,6 +279,7 @@ export function createVerificationStore(
       mrzScan: null,
       mrzScanSide: null,
       chipData: null,
+      chipSimulated: false,
       poaDocumentType: null,
       poaFileName: null,
       poaCountry: null,
@@ -267,6 +292,10 @@ export function createVerificationStore(
       supportingDocumentIndex: null,
       addressEntranceFraming: false,
       addressSandboxOutcome: null,
+      testOutcome: null,
+      testOutcomeChosen: false,
+      testResultAsking: false,
+      testResultChanging: false,
       isLoading: false,
       error: null,
 
@@ -301,11 +330,17 @@ export function createVerificationStore(
                 res.deviceAttestation?.playIntegrityCloudProjectNumber ?? null,
               environment: res.environment,
               ...(colourCheck === false ? { cameraColourCheck: false } : {}),
+              // The tester card: on once any served source offered it (lib/testResult.ts).
+              ...(get().serverConfig.testResultPicker === true || servedTestResultPickerOn(res.testResultPicker)
+                ? { testResultPicker: true }
+                : {}),
               fatal: false,
             },
           });
           const after = openingStep(get());
           if (get().currentStep === before && after !== before) set({ currentStep: after });
+          // Android signing: prepare Play Integrity now, so it is ready by submit.
+          warmPlayIntegrity(OS, res.deviceAttestation?.playIntegrityCloudProjectNumber);
         } catch (err) {
           const described = describeConfigError(err, storeText(get().config));
           set((s) => ({
@@ -377,6 +412,7 @@ export function createVerificationStore(
             // The chip belongs to the check just committed; the next one reads
             // its own document (or none).
             chipData: null,
+            chipSimulated: false,
             mrzScan: null,
             mrzScanSide: null,
             documentScanPhase: 'front' as const,
@@ -471,6 +507,7 @@ export function createVerificationStore(
             idNumber: null,
             mediaIds: withoutSide(withoutSide(s.mediaIds, 'front'), 'back'),
             chipData: null,
+            chipSimulated: false,
             mrzScan: null,
             mrzScanSide: null,
             documentPreview: null,
@@ -519,9 +556,14 @@ export function createVerificationStore(
         set({ selfiePreviewUri: uri });
       },
 
+      setSelfieScene(scene) {
+        set({ selfieScene: scene });
+      },
+
       clearSelfie() {
         set((s) => ({
           selfiePreviewUri: null,
+          selfieScene: null,
           selfieUpload: IDLE_SELFIE_UPLOAD,
           mediaIds: { ...s.mediaIds, selfie: undefined, livenessVideo: undefined, livenessDepth: undefined },
         }));
@@ -635,6 +677,14 @@ export function createVerificationStore(
 
       async checkBusiness() {
         return runBusinessCheck(get, set);
+      },
+
+      setBusinessManualEntry(on) {
+        setManualEntry(get, set, on);
+      },
+
+      setBusinessRegion(value) {
+        setRegion(get, set, value);
       },
 
       setBusinessField(key, value) {
@@ -785,7 +835,11 @@ export function createVerificationStore(
       },
 
       setChipData(data) {
-        set({ chipData: data });
+        set({ chipData: data, chipSimulated: false });
+      },
+
+      setChipSimulated() {
+        set({ chipSimulated: true });
       },
 
       setProofOfAddress(mediaId, docType, fileName) {
@@ -815,6 +869,25 @@ export function createVerificationStore(
         set({ address });
       },
 
+      setTestOutcome(testOutcome) {
+        set({ testOutcome, testOutcomeChosen: true });
+      },
+
+      confirmTestResult(outcome) {
+        const move = heldMove;
+        heldMove = null;
+        set({ testOutcome: outcome, testOutcomeChosen: true, testResultAsking: false, testResultChanging: false });
+        move?.();
+      },
+      dismissTestResult() {
+        heldMove = null;
+        if (get().testResultAsking || get().testResultChanging) set({ testResultAsking: false, testResultChanging: false });
+      },
+      changeTestResult() {
+        // Change mode holds no move: its Continue only saves the pick.
+        heldMove = null;
+        set({ testResultChanging: true });
+      },
       setAddressSandboxOutcome(addressSandboxOutcome) {
         set({ addressSandboxOutcome });
       },
@@ -863,7 +936,8 @@ export function createVerificationStore(
         if (
           prev?.channel === challenge?.channel &&
           prev?.destination === challenge?.destination &&
-          prev?.via === challenge?.via
+          prev?.via === challenge?.via &&
+          prev?.country === challenge?.country
         ) {
           return;
         }
@@ -881,6 +955,7 @@ export function createVerificationStore(
       },
 
       nextStep() {
+        if (holdsForTestResult(() => get().nextStep())) return;
         const next = nextStepAfter(get().currentStep, get());
 
         // Multi-ID: the run walks the capture leg once PER ID. Intercepted here
@@ -968,6 +1043,7 @@ export function createVerificationStore(
       },
 
       goToStep(requested) {
+        if (requested !== get().currentStep && holdsForTestResult(() => get().goToStep(requested))) return;
         // A picked saved address replaces the capture steps: anything landing
         // on one goes to the address book step instead (lib/address-book.ts).
         const step = reusedAddressStep(requested, get().addressBookReuse != null);
@@ -1020,20 +1096,26 @@ export function createVerificationStore(
           documentRecordings.settle(submittedDocumentStills(before), SUBMIT_RECORDING_WAIT_MS),
         ]);
         const state = get();
-        // The platform's proof over the uploaded selfie and video
-        // (liveness/signedCapture.ts), bounded and best-effort like the
-        // fingerprint. Made AFTER it, never beside it: on an iPhone both are
-        // signed by the one App Attest key, whose counter Core lets only rise,
-        // and Core checks the fingerprint's before the capture's.
-        const captureMedia = captureMediaOf(state.mediaIds, state.uploadSha256);
-        const captureProof = captureMedia
-          ? await makeCaptureProof({
-              media: captureMedia,
-              api,
-              platform: OS,
-              playIntegrityCloudProjectNumber: state.serverConfig.playIntegrityCloudProjectNumber,
-            })
-          : undefined;
+        // The platform's proof over the files a request carries
+        // (liveness/signedCapture.ts): the selfie, video and depth frame, and
+        // the document photos this app's camera took. Bounded and best-effort
+        // like the fingerprint. Made AFTER it, never beside it: on an iPhone
+        // both are signed by the one App Attest key, whose counter Core lets
+        // only rise, and Core checks the fingerprint's before the capture's.
+        // One proof per request: Core lets a challenge serve one verification.
+        const signRequest = (draft: VerifyRequest, withFace: boolean): Promise<CaptureProof | undefined> =>
+          makeCaptureProof({
+            media: (withFace ? captureMediaOf(state.mediaIds, state.uploadSha256) : null) ?? {},
+            files: signedFilesOf(requestDocumentMediaIds(draft), state.uploadSha256),
+            api,
+            platform: OS,
+            playIntegrityCloudProjectNumber: state.serverConfig.playIntegrityCloudProjectNumber,
+          });
+        // A business request carries no selfie: its proof covers its company
+        // documents and premises photo; the applicant's own request below
+        // carries the face capture and its own proof.
+        const business = isBusinessFlow(state.config);
+        const captureProof = await signRequest(buildVerifyRequest(state, fingerprint), !business);
         const request = buildVerifyRequest(state, fingerprint, captureProof);
         try {
           const res = await withRetry(() => api.verify(request), { onRetry }).catch(async (err: unknown) => {
@@ -1068,18 +1150,15 @@ export function createVerificationStore(
           // can re-invite the applicant from the dashboard). Mirrors the web
           // and Flutter SDKs.
           if (res.applicantKeyPersonId && applicantMediaCaptured(state)) {
-            void withRetry(() =>
-              // The attestation challenge was spent by the business submit.
-              api.verify(
-                buildApplicantVerifyRequest(
-                  state,
-                  res.applicantKeyPersonId!,
-                  withoutAttestation(fingerprint),
-                  // The applicant's request carries the selfie, so the proof over it rides here.
-                  captureProof,
-                ),
-              ),
-            ).catch((err) => {
+            const applicantId = res.applicantKeyPersonId;
+            // The fingerprint's attestation challenge was spent by the business
+            // submit. The applicant's request carries the selfie and their ID,
+            // so a proof of its own over them rides here.
+            const applicantFingerprint = withoutAttestation(fingerprint);
+            void (async () => {
+              const proof = await signRequest(buildApplicantVerifyRequest(state, applicantId, applicantFingerprint), true);
+              return withRetry(() => api.verify(buildApplicantVerifyRequest(state, applicantId, applicantFingerprint, proof)));
+            })().catch((err) => {
               console.warn(
                 '[Verification] Applicant identity submission failed — the organization can re-invite the applicant from the dashboard:',
                 err,
@@ -1106,6 +1185,8 @@ export function createVerificationStore(
         // phone was then.
         resetCurrentFix();
         resetAutoLocate();
+        // Each capture's camera belongs to this run (lib/capture-cameras.ts).
+        resetCaptureCameras();
         // The opening step never depends on the fields reset below (only later
         // steps do), so it is safe to read before the write.
         const opening = openingStep(get());
@@ -1126,6 +1207,7 @@ export function createVerificationStore(
           documentCountryHint: null,
           holderNationality: null,
           selfiePreviewUri: null,
+          selfieScene: null,
           selfieUpload: IDLE_SELFIE_UPLOAD,
           mediaIds: {},
           uploadSha256: {},
@@ -1154,6 +1236,7 @@ export function createVerificationStore(
           mrzScan: null,
           mrzScanSide: null,
           chipData: null,
+          chipSimulated: false,
           poaDocumentType: null,
           poaFileName: null,
           poaCountry: null,
@@ -1166,6 +1249,10 @@ export function createVerificationStore(
           supportingDocumentIndex: null,
       addressEntranceFraming: false,
       addressSandboxOutcome: null,
+      testOutcome: null,
+      testOutcomeChosen: false,
+      testResultAsking: false,
+      testResultChanging: false,
           isLoading: false,
           error: null,
         });
@@ -1197,6 +1284,8 @@ export function createVerificationStore(
   // the automatic locate entirely, since the latch was already spent.
   resetCurrentFix();
   resetAutoLocate();
+  // Each capture's camera belongs to this verification (lib/capture-cameras.ts).
+  resetCaptureCameras();
   // A workflow that switched the consent screen off opens on its first real
   // step; the literal 'consent' above is only the shape before the config is
   // consulted. Set BEFORE the journey is recorded, so the log opens where the

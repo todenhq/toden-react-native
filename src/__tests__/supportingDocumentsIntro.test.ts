@@ -18,15 +18,18 @@ describe('supportingDocumentsIntro', () => {
     expect(supportingDocumentsIntro(opt(2))).toContain('You can skip the rest.');
   });
 
-  it('counts the required ones when the list is mixed', () => {
+  it('counts the required ones when the list is mixed, and points at the "Optional" pill', () => {
+    // No document has an asterisk (the SDK's label convention, 2026-12-11):
+    // the ones that may be skipped carry the "Optional" pill.
     expect(supportingDocumentsIntro([...req(1), ...opt(2)])).toBe(
-      'We need 1 of these 3 documents to continue, marked with *. Upload the others if you have them.',
+      'We need 1 of these 3 documents to continue. Upload the ones marked Optional if you have them.',
     );
   });
 
-  it('never explains the asterisk where it marks everything or nothing', () => {
-    expect(supportingDocumentsIntro(req(2))).not.toContain('*');
-    expect(supportingDocumentsIntro(opt(2))).not.toContain('*');
+  it('never mentions an asterisk', () => {
+    for (const slots of [req(2), opt(2), [...req(1), ...opt(2)]]) {
+      expect(supportingDocumentsIntro(slots)).not.toContain('*');
+    }
   });
 
   it('never hedges the plural', () => {

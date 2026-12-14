@@ -22,6 +22,10 @@ export interface PickedPhoto {
   mimeType?: string | null;
   /** Size in bytes, when the picker reports it. */
   fileSize?: number | null;
+  /** Its name, for the extension only (lib/file-metadata). */
+  fileName?: string | null;
+  /** The photo library's EXIF dictionary, when asked for (`exif: true`). */
+  exif?: Record<string, unknown> | null;
 }
 
 /** What goes to the size check and the uploader. */
@@ -37,14 +41,21 @@ export interface PhotoPreparers {
   compress: (uri: string) => Promise<string>;
   /** The file's size in bytes, or null when unknown. */
   sizeOf: (uri: string) => number | null;
+  /**
+   * Reads the original's own details before it is re-encoded, and keeps them
+   * with the file sent (lib/file-metadata). Never awaited by the shrink.
+   */
+  keepDetails?: (photo: PickedPhoto, sentUri: Promise<string>) => void;
 }
 
 export async function preparePickedPhoto(
   photo: PickedPhoto,
-  { compress, sizeOf }: PhotoPreparers,
+  { compress, sizeOf, keepDetails }: PhotoPreparers,
 ): Promise<PreparedPhoto> {
+  const compressing = compress(photo.uri);
+  keepDetails?.(photo, compressing.catch(() => photo.uri));
   try {
-    const uri = await compress(photo.uri);
+    const uri = await compressing;
     let size: number | undefined;
     try {
       size = sizeOf(uri) ?? undefined;

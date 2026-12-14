@@ -5,9 +5,10 @@ import { radius, spacing } from '../config/theme';
 import { documentUploadHint } from '../services/documentPicker';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
+import { OptionalTag } from '../components/UiField';
 import { Icon } from '../components/Icon';
 import { Spinner } from '../components/Spinner';
-import { DocumentPreview } from '../components/DocumentPreview';
+import { UploadedDocumentPage, uploadedPreview } from '../components/UploadedDocumentPage';
 import { useText } from '../i18n/useText';
 import { useFlowLanguage } from '../i18n/useFlowLanguage';
 
@@ -15,56 +16,14 @@ import { useFlowLanguage } from '../i18n/useFlowLanguage';
 // One business-document upload slot — mirrors the web SDK's
 // BusinessDocumentSlot 1:1: empty, it is a dashed full-width tap target
 // (upload glyph — a spinner while uploading — label with a red * when
-// required, the shared upload hint); filled, a solid card showing a 48px
-// THUMBNAIL of what was actually picked (a muted file tile for PDFs, a check
-// when the preview didn't survive a remount — web's exact fallback ladder),
-// the file's name over the slot label, Replace, and remove. Showing the file
-// back matters — it is the only way a user catches "wrong photo from the
-// camera roll" before submitting.
+// required, the shared upload hint); filled, a solid card showing what was
+// actually picked as proof of address shows it (UploadedDocumentPage: the
+// small ticked page, a photo upright and opening the viewer, a PDF or a lost
+// preview the tilted page; user, 2026-12-11), the file's name over the slot
+// label, and Replace and remove under them. Showing the file back matters: it
+// is the only way a user catches "wrong photo from the camera roll" before
+// submitting.
 // ---------------------------------------------------------------------------
-
-/** Web parity: UploadedFileThumb is h-12 w-12 rounded-lg (48 / radius 8). */
-const THUMB = 48;
-/** A photo's card: 48 with its fine ring round it. */
-const THUMB_TILE = 52;
-
-function UploadedThumb({
-  previewUri,
-  isPdf,
-  name,
-}: {
-  previewUri: string | null;
-  isPdf: boolean;
-  /** The document, for the viewer's title and the spoken label. */
-  name: string;
-}): React.ReactElement {
-  const { colors } = useTheme();
-  // The document's card at thumbnail size (DocumentPreview): tap it to check
-  // the photo full screen, zoom and turn it.
-  if (previewUri && !isPdf) {
-    return <DocumentPreview source={{ uri: previewUri }} name={name} aspect={1} width={THUMB_TILE} rounded="soft" />;
-  }
-  if (isPdf) {
-    return (
-      <View
-        style={{
-          width: THUMB,
-          height: THUMB,
-          borderRadius: radius.xs,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.backgroundSecondary,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon name="file-text" size={20} color={colors.textMuted} />
-      </View>
-    );
-  }
-  // The preview didn't survive a remount — the check still says "uploaded".
-  return <Icon name="check" size={20} color={colors.success} />;
-}
 
 export function BusinessDocumentSlot({
   label,
@@ -74,6 +33,7 @@ export function BusinessDocumentSlot({
   uploading,
   previewUri = null,
   isPdf = false,
+  mediaId = null,
   onPick,
   onRemove,
   compact = false,
@@ -93,6 +53,8 @@ export function BusinessDocumentSlot({
   /** Local URI of the picked image, for the thumbnail (null once remounted). */
   previewUri?: string | null;
   isPdf?: boolean;
+  /** The upload's id, so a restored one shows its picture from the server (lib/restoredMedia.ts). */
+  mediaId?: string | null;
   /** Open the photo/file source sheet (also serves Replace). */
   onPick: () => void;
   onRemove: () => void;
@@ -100,7 +62,7 @@ export function BusinessDocumentSlot({
    * The slot is the FOOTER of a card that already names the document.
    *
    * So it drops everything the card above it has already said — the label
-   * echo, the required star, the guidance — and its own bottom margin, and
+   * echo, the "Optional" pill, the guidance, and its own bottom margin, and
    * the empty state reads "Upload <document>" rather than repeating the title.
    * Mirrors the Flutter slot's `compact`.
    */
@@ -111,40 +73,58 @@ export function BusinessDocumentSlot({
   const { code: language } = useFlowLanguage();
 
   if (fileName !== null && !uploading) {
+    const surface = compact ? colors.background : colors.surfaceSoft;
     return (
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'center',
+          alignItems: 'flex-start',
+          gap: spacing.md,
           // The chip intro's soft surface (2026-12-02): the page colour inside
           // a card (compact), the soft card colour on the page.
           borderRadius: radius.md,
-          backgroundColor: compact ? colors.background : colors.surfaceSoft,
+          backgroundColor: surface,
           padding: spacing.md,
           marginBottom: compact ? 0 : spacing.sm + 4,
         }}
       >
-        <UploadedThumb previewUri={previewUri} isPdf={isPdf} name={label} />
-        <View style={{ width: spacing.sm + 4 }} />
+        <UploadedDocumentPage
+          preview={uploadedPreview(previewUri, isPdf)}
+          mediaId={mediaId}
+          name={label}
+          ringColor={surface}
+        />
+        {/* The page is tall, so the name and the actions stack beside it and
+            the name keeps the row's width on a narrow phone. */}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <UiText variant="label" style={{ fontWeight: '600' }} numberOfLines={1}>
+          <UiText variant="label" style={{ fontWeight: '600' }} numberOfLines={2}>
             {fileName}
           </UiText>
           {compact ? null : (
-            <UiText variant="bodySmall" color={colors.textMuted}>
+            <UiText variant="bodySmall" color={colors.textMuted} style={{ marginTop: 2 }}>
               {label}
             </UiText>
           )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs, marginStart: -spacing.sm }}>
+            <Pressable
+              onPress={onPick}
+              accessibilityRole="button"
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm }}
+            >
+              <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '600' }}>
+                {t('business.documents.replace')}
+              </UiText>
+            </Pressable>
+            <Pressable
+              onPress={onRemove}
+              accessibilityRole="button"
+              accessibilityLabel={t('business.documents.removeSlot', { document: label })}
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="close" size={16} color={colors.textMuted} />
+            </Pressable>
+          </View>
         </View>
-        <Pressable onPress={onPick} hitSlop={8} accessibilityRole="button">
-          <UiText variant="bodySmall" color={colors.primary} style={{ fontWeight: '600' }}>
-            {t('business.documents.replace')}
-          </UiText>
-        </Pressable>
-        <View style={{ width: spacing.sm + 4 }} />
-        <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('business.documents.removeSlot', { document: label })}>
-          <Icon name="close" size={16} color={colors.textMuted} />
-        </Pressable>
       </View>
     );
   }
@@ -184,17 +164,18 @@ export function BusinessDocumentSlot({
       </View>
       <View style={{ width: spacing.md }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <UiText variant="heading3" numberOfLines={2}>
-          {compact
-            ? // English reads the name mid-sentence in lower case; other languages keep its own case.
-              t('business.documents.uploadSlot', { document: language === 'en' ? label.toLowerCase() : label })
-            : label}
-          {required && !compact ? (
-            <UiText variant="heading3" color={colors.error}>
-              {' *'}
-            </UiText>
-          ) : null}
-        </UiText>
+        {/* The SDK's label convention (user decision 2026-12-11): a required
+            document's name is plain, an optional one carries the "Optional"
+            pill; never an asterisk. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+          <UiText variant="heading3" numberOfLines={2} style={{ flexShrink: 1 }}>
+            {compact
+              ? // English reads the name mid-sentence in lower case; other languages keep its own case.
+                t('business.documents.uploadSlot', { document: language === 'en' ? label.toLowerCase() : label })
+              : label}
+          </UiText>
+          {!required && !compact ? <OptionalTag text={t('business.optional')} /> : null}
+        </View>
         {description && !uploading && !compact ? (
           <UiText variant="bodySmall" color={colors.textDark} style={{ marginTop: 2, opacity: 0.75 }}>
             {description}

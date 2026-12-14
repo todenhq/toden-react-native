@@ -46,6 +46,6 @@ export const ADDRESS_BOOK_TEXTS: Readonly<Record<string, string>> = {
   'address.book.save.skip': 'Not now',
   // The code field's paste link: shared with the contact steps, and like these
   // not customisable.
-  'contact.code.paste': 'Paste code',
-  'contact.code.pasteNone': 'No code found. Copy it from your message and try again.',
+  // No 'contact.code.paste' / 'contact.code.pasteNone': React Native draws no Paste code button
+  // (user, 2026-12-13); the platform's one-time-code autofill and a paste into the field cover it.
 };

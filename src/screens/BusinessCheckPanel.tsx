@@ -29,8 +29,11 @@ export function BusinessCheckPanel({
   // which is not the applicant's problem and not something they can act on;
   // the check simply happens at submission instead. `checking` shows nothing
   // either — the loader lives inside the Continue button they just pressed.
+  // Nor does `manual`: the applicant chose to type the company in, and no
+  // register has been asked to say anything about it.
   if (
     check.status === 'idle' ||
+    check.status === 'manual' ||
     check.status === 'skipped' ||
     check.status === 'found' ||
     check.status === 'checking'
@@ -44,6 +47,17 @@ export function BusinessCheckPanel({
         variant="warning"
         title={t('business.check.notFoundTitle')}
         message={t('business.check.notFoundBody')}
+      />
+    );
+  }
+
+  if (check.status === 'register_gap') {
+    // The calm note, not the warning: the applicant can go on, typing the
+    // company's details in by hand below (config/businessRegisterGap.ts).
+    return (
+      <NeutralPanel
+        title={t('business.check.registerGapTitle')}
+        body={t('business.check.registerGapBody')}
       />
     );
   }

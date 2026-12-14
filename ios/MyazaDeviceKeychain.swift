@@ -61,6 +61,17 @@ enum MyazaDeviceKeychain {
     return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
   }
 
+  /// Forget a value (an App Attest key this install can no longer use).
+  static func delete(_ account: String) {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: account,
+      kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
+    ]
+    SecItemDelete(query as CFDictionary)
+  }
+
   /// The stable id, created on first use. Empty when the Keychain is not
   /// available (before first unlock, or a broken entitlement): an empty
   /// string is the "omit it" value the TypeScript side checks for.

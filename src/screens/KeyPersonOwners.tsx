@@ -5,6 +5,7 @@ import { spacing, radius } from '../config/theme';
 import { useTheme } from '../components/runtime';
 import { UiText } from '../components/Typography';
 import { UiInput } from '../components/UiInput';
+import { FieldLabel } from '../components/UiField';
 import { emptyKeyPersonOwner, type KeyPersonOwnerEntry } from '../config/keyPeople';
 import { useText } from '../i18n/useText';
 
@@ -46,13 +47,14 @@ export function KeyPersonOwners({
         padding: spacing.md,
       }}
     >
-      <UiText variant="bodySmall" style={{ fontWeight: '600' }}>
-        {t('business.labelOptional', {
-          label: company
-            ? t('keyPeople.form.owners.title', { company })
-            : t('keyPeople.form.owners.titleUnnamed'),
-        })}
-      </UiText>
+      {/* The label convention: the title plain, the "Optional" pill beside it. */}
+      <FieldLabel
+        label={company ? t('keyPeople.form.owners.title', { company }) : t('keyPeople.form.owners.titleUnnamed')}
+        optional={t('business.optional')}
+        variant="bodySmall"
+        textStyle={{ fontWeight: '600' }}
+        gap={0}
+      />
       <UiText variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
         {t('keyPeople.form.owners.description')}
       </UiText>
@@ -68,7 +70,8 @@ export function KeyPersonOwners({
           />
           <View style={{ height: spacing.xs }} />
           <UiInput
-            label={t('business.labelOptional', { label: t('keyPeople.form.owners.shareLabel') })}
+            label={t('keyPeople.form.owners.shareLabel')}
+            optional={t('business.optional')}
             value={owner.ownershipPct}
             onChangeText={(ownershipPct) => patch(index, { ownershipPct })}
             placeholder={t('keyPeople.form.owners.sharePlaceholder')}

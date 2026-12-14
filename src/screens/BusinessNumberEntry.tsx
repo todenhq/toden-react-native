@@ -11,7 +11,7 @@ import type { BusinessProductDef } from '../config/business';
 import type { RegistrationHint } from '../config/registrationHint';
 
 // The first screen of the business step when there is no search by name
-// (switched off, refused, or "enter the number"): the registration number is
+// (switched off, or refused for this attempt): the registration number is
 // the whole question. The name is asked only when the workflow requires it;
 // the register supplies it on Continue, which then opens the details screen
 // filled in from the register's answer. Mirrors the web SDK (lockstep).

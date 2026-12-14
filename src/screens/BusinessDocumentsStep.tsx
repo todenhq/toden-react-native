@@ -17,6 +17,8 @@ import { PhotoCamera } from '../components/PhotoCamera';
 import { photoCopy } from '../components/viewfinder/photoMode';
 import { documentPickerAvailable } from '../services/documentPicker';
 import { useGroupUpload, type GroupSlot } from './business-documents/useGroupUpload';
+import { SavingContinue } from '../components/PendingPhotoCard';
+import { photoSaving } from '../lib/photoSave';
 
 // ---------------------------------------------------------------------------
 // Supporting company documents, one GROUP at a time: the
@@ -42,7 +44,8 @@ export function BusinessDocumentsStep(): React.ReactElement {
   const config = useVerificationConfig();
   const t = useText();
   const store = useVerificationStore();
-  const docs = useGroupUpload();
+  // The error sheet's Choose another file is the same choice as the camera's Upload.
+  const docs = useGroupUpload((slot) => uploadInstead(slot));
   const [picking, setPicking] = useState<GroupSlot | null>(null);
   // The sheet opened from the camera's Upload leaves the camera out.
   const [sheetFromCamera, setSheetFromCamera] = useState(false);
@@ -92,22 +95,28 @@ export function BusinessDocumentsStep(): React.ReactElement {
     <View>
       {group ? (
         <View style={{ marginBottom: spacing.lg }}>
-          <GroupStack groups={groups} active={index} docs={docs} onOpen={open} onPick={pick} />
+          <GroupStack groups={groups} active={index} docs={docs} onOpen={open} onPick={pick} onUpload={uploadInstead} />
         </View>
       ) : null}
 
-      <UiButton
-        label={
-          skipping
-            ? t('business.documents.skip')
-            : button === 'next'
-              ? t('business.documents.next')
-              : t('common.continue')
-        }
-        variant={skipping ? 'outline' : 'primary'}
-        onPress={handleContinue}
-        disabled={!canContinue || docs.uploading !== null}
-      />
+      {docs.uploadErrorSheet}
+
+      {photoSaving(docs.pendingPhoto) ? (
+        <SavingContinue />
+      ) : (
+        <UiButton
+          label={
+            skipping
+              ? t('business.documents.skip')
+              : button === 'next'
+                ? t('business.documents.next')
+                : t('common.continue')
+          }
+          variant={skipping ? 'outline' : 'primary'}
+          onPress={handleContinue}
+          disabled={!canContinue || docs.uploading !== null}
+        />
+      )}
 
       <DocumentSourceSheet
         slot={picking}

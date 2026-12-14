@@ -9,10 +9,13 @@ export function useReduceMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled().then((r) => {
-      if (!cancelled) setReduced(r);
-    });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    // Motion until the OS says otherwise: an unknown or failed answer is not "reduced".
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((r) => {
+        if (!cancelled) setReduced(r === true);
+      })
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (r) => setReduced(r === true));
     return () => {
       cancelled = true;
       sub.remove();

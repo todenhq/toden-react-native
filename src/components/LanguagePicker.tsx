@@ -8,10 +8,13 @@ import { UiText } from './Typography';
 import { Icon } from './Icon';
 import { useInputFontFamily } from './fonts';
 import { FloatingSheet } from './glass/FloatingSheet';
+import { useSheetChrome } from './glass/sheetChrome';
+import { SheetIntro } from './SheetParts';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n/languages.g';
 import { filterLanguages } from './languageFilter';
 import { useFlowLanguage } from '../i18n/useFlowLanguage';
 import { useText } from '../i18n/useText';
+import { recordLanguageChange } from '../lib/step-log';
 
 // ---------------------------------------------------------------------------
 // The language picker in the flow's header, on every screen, shown when the
@@ -44,7 +47,10 @@ export function LanguageHeaderButton({ plain = false }: { plain?: boolean }): Re
   const current: SupportedLanguage = SUPPORTED_LANGUAGES.find((l) => l.code === code) ?? ENGLISH;
   const pick = (next: string): void => {
     setOpen(false);
-    if (next !== code) store.setState({ config: { ...store.getState().config, language: next } });
+    if (next === code) return;
+    // On the journey: "Changed the language from English to French".
+    recordLanguageChange(code, next);
+    store.setState({ config: { ...store.getState().config, language: next } });
   };
   return (
     <>
@@ -103,54 +109,117 @@ function LanguageSheet({
       maxHeight={maxHeight}
       bottomOffset={keyboard}
       closeLabel={t('welcome.language.close')}
-      title={t('welcome.language.title')}
-      classicHeader
+      // The list scrolls itself, the hero and the search riding in it.
+      scroll={false}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          height: 44,
-          paddingHorizontal: 12,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border,
+      <LanguageList
+        query={query}
+        onQuery={setQuery}
+        rows={rows}
+        selected={selected}
+        fontFamily={fontFamily}
+        onPick={(code) => {
+          setQuery('');
+          onPick(code);
         }}
-      >
-        <Icon name="search" size={16} color={colors.textSecondary} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('welcome.language.search')}
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel={t('welcome.language.search')}
-          autoCorrect={false}
-          selectionColor={colors.primary}
-          style={{ flex: 1, height: '100%', padding: 0, color: colors.textDark, fontSize: 16, fontFamily }}
-        />
-      </View>
-      <FlatList
-        data={rows}
-        keyExtractor={(l) => l.code}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 6, paddingBottom: spacing.lg }}
-        ListEmptyComponent={
-          <UiText variant="bodyMedium" style={{ padding: spacing.lg, textAlign: 'center' }}>
-            {t('welcome.language.noMatch')}
-          </UiText>
-        }
-        renderItem={({ item }) => (
-          <LanguageRow
-            language={item}
-            isSelected={item.code === selected}
-            onPress={() => {
-              setQuery('');
-              onPick(item.code);
-            }}
-          />
-        )}
       />
     </FloatingSheet>
+  );
+}
+
+/** The search's place in the list: pinned once it reaches the top. */
+const SEARCH = 'search' as const;
+const NO_MATCH = 'noMatch' as const;
+type LanguageItem = typeof SEARCH | typeof NO_MATCH | SupportedLanguage;
+
+/**
+ * The sheet's one scrolling list (user, 2026-12-12), as the Test IDs and
+ * camera sheets open: the globe in its rings and the large title scroll
+ * away under the pinned bar (whose compact title then shows "Language"),
+ * the search pins under the bar once it reaches the top so it is always in
+ * reach, and the languages scroll under it. Inside the sheet, so it reads
+ * the sheet's chrome.
+ */
+function LanguageList({
+  query,
+  onQuery,
+  rows,
+  selected,
+  fontFamily,
+  onPick,
+}: {
+  query: string;
+  onQuery: (query: string) => void;
+  rows: SupportedLanguage[];
+  selected: string;
+  fontFamily: string | undefined;
+  onPick: (code: string) => void;
+}): React.ReactElement {
+  const { colors } = useTheme();
+  const t = useText();
+  const chrome = useSheetChrome();
+  const data: LanguageItem[] = [SEARCH, ...(rows.length === 0 ? [NO_MATCH] : rows)];
+  return (
+    <FlatList<LanguageItem>
+      data={data}
+      keyExtractor={(item) => (typeof item === 'string' ? item : item.code)}
+      keyboardShouldPersistTaps="handled"
+      bounces={false}
+      // Index 0 is the header (the hero and title), 1 the search.
+      stickyHeaderIndices={[1]}
+      scrollEventThrottle={16}
+      onScroll={chrome?.onScroll}
+      ListHeaderComponent={
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.md }}>
+          <SheetIntro icon="globe" title={t('welcome.language.title')} />
+        </View>
+      }
+      contentContainerStyle={{ paddingBottom: spacing.lg }}
+      renderItem={({ item }) => {
+        if (item === SEARCH) {
+          return (
+            <View
+              testID="language-search"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                height: 44,
+                // 24 in, as the title above it.
+                paddingHorizontal: spacing.lg,
+                backgroundColor: colors.background,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.border,
+              }}
+            >
+              <Icon name="search" size={16} color={colors.textSecondary} />
+              <TextInput
+                value={query}
+                onChangeText={onQuery}
+                placeholder={t('welcome.language.search')}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel={t('welcome.language.search')}
+                autoCorrect={false}
+                selectionColor={colors.primary}
+                style={{ flex: 1, height: '100%', padding: 0, color: colors.textDark, fontSize: 16, fontFamily }}
+              />
+            </View>
+          );
+        }
+        if (item === NO_MATCH) {
+          return (
+            <UiText variant="bodyMedium" style={{ padding: spacing.lg, textAlign: 'center' }}>
+              {t('welcome.language.noMatch')}
+            </UiText>
+          );
+        }
+        return (
+          <View style={{ paddingHorizontal: 6 }}>
+            <LanguageRow language={item} isSelected={item.code === selected} onPress={() => onPick(item.code)} />
+          </View>
+        );
+      }}
+    />
   );
 }
 

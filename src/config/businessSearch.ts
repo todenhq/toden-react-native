@@ -63,7 +63,7 @@ export function businessSearchRefusal(err: unknown): { code: string; message: st
 }
 
 export interface BusinessPickView {
-  /** The registration number box (search off, refused, or "enter the number"). */
+  /** The registration number box (search off, or refused for this attempt). */
   numberEntry: boolean;
   /** The name search, visible. */
   search: boolean;
@@ -75,16 +75,16 @@ export interface BusinessPickView {
  * What the FIRST screen of the business step shows. It always asks WHICH
  * company and nothing more; Continue checks the register and opens the second
  * screen filled in from its answer. With no search by name the question is the
- * registration number itself, never a jump to the full form. Mirrors the web
- * SDK and Flutter `businessPickView` (lockstep).
+ * registration number itself, never a jump to the full form. (Choosing to type
+ * the company in skips this screen: config/businessRegisterGap.ts.) Mirrors
+ * the web SDK and Flutter `businessPickView` (lockstep).
  */
 export function businessPickView(input: {
   searchOffered: boolean;
   refused: boolean;
-  manualEntry: boolean;
   picked: boolean;
 }): BusinessPickView {
-  const numberEntry = !input.searchOffered || input.refused || input.manualEntry;
+  const numberEntry = !input.searchOffered || input.refused;
   return { numberEntry, search: !numberEntry && !input.picked, card: !numberEntry && input.picked };
 }
 

@@ -280,7 +280,8 @@ describe('DocumentCaptureStep', () => {
   const advance = src.slice(src.indexOf('const advance ='), src.indexOf('const handleContinue'));
 
   it('opens on the restored review with its photos', () => {
-    expect(src).toMatch(/useState\(\(\) => documentPreviewToRestore\(store\.getState\(\)\)\)/);
+    // The in-memory review first, else a resumed session's (useResumedDocumentReview).
+    expect(src).toMatch(/useState\(\(\) => documentPreviewToRestore\(store\.getState\(\)\) \?\? resumed\)/);
     expect(src).toMatch(/useState<DocumentCapturePhase>\(restoredReview \? 'review' : 'front'\)/);
     expect(src).toMatch(/useState<string \| null>\(restoredReview\?\.front \?\? null\)/);
     expect(src).toMatch(/useState<string \| null>\(restoredReview\?\.back \?\? null\)/);

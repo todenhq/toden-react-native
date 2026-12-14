@@ -9,7 +9,8 @@ const read = (rel: string): string => readFileSync(join(__dirname, '..', rel), '
 describe('the bottom sheets', () => {
   it('give a titled sheet the larger heading and its line in the softer text', () => {
     const shell = read('components/glass/FloatingSheet.tsx');
-    expect(shell).toMatch(/<UiText variant="heading2" accessibilityRole="header">\s*\{title\}/);
+    // Drawn at the top of the scrolling body (the pinned bar, 2026-12-12).
+    expect(shell).toMatch(/<UiText variant="heading2" accessibilityRole="header" \{\.\.\.measure\}>\s*\{title\.title\}/);
   });
 
   it.each([

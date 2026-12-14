@@ -177,6 +177,9 @@ export const CAPTURE_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'uploadDocument.replaceBackPhoto': 'Replace the back photo',
   'uploadDocument.handover.title': 'Checking your {document}',
   'uploadDocument.handover.description': 'This only takes a moment.',
+  // Once the check passed, with the tick: done, not still checking.
+  'uploadDocument.handover.passedTitle': 'Your {document} looks good',
+  'uploadDocument.handover.passedDescription': 'Your photos are uploaded and checked.',
   // The document review's sides.
   'uploadDocument.review.front': 'Front',
   'uploadDocument.review.back': 'Back',
@@ -227,10 +230,28 @@ export const CAPTURE_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'uploadDocument.photo.fitDocument': 'Fit the whole document in view',
   'uploadDocument.photo.entranceTitle': 'Entrance photo',
   'uploadDocument.photo.fitEntrance': 'Fit the door and the house number in the frame',
+  // Over the frozen photo, and on the step's Continue while it uploads.
+  'uploadDocument.photo.taken': 'Got it. You can put the document down.',
+  'uploadDocument.photo.saving': 'Saving…',
   // The full-screen camera's top bar (components/viewfinder/ImmersiveControls.tsx).
   'uploadDocument.camera.goBack': 'Go back',
   'uploadDocument.camera.pillBack': '{document}, back of the document',
   'uploadDocument.camera.pillFront': '{document}, front of the document',
+  // The document camera's "Select camera" button and sheet
+  // (components/viewfinder/CameraChooser.tsx, lib/camera-choice.ts).
+  'general.camera.switch': 'Switch camera',
+  'general.camera.select': 'Select camera',
+  'general.camera.inUse': 'In use',
+  'general.camera.back': 'Back camera',
+  'general.camera.backUltraWide': 'Back ultra wide camera',
+  'general.camera.backTelephoto': 'Back telephoto camera',
+  'general.camera.backDual': 'Back dual camera',
+  'general.camera.backDualWide': 'Back dual wide camera',
+  'general.camera.backTriple': 'Back triple camera',
+  'general.camera.backQuad': 'Back quad camera',
+  'general.camera.front': 'Front camera',
+  'general.camera.external': 'External camera',
+  'general.camera.numberedKind': '{camera} {n}',
   // The document camera (components/CameraViewfinder.tsx).
   'uploadDocument.camera.backCaptured': 'Back captured',
   'uploadDocument.camera.frontCaptured': 'Front captured',
@@ -272,7 +293,6 @@ export const CAPTURE_FIXED_TEXTS: Readonly<Record<string, string>> = {
   'uploadDocument.upload.failed':
     'We could not upload that document. Please check your connection and try again.',
   // The document step (screens/DocumentCaptureStep.tsx).
-  'uploadDocument.review.uploadFailedToast': 'Upload failed',
   'uploadDocument.frontPreview.nextScanBack': 'Next: Scan Back',
   'uploadDocument.frontPreview.nextAddBack': 'Next: Add Back',
   // Typing an ID number (screens/IdInputStep.tsx). The web SDK's keys.
@@ -282,4 +302,10 @@ export const CAPTURE_FIXED_TEXTS: Readonly<Record<string, string>> = {
   // Choosing the ID (screens/IdTypeStep.tsx).
   'selectDocument.idType.empty':
     'No ID types are enabled for your organization. Contact your administrator to request access.',
+  // "Use a sample document", Sandbox only (components/SampleDocumentAction.tsx).
+  // The web SDK's keys; the samples' own names come from the server.
+  'uploadDocument.sample.use': 'Use a sample document',
+  'uploadDocument.sample.pickerTitle': 'Choose a sample document',
+  'uploadDocument.sample.pickerBody': 'Made-up test documents for Sandbox. Nothing is uploaded from your device.',
+  'uploadDocument.sample.failed': 'The sample could not be loaded. Try again, or capture a document instead.',
 };

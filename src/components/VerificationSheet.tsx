@@ -15,6 +15,7 @@ import { StepIndicator } from "./StepIndicator";
 import { ProgressBar } from "./ProgressBar";
 import { GlassIconButton } from "./GlassIconButton";
 import { LanguageHeaderButton } from "./LanguagePicker";
+import { TestResultControl, useTestResultControlShown } from "./TestResultControl";
 
 /** Padding above and below the brand row when it is the header's only row. */
 const SOLE_ROW_PADDING = 19;
@@ -25,6 +26,8 @@ import { FlashOverlay } from "./FlashOverlay";
 import { ImmersiveSheetControls } from "./ImmersiveSheetControls";
 import { BrightScreen } from "./BrightScreen";
 import { ScrollLockContext } from "./ScrollLock";
+import { StepFooterContext, StepFooterOutlet } from "./StepFooter";
+import { createStepFooterStore } from "../lib/stepFooter";
 import { useText } from "../i18n/useText";
 
 // Full-screen sheet shell — 1:1 with the Flutter SDK's VerificationBottomSheet:
@@ -103,6 +106,8 @@ export function VerificationSheet({
   const [bannerHeight, setBannerHeight] = useState(0);
   // A control being dragged (the signature pad) holds the scroll still.
   const [scrollLocked, setScrollLocked] = useState(false);
+  // What the step pins above PoweredBy (components/StepFooter.tsx).
+  const [footer] = useState(createStepFooterStore);
   const tint = headerSurface(colors, mode);
   // Decides who absorbs the status-bar inset: the banner sits above the header,
   // so when it renders it is the topmost element and takes it instead.
@@ -133,6 +138,9 @@ export function VerificationSheet({
   const headerPaddingBottom = hasRowBelowBrand ? spacing.md : SOLE_ROW_PADDING;
   const headerPaddingTop = hasRowBelowBrand ? spacing.sm : SOLE_ROW_PADDING;
   const showBrand = !hideBrand && !!logoUri;
+  // The tester's Test result control, in Sandbox and Development while the
+  // picker is offered (components/TestResultControl.tsx).
+  const testerControl = useTestResultControlShown();
 
   // On iOS the modal is a pageSheet by default (sits below the status bar), but
   // `disableClose` presents it full-screen (to drop the swipe-to-dismiss), so it
@@ -236,12 +244,14 @@ export function VerificationSheet({
                 const showLanguage = config.languageSelector === true;
                 const showToggle = config.showThemeToggle !== false;
                 const showClose = !config.disableClose;
+                const showTester = testerControl;
                 // Two or more share one glass capsule (each button `plain`);
                 // one alone keeps its own glass. Without Liquid Glass (Android,
                 // iOS before 26) even one sits in the soft capsule, as on
                 // Flutter and the web. Neither → nothing.
-                const shown = [showLanguage, showToggle, showClose].filter(Boolean).length;
+                const shown = [showTester, showLanguage, showToggle, showClose].filter(Boolean).length;
                 const grouped = shown > 1 || (shown === 1 && !supportsLiquidGlass());
+                const testerBtn = showTester ? <TestResultControl plain={grouped} /> : null;
                 const languageBtn = showLanguage ? <LanguageHeaderButton plain={grouped} /> : null;
                 const toggleBtn = showToggle ? (
                   <GlassIconButton
@@ -267,13 +277,14 @@ export function VerificationSheet({
                 if (grouped) {
                   return (
                     <GlassGroup style={{ gap: 2 }}>
+                      {testerBtn}
                       {languageBtn}
                       {toggleBtn}
                       {closeBtn}
                     </GlassGroup>
                   );
                 }
-                return languageBtn ?? toggleBtn ?? closeBtn;
+                return testerBtn ?? languageBtn ?? toggleBtn ?? closeBtn;
               })()}
             </View>
 
@@ -318,7 +329,7 @@ export function VerificationSheet({
           <View
             style={{ flex: 1, padding: spacing.md, paddingBottom: spacing.md }}
           >
-            {children}
+            <StepFooterContext.Provider value={footer}>{children}</StepFooterContext.Provider>
           </View>
         ) : (
           // IMMERSIVE keeps this a ScrollView rather than swapping in a View.
@@ -339,6 +350,11 @@ export function VerificationSheet({
                   }
             }
             keyboardShouldPersistTaps="handled"
+            // No scroll bar: the keyboard's inset below makes every step
+            // scrollable while it is up, and the bar then showed on a step
+            // with nothing more to see (user, 2026-12-12). Flutter's steps
+            // show none either; the step still scrolls when it needs to.
+            showsVerticalScrollIndicator={false}
             // iOS: inset the content by the keyboard AND scroll the focused
             // input into view — the platform's own handling, which a
             // KeyboardAvoidingView only approximates. Without this the
@@ -348,7 +364,7 @@ export function VerificationSheet({
             }
           >
             <ScrollLockContext.Provider value={setScrollLocked}>
-              {children}
+              <StepFooterContext.Provider value={footer}>{children}</StepFooterContext.Provider>
             </ScrollLockContext.Provider>
           </ScrollView>
         )}
@@ -356,6 +372,10 @@ export function VerificationSheet({
         {/* Vendor attribution — a sibling of the ScrollView, so it stays pinned
             while a long step scrolls under it. It now owns the bottom safe-area
             inset that the scroll padding used to carry. */}
+        {/* What the step pins (StepFooter): "Use a sample document", the
+            ready primer's button. A sibling of the body like PoweredBy, so it
+            never scrolls away and never lies over the step's content. */}
+        {immersive ? null : <StepFooterOutlet store={footer} />}
         {immersive ? null : <PoweredBy bottomInset={bottomInset} />}
 
         {/* Back and close for a step that has the whole sheet. After the

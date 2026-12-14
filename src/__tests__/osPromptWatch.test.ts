@@ -13,7 +13,8 @@ const appState = {
   },
 };
 const mockOS = { OS: 'ios' };
-jest.mock('react-native', () => ({ AppState: appState, Platform: mockOS }), { virtual: true });
+jest.mock('react-native', () => ({ AppState: appState, Platform: mockOS })
+);
 
 import { PROMPT_SETTLE_MS, PROMPT_WAIT_MS, withPromptWatch } from '../presence/os-prompt';
 
