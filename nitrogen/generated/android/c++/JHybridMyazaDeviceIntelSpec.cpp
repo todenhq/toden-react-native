@@ -7,9 +7,13 @@
 
 #include "JHybridMyazaDeviceIntelSpec.hpp"
 
+// Forward declaration of `NetworkSignals` to properly resolve imports.
+namespace margelo::nitro::myazakyc { struct NetworkSignals; }
 // Forward declaration of `AppAttestKey` to properly resolve imports.
 namespace margelo::nitro::myazakyc { struct AppAttestKey; }
 
+#include "NetworkSignals.hpp"
+#include "JNetworkSignals.hpp"
 #include <string>
 #include <vector>
 #include <NitroModules/Promise.hpp>
@@ -50,6 +54,11 @@ namespace margelo::nitro::myazakyc {
   
 
   // Methods
+  NetworkSignals JHybridMyazaDeviceIntelSpec::networkSignals() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JNetworkSignals>()>("networkSignals");
+    auto __result = method(_javaPart);
+    return __result->toCpp();
+  }
   std::string JHybridMyazaDeviceIntelSpec::stableId() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JString>()>("stableId");
     auto __result = method(_javaPart);

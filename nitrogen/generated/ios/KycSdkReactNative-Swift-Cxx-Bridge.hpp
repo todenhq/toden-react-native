@@ -40,6 +40,8 @@ namespace margelo::nitro::myazakyc { class HybridMyazaRectDetectorSpec; }
 namespace margelo::nitro::myazakyc { class HybridMyazaTextRecognizerSpec; }
 // Forward declaration of `HybridMyazaTouchGuardSpec` to properly resolve imports.
 namespace margelo::nitro::myazakyc { class HybridMyazaTouchGuardSpec; }
+// Forward declaration of `NetworkSignals` to properly resolve imports.
+namespace margelo::nitro::myazakyc { struct NetworkSignals; }
 // Forward declaration of `TextResult` to properly resolve imports.
 namespace margelo::nitro::myazakyc { struct TextResult; }
 // Forward declaration of `TurnedTextResult` to properly resolve imports.
@@ -83,6 +85,7 @@ namespace KycSdkReactNative { class HybridMyazaTouchGuardSpec_cxx; }
 #include "HybridMyazaRectDetectorSpec.hpp"
 #include "HybridMyazaTextRecognizerSpec.hpp"
 #include "HybridMyazaTouchGuardSpec.hpp"
+#include "NetworkSignals.hpp"
 #include "TextResult.hpp"
 #include "TurnedTextResult.hpp"
 #include <NitroModules/Promise.hpp>
@@ -318,6 +321,15 @@ namespace margelo::nitro::myazakyc::bridge::swift {
   // pragma MARK: std::weak_ptr<HybridMyazaDeviceIntelSpec>
   using std__weak_ptr_HybridMyazaDeviceIntelSpec_ = std::weak_ptr<HybridMyazaDeviceIntelSpec>;
   inline std__weak_ptr_HybridMyazaDeviceIntelSpec_ weakify_std__shared_ptr_HybridMyazaDeviceIntelSpec_(const std::shared_ptr<HybridMyazaDeviceIntelSpec>& strong) noexcept { return strong; }
+  
+  // pragma MARK: Result<NetworkSignals>
+  using Result_NetworkSignals_ = Result<NetworkSignals>;
+  inline Result_NetworkSignals_ create_Result_NetworkSignals_(const NetworkSignals& value) noexcept {
+    return Result<NetworkSignals>::withValue(value);
+  }
+  inline Result_NetworkSignals_ create_Result_NetworkSignals_(const std::exception_ptr& error) noexcept {
+    return Result<NetworkSignals>::withError(error);
+  }
   
   // pragma MARK: Result<std::string>
   using Result_std__string_ = Result<std::string>;

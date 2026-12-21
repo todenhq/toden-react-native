@@ -49,6 +49,9 @@ class HybridMyazaDeviceIntel : HybridMyazaDeviceIntelSpec() {
     }
   }
 
+  /** Whether a VPN is up, and the SIM's and mobile network's countries (AndroidNetworkSignals.kt). */
+  override fun networkSignals(): NetworkSignals = AndroidNetworkSignals.read(NitroModules.applicationContext)
+
   override fun integritySignals(): Promise<Array<String>> =
     // A background thread: the checks read /proc and probe a loopback port.
     Promise.parallel { AndroidIntegrityChecks.run(NitroModules.applicationContext).toTypedArray() }

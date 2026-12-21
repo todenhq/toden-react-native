@@ -31,6 +31,10 @@ abstract class HybridMyazaDeviceIntelSpec: HybridObject() {
   // Methods
   @DoNotStrip
   @Keep
+  abstract fun networkSignals(): NetworkSignals
+  
+  @DoNotStrip
+  @Keep
   abstract fun stableId(): String
   
   @DoNotStrip

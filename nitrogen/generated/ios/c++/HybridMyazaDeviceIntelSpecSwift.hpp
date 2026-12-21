@@ -12,9 +12,12 @@
 // Forward declaration of `HybridMyazaDeviceIntelSpec_cxx` to properly resolve imports.
 namespace KycSdkReactNative { class HybridMyazaDeviceIntelSpec_cxx; }
 
+// Forward declaration of `NetworkSignals` to properly resolve imports.
+namespace margelo::nitro::myazakyc { struct NetworkSignals; }
 // Forward declaration of `AppAttestKey` to properly resolve imports.
 namespace margelo::nitro::myazakyc { struct AppAttestKey; }
 
+#include "NetworkSignals.hpp"
 #include <string>
 #include <vector>
 #include <NitroModules/Promise.hpp>
@@ -70,6 +73,14 @@ namespace margelo::nitro::myazakyc {
 
   public:
     // Methods
+    inline NetworkSignals networkSignals() override {
+      auto __result = _swiftPart.networkSignals();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
     inline std::string stableId() override {
       auto __result = _swiftPart.stableId();
       if (__result.hasError()) [[unlikely]] {

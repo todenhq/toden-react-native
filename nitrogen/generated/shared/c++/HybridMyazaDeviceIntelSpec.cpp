@@ -14,6 +14,7 @@ namespace margelo::nitro::myazakyc {
     HybridObject::loadHybridMethods();
     // load custom methods/properties
     registerHybrids(this, [](Prototype& prototype) {
+      prototype.registerHybridMethod("networkSignals", &HybridMyazaDeviceIntelSpec::networkSignals);
       prototype.registerHybridMethod("stableId", &HybridMyazaDeviceIntelSpec::stableId);
       prototype.registerHybridMethod("declaresMicrophone", &HybridMyazaDeviceIntelSpec::declaresMicrophone);
       prototype.registerHybridMethod("integritySignals", &HybridMyazaDeviceIntelSpec::integritySignals);

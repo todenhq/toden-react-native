@@ -30,7 +30,7 @@ Nitro module), so it needs a **custom native build** and **does not run in Expo 
 | **Build toolchain** | Xcode + CocoaPods (iOS) · **JDK 17** for Android Gradle builds |
 | **Runtime** | A **dev client** or bare build — **not Expo Go** |
 
-**Upgrading to 4.9.0: rebuild the app.** Native code changed (the signed capture now covers document photos), so a JavaScript reload is not enough: run `npx expo prebuild` or `pod install` and make a new native build or development client. On Android the SDK now uses Play Integrity 1.6.0, which fits within `minSdkVersion` 24.
+**Upgrading to 4.10.0: rebuild the app.** Native code changed (the device module's network report), so a JavaScript reload is not enough: run `npx expo prebuild` or `pod install` and make a new native build or development client. On Android the SDK uses Play Integrity 1.6.0 (since 4.9.0), which fits within `minSdkVersion` 24.
 
 **Peer dependencies** to install in your app:
 
@@ -703,6 +703,18 @@ best-effort and never blocking a submission:
   `<queries>` (package visibility, not a permission) so the check can see them.
 - **`attestation`**: the platform vouching for your app and the device, bound
   to a single-use server challenge and bounded to about 5 seconds.
+- **`network`** (4.10.0): the phone's own report of its network, which a VPN
+  does not hide: whether a VPN is up (iOS and Android), the SIM card's country
+  and the country of the mobile network the phone is on (Android), and the
+  country chosen in the iPhone's Region setting (iOS no longer tells apps the
+  SIM's country). No permission and no prompt; on Android the VPN is read from
+  the connectivity service when your app already holds `ACCESS_NETWORK_STATE`,
+  otherwise from the network interface names.
+
+From 4.10.0 the quick fingerprint (install id, time zone, screen, languages,
+model) also goes with the session start, so a session declined before it
+submits still gets a device report. The attestation and the integrity checks
+still go only with the submission.
 
 The same platform proof also signs the capture, whether or not Device
 Intelligence is on: the selfie, the liveness video and the document photos the

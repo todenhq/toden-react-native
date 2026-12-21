@@ -13,6 +13,7 @@ import {
   type DeviceAttestation,
 } from './device-intel/attestation';
 import { collectIntegrity, type DeviceIntegrity } from './device-intel/integrity';
+import { collectNetwork, type DeviceNetwork } from './device-intel/network';
 import { collectStableId } from './device-intel/ids';
 
 // ---------------------------------------------------------------------------
@@ -77,6 +78,8 @@ export interface ClientFingerprint {
   stableId?: string;
   /** Client-side root / jailbreak / hook heuristics. Soft evidence. */
   integrity?: DeviceIntegrity;
+  /** The phone's own report of its network: a VPN up, the SIM's and mobile network's countries. Soft evidence. */
+  network?: DeviceNetwork;
   /** App Attest / Play Integrity, bound to a single-use server challenge. */
   attestation?: DeviceAttestation;
 }
@@ -85,6 +88,9 @@ export interface CollectFingerprintOptions {
   /** When given, attestation is attempted (bounded, best-effort). Omit it
    *  where a challenge cannot be fetched or would be wasted. */
   attestation?: AttestationContext;
+  /** False skips the root / jailbreak / hook heuristics (bounded at about
+   *  1.5 s), for the quick fingerprint the session start carries. */
+  integrity?: boolean;
 }
 
 /**
@@ -102,7 +108,7 @@ export async function collectFingerprint(
   // attestation ~5 s), so the whole fingerprint never waits on the sum.
   const [deviceId, integrity, attestation] = await Promise.all([
     persistentDeviceId(),
-    collectIntegrity().catch(() => undefined),
+    options.integrity === false ? Promise.resolve(undefined) : collectIntegrity().catch(() => undefined),
     options.attestation
       ? collectAttestation(options.attestation).catch(() => undefined)
       : Promise.resolve(undefined),
@@ -125,6 +131,7 @@ export async function collectFingerprint(
   };
 
   const stableId = collectStableId();
+  const network = collectNetwork();
   return {
     deviceId,
     // Undefined entries are stripped so the server canonicalises the same shape
@@ -134,6 +141,7 @@ export async function collectFingerprint(
     ) as FingerprintComponents,
     ...(stableId ? { stableId } : {}),
     ...(integrity ? { integrity } : {}),
+    ...(network ? { network } : {}),
     ...(attestation ? { attestation } : {}),
   };
 }

@@ -18,6 +18,7 @@ import { pinnedWorkflowConfig } from '../services/pinnedWorkflow';
 import { CAMERA_COLOUR_CHECK_KEY, servedColourCheckOff } from '../lib/camera-colour-switch';
 import { TEST_RESULT_PICKER_KEY, restoredTestOutcome, servedTestResultPickerOn } from '../lib/testResult';
 import { persistentDeviceId } from '../services/fingerprint-sources';
+import { sessionStartFingerprint } from '../services/device-intel/session-start';
 import { openingStep } from './derive';
 import { cancelledRefusalOf, shouldStopOnSessionStartFailure } from '../lib/session-cancelled';
 import { defaultText } from '../i18n/translate';
@@ -207,7 +208,7 @@ function mintSession(
   options: { anyScope?: boolean } = {},
 ): Promise<SessionStartResponse> {
   const businessConfig = businessSessionConfig(s.config);
-  return persistentDeviceId().then((deviceRef) =>
+  return Promise.all([persistentDeviceId(), sessionStartFingerprint(s.config)]).then(([deviceRef, fingerprint]) =>
     startWithMountToken(s.config, externalUserId, (headers) =>
       s.api.startSession(
         {
@@ -217,8 +218,13 @@ function mintSession(
           ...(deviceRef ? { deviceRef } : {}),
           ...(s.config.workflowId ? { workflowId: s.config.workflowId } : {}),
           // What this phone is, sent up front: the dashboard's in-progress row
-          // shows Device and Source from the moment the SDK loads.
-          device: collectDeviceMetadata() as unknown as Record<string, unknown>,
+          // shows Device and Source from the moment the SDK loads, and its
+          // quick fingerprint, so a session declined before it submits still
+          // has a device report (services/device-intel/session-start.ts).
+          device: {
+            ...(collectDeviceMetadata() as unknown as Record<string, unknown>),
+            ...(fingerprint ? { fingerprint } : {}),
+          },
           // KYB without a workflow: the session is started as a business one.
           ...(businessConfig ? { config: businessConfig } : {}),
         },

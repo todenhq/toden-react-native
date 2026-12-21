@@ -13,6 +13,7 @@ public protocol HybridMyazaDeviceIntelSpec_protocol: HybridObject {
   
 
   // Methods
+  func networkSignals() throws -> NetworkSignals
   func stableId() throws -> String
   func declaresMicrophone() throws -> Bool
   func integritySignals() throws -> Promise<[String]>

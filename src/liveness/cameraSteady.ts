@@ -32,12 +32,33 @@ export function registerLivenessCamera(get: (() => SteadyController | null | und
 }
 
 /**
+ * How long the flash waits for the camera to answer. An iPhone 16 Pro Max
+ * (iOS 27.2, 2026-12-21) sometimes never answered a lock at all, and the flash,
+ * which waited for it, never started: the screen stayed black for good.
+ */
+export const HOLD_WAIT_MS = 600;
+
+/** Hands exposure, focus and white balance back to the camera; never throws. */
+function handBack(controller: SteadyController): void {
+  try {
+    void controller.resetFocus().catch(() => {});
+  } catch {
+    /* the camera is already gone */
+  }
+}
+
+/**
  * Hold exposure and white balance where they are now. Resolves to a function
  * that hands them back; call it however the flash ends. Never throws: a camera
  * that cannot lock, or refuses, simply stays automatic.
+ *
+ * Never waits longer than `waitMs` either. A camera that has not answered by
+ * then is left automatic for this flash, and a lock that lands later is handed
+ * back as soon as it lands or the flash ends, whichever comes last.
  */
 export async function holdCameraSteady(
   controller: SteadyController | null | undefined = current(),
+  waitMs: number = HOLD_WAIT_MS,
 ): Promise<() => void> {
   if (!controller) return () => {};
   const locks: Promise<void>[] = [];
@@ -48,13 +69,25 @@ export async function holdCameraSteady(
     /* a controller that throws synchronously is treated like one that refuses */
   }
   if (locks.length === 0) return () => {};
-  const held = (await Promise.allSettled(locks)).some((r) => r.status === 'fulfilled');
-  if (!held) return () => {};
+  const answered = Promise.allSettled(locks).then((results) => results.some((r) => r.status === 'fulfilled'));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), waitMs);
+  });
+  const held = await Promise.race([answered, late]);
+  if (timer !== undefined) clearTimeout(timer);
+  if (held === true) return () => handBack(controller);
+  if (held === false) return () => {};
+
+  // Too late: the flash goes ahead with the camera automatic.
+  let ended = false;
+  let landed = false;
+  void answered.then((ok) => {
+    landed = ok;
+    if (ok && ended) handBack(controller);
+  });
   return () => {
-    try {
-      void controller.resetFocus().catch(() => {});
-    } catch {
-      /* the camera is already gone */
-    }
+    ended = true;
+    if (landed) handBack(controller);
   };
 }

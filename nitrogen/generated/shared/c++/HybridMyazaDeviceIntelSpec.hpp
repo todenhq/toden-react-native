@@ -13,9 +13,12 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
+// Forward declaration of `NetworkSignals` to properly resolve imports.
+namespace margelo::nitro::myazakyc { struct NetworkSignals; }
 // Forward declaration of `AppAttestKey` to properly resolve imports.
 namespace margelo::nitro::myazakyc { struct AppAttestKey; }
 
+#include "NetworkSignals.hpp"
 #include <string>
 #include <vector>
 #include <NitroModules/Promise.hpp>
@@ -52,6 +55,7 @@ namespace margelo::nitro::myazakyc {
 
     public:
       // Methods
+      virtual NetworkSignals networkSignals() = 0;
       virtual std::string stableId() = 0;
       virtual bool declaresMicrophone() = 0;
       virtual std::shared_ptr<Promise<std::vector<std::string>>> integritySignals() = 0;

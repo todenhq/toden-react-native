@@ -105,6 +105,10 @@ describe('the store binds its session', () => {
     await api.upload({ uri: 'file:///a.jpg', type: 'image/jpeg' }, 'document_front');
     expect(lastUploadForm(fetchMock).get('sessionId')).toBeNull();
 
+    // The store's own /session/start settles first: this mock answers it with no
+    // session id, and since the start also gathers the quick fingerprint
+    // (services/device-intel/session-start.ts) it settles a few ticks later.
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
     store.setState({ sessionId: 'ses_attempt_2' });
     await api.upload({ uri: 'file:///a.jpg', type: 'image/jpeg' }, 'document_back');
     expect(lastUploadForm(fetchMock).get('sessionId')).toBe('ses_attempt_2');

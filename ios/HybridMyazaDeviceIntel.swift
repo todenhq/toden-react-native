@@ -32,6 +32,10 @@ final class HybridMyazaDeviceIntel: HybridMyazaDeviceIntelSpec {
     Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil
   }
 
+  func networkSignals() throws -> NetworkSignals {
+    NetworkSignals(vpn: MyazaNetworkSignals.vpn(), simCountry: "", carrierCountry: "", regionCountry: MyazaNetworkSignals.regionCountry())
+  }
+
   func integritySignals() throws -> Promise<[String]> {
     // Off the JS thread: the image walk and the loopback probe are cheap but
     // not free, and nothing here needs the main queue.

@@ -40,6 +40,8 @@ namespace margelo::nitro::myazakyc { class HybridMyazaRectDetectorSpec; }
 namespace margelo::nitro::myazakyc { class HybridMyazaTextRecognizerSpec; }
 // Forward declaration of `HybridMyazaTouchGuardSpec` to properly resolve imports.
 namespace margelo::nitro::myazakyc { class HybridMyazaTouchGuardSpec; }
+// Forward declaration of `NetworkSignals` to properly resolve imports.
+namespace margelo::nitro::myazakyc { struct NetworkSignals; }
 // Forward declaration of `TextResult` to properly resolve imports.
 namespace margelo::nitro::myazakyc { struct TextResult; }
 // Forward declaration of `TurnedTextResult` to properly resolve imports.
@@ -59,6 +61,7 @@ namespace margelo::nitro::myazakyc { struct TurnedTextResult; }
 #include "HybridMyazaRectDetectorSpec.hpp"
 #include "HybridMyazaTextRecognizerSpec.hpp"
 #include "HybridMyazaTouchGuardSpec.hpp"
+#include "NetworkSignals.hpp"
 #include "TextResult.hpp"
 #include "TurnedTextResult.hpp"
 #include <NitroModules/Promise.hpp>

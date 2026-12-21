@@ -125,6 +125,18 @@ open class HybridMyazaDeviceIntelSpec_cxx {
 
   // Methods
   @inline(__always)
+  public final func networkSignals() -> bridge.Result_NetworkSignals_ {
+    do {
+      let __result = try self.__implementation.networkSignals()
+      let __resultCpp = __result
+      return bridge.create_Result_NetworkSignals_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_NetworkSignals_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func stableId() -> bridge.Result_std__string_ {
     do {
       let __result = try self.__implementation.stableId()

@@ -24,7 +24,35 @@ export interface AppAttestKey {
   attestation: string;
 }
 
+/**
+ * The network the device is on, as the device itself reports it: what a VPN
+ * does not hide from the phone it runs on. Client-reported and soft, like the
+ * integrity heuristics.
+ */
+export interface NetworkSignals {
+  /** 'active' when a VPN interface is up, 'inactive' when none is, 'unknown' when it could not be read. */
+  vpn: string;
+  /** The SIM card's country, ISO-2 (Android only; iOS no longer tells apps). Empty when unknown. */
+  simCountry: string;
+  /** The country of the mobile network the phone is registered on, ISO-2 (Android only). Empty when unknown. */
+  carrierCountry: string;
+  /**
+   * The country chosen in the phone's Region setting, ISO-2 (iOS only: Settings,
+   * General, Language & Region, Region; Android has no region apart from the
+   * language). Empty when unknown.
+   */
+  regionCountry: string;
+}
+
 export interface MyazaDeviceIntel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
+  /**
+   * Whether a VPN is up, the SIM's and mobile network's countries, and the
+   * Region setting's country. Cheap
+   * and synchronous; never prompts and needs no permission the SDK does not
+   * already have (see AndroidNetworkSignals.kt for Android's fallback).
+   */
+  networkSignals(): NetworkSignals;
+
   /**
    * An id that survives an uninstall + reinstall. iOS: a random UUID kept in
    * the Keychain (service `co.myazahq.kyc`, account `device-stable-id`,

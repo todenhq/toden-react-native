@@ -54,6 +54,7 @@ namespace margelo::nitro::myazakyc {
 
   public:
     // Methods
+    NetworkSignals networkSignals() override;
     std::string stableId() override;
     bool declaresMicrophone() override;
     std::shared_ptr<Promise<std::vector<std::string>>> integritySignals() override;
